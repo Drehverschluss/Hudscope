@@ -2,6 +2,7 @@ package com.drehverschluss.hudscope;
 
 import com.drehverschluss.hudscope.client.ClientCommands;
 import com.drehverschluss.hudscope.client.LayerControl;
+import com.drehverschluss.hudscope.platform.NeoForgeHudPlatform;
 import com.drehverschluss.hudscope.state.StateCollector;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.neoforged.api.distmarker.Dist;
@@ -18,6 +19,7 @@ public class HudscopeNeoForgeClient {
     public HudscopeNeoForgeClient(IEventBus modEventBus, ModContainer modContainer) {
         HudscopeClient.init();
         LayerControl.register(modEventBus);
+        NeoForgeHudPlatform.register(modEventBus);
         ClientCommands.register();
         modEventBus.addListener(RegisterClientReloadListenersEvent.class, event -> event.registerReloadListener(
                 (ResourceManagerReloadListener) manager -> HudscopeClient.onResourcesReloaded()));

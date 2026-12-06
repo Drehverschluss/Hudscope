@@ -1,0 +1,47 @@
+package com.drehverschluss.hudscope.hud.orb;
+
+/**
+ * All colours of the orbs and grooves in one place (ARGB, alpha always 255). The shader and the fallback get them from
+ * here; derived shades (surface of the gold layer, groove shadow and light edge, gloss) are computed from these.
+ *
+ * @param top     liquid, upper part
+ * @param bottom  liquid, lower third
+ * @param surface surface row (the top row of the liquid)
+ * @param trail   damage trail (the part that was just lost)
+ */
+public record OrbStyle(int top, int bottom, int surface, int trail) {
+    // ---- liquids
+    public static final OrbStyle LIFE = new OrbStyle(0xFFC41E3A, 0xFF8A1230, 0xFFE8495E, 0xFFF0B8BE);
+    public static final OrbStyle POISON = new OrbStyle(0xFF5DA02E, 0xFF2F6A1E, 0xFF93D25A, 0xFFD6F0C0);
+    /** Dark, but still clearly apart from the empty glass ({@link #GLASS}). */
+    public static final OrbStyle WITHER = new OrbStyle(0xFF4E4656, 0xFF332C3A, 0xFF7E7488, 0xFFB8B0C0);
+    public static final OrbStyle FROST = new OrbStyle(0xFF8CCDE8, 0xFF4B8DB0, 0xFFDDF6FF, 0xFFF4FCFF);
+    public static final OrbStyle HUNGER = new OrbStyle(0xFFD07A28, 0xFF8E4A18, 0xFFF0A850, 0xFFF6D8B0);
+    /** Hunger orb while the Hunger effect is active. */
+    public static final OrbStyle HUNGER_EFFECT = new OrbStyle(0xFF7E8C34, 0xFF4E5A20, 0xFFA8B85A, 0xFFDDE4B8);
+    public static final OrbStyle MANA = new OrbStyle(0xFF2A62D8, 0xFF173A94, 0xFF5A8CF0, 0xFFC0D4FF);
+    /** Mana orb while the player is in mana debt. */
+    public static final OrbStyle MANA_DEBT = new OrbStyle(0xFFC02424, 0xFF6E1212, 0xFFE85050, 0xFFF0B0B0);
+
+    /** Absorption layer on top of the health. */
+    public static final int GOLD = 0xFFE0B43A;
+    /** Saturation line in the hunger orb (no mana mod). */
+    public static final int SATURATION = 0xFFF2D25C;
+    /** Empty glass. */
+    public static final int GLASS = 0xFF1E1218;
+
+    // ---- grooves
+    public static final int GROOVE_EMPTY = 0xFF221915;
+    public static final int GROOVE_HUNGER = 0xFFE07A26;
+    public static final int GROOVE_HUNGER_EFFECT = 0xFF8C9A3A;
+    /** Saturation as a 1 px line at the inner edge of the hunger groove. */
+    public static final int GROOVE_SATURATION = 0xFFF2D25C;
+    public static final int GROOVE_AIR = 0xFFD8F0FF;
+    public static final int GROOVE_STAMINA = 0xFF7ED957;
+    /** Stamina while exhausted, until it is full again. */
+    public static final int GROOVE_STAMINA_DEPLETED = 0xFFD03A30;
+
+    // ---- numbers
+    public static final int TEXT = 0xFFFFFFFF;
+    public static final int TEXT_ABSORPTION = 0xFFF2D25C;
+}

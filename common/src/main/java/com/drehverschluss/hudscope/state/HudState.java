@@ -63,9 +63,24 @@ public record HudState(
         public static final Vehicle NONE = new Vehicle(false, 0, 0, false, 0, false);
     }
 
-    /** @param present a mana mod delivers values; false: the right orb shows hunger */
-    public record Mana(boolean present, float current, float max) {
-        public static final Mana ABSENT = new Mana(false, 0, 0);
+    /**
+     * Mana orb values. Prepared for RunelessRPG (phase 6): debt is a negative {@code current}, the blink a point in time.
+     *
+     * @param present        a mana mod delivers values; false: the right orb shows hunger
+     * @param current        current mana; below 0 the player is in mana debt (Borrowed Power): the orb turns red and
+     *                       fills with the debt
+     * @param max            maximum mana
+     * @param debtLimit      how deep the debt can go (the red orb is full there); 0 = unknown, {@code max} is used
+     * @param insufficientAt when the last "not enough mana" happened, in {@code Util.getMillis()}; the orb blinks for
+     *                       a moment after it; 0 = never
+     */
+    public record Mana(boolean present, float current, float max, float debtLimit, long insufficientAt) {
+        public static final Mana ABSENT = new Mana(false, 0, 0, 0, 0);
+
+        /** Mana without debt limit and blink (simple sources). */
+        public Mana(boolean present, float current, float max) {
+            this(present, current, max, 0, 0);
+        }
     }
 
     /** @param present a stamina mod delivers values; @param depleted exhausted (ring turns red) */

@@ -1,0 +1,22 @@
+package com.drehverschluss.hudscope.platform.services;
+
+import net.minecraft.client.renderer.ShaderInstance;
+
+/**
+ * Client-side loader parts the HUD needs. Loaded only on the client ({@code ClientServices}), never on a dedicated
+ * server.
+ */
+public interface IHudPlatform {
+    /** Id of the orb core shader ({@code assets/hudscope/shaders/core/orb.json}). */
+    String ORB_SHADER = "orb";
+
+    /**
+     * The orb core shader {@code hudscope:orb}, registered by the loader module when the shaders are (re)loaded; null
+     * while it is not loaded (failed to compile, missing in a resource pack, not loaded yet). The HUD then draws the
+     * orbs with {@code GuiGraphics} instead.
+     */
+    ShaderInstance orbShader();
+
+    /** Why {@link #orbShader()} is null (for the log), or null when the shader is there. */
+    String orbShaderProblem();
+}

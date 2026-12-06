@@ -5,7 +5,7 @@ import net.minecraft.util.Mth;
 /**
  * Blends two tick states for one frame: numbers that change smoothly (health, food, air, XP progress, mana ...) move
  * linearly from the previous to the current tick; everything else (items, modes, levels) is taken from the current
- * tick. Animations with their own time (slosh, damage trail) come in phase 3.
+ * tick. Animations with their own time (slosh, damage trail, pulse) run in the orb renderer ({@code hud.orb.Gauge}).
  */
 public final class Interpolation {
     private Interpolation() {}
@@ -45,7 +45,7 @@ public final class Interpolation {
         if (a.present() != b.present()) {
             return b;
         }
-        return new HudState.Mana(b.present(), lerp(k, a.current(), b.current()), lerp(k, a.max(), b.max()));
+        return new HudState.Mana(b.present(), lerp(k, a.current(), b.current()), lerp(k, a.max(), b.max()), b.debtLimit(), b.insufficientAt());
     }
 
     private static HudState.Stamina stamina(float k, HudState.Stamina a, HudState.Stamina b) {

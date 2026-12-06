@@ -12,19 +12,14 @@ package com.drehverschluss.hudscope.hud;
  * @param creative creative layout: belt only (no orbs, no XP bar, no armor, no level)
  */
 public record Layout(int cx, int h, boolean skillRow, boolean creative) {
-    // ---- orbs (part 1 and 2): centres at (cx -/+ 158, h - 38)
-    public static final int ORB_OFFSET_X = 158;
-    public static final int ORB_CENTER_UP = 38;
-    /** Liquid of the orb, diameter 56. */
-    public static final int ORB_FILL_RADIUS = 28;
-    /** Glass rim r 28-30, metal web r 30-32. */
-    public static final int ORB_GLASS_RADIUS = 30;
-    public static final int ORB_WEB_RADIUS = 32;
-    /** Groove (ring) r 32-36, open on the outer half only. */
-    public static final int GROOVE_INNER_RADIUS = 32;
-    public static final int GROOVE_OUTER_RADIUS = 36;
-    /** Outer rim of the frame r 36-38 (diameter 76; claws may reach r 40). */
-    public static final int ORB_FRAME_RADIUS = 38;
+    // ---- orbs (part 1, finished frame orb_frame.png 81 x 81, measurement list addendum): the centre of an orb is the
+    // middle of the pixel (cx - 158, h - 41) on the left and (cx + 157, h - 41) on the right (mirrored around cx). Radii
+    // from there to pixel centres: liquid r < 27.5 (diameter 55), glass rim 27.5-29.5, bronze ring 29.5-31.5, groove
+    // 31.5-35.5 on the outer half from 55 to 175 degrees, outer edge 35.5-36.5, spikes up to r 39, claws to r 40.
+    // Liquid, groove, frame and numbers: hud.orb.OrbRenderer.
+    public static final int ORB_LEFT_X = -158;
+    public static final int ORB_RIGHT_X = 157;
+    public static final int ORB_CENTER_UP = 41;
 
     // ---- belt (part 3): 260 x 57, 36 high without the skill row
     public static final int BELT_WIDTH = 260;
@@ -94,8 +89,9 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative) {
     public static final int RESOURCE_HEIGHT = 8;
     public static final int RESOURCE_PITCH = 6;
 
-    // ---- effects above the orbs (parts 17, 18; drawn from phase 7)
-    public static final int EFFECTS_UP = 80;
+    // ---- effects above the orbs (parts 17, 18; drawn from phase 7); 3 px higher than in the phase 1 blockout, like the
+    // orb centre (the spikes of the finished frame reach up to h - 80)
+    public static final int EFFECTS_UP = 83;
     public static final int EFFECT_PITCH = 18;
     public static final int EFFECT_ROW_PITCH = 27;
     public static final int EFFECTS_PER_ROW = 4;
@@ -126,14 +122,17 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative) {
         return h - beltHeight();
     }
 
+    /** Left edge of the middle pixel of the left orb. */
     public int leftOrbX() {
-        return cx - ORB_OFFSET_X;
+        return cx + ORB_LEFT_X;
     }
 
+    /** Left edge of the middle pixel of the right orb. */
     public int rightOrbX() {
-        return cx + ORB_OFFSET_X;
+        return cx + ORB_RIGHT_X;
     }
 
+    /** Top edge of the middle pixel row of both orbs. */
     public int orbY() {
         return h - ORB_CENTER_UP;
     }

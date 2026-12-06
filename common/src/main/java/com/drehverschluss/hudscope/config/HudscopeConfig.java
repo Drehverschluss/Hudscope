@@ -17,6 +17,17 @@ public final class HudscopeConfig {
             "true: Hudscope replaces the vanilla HUD bars (health, hunger, armor, air, hotbar, XP, effects).",
             "false: the vanilla HUD is drawn as without Hudscope. Takes effect at once after /hudscope reload.");
 
+    public static final String ORBS_SECTION = "orbs";
+    public static final ConfigKey.Bool SHOW_NUMBERS = new ConfigKey.Bool(ORBS_SECTION, "showNumbers", true,
+            "true: current/maximum value in the middle of both orbs (with \"+N\" below for absorption).",
+            "false: no numbers on the orbs.");
+    public static final ConfigKey.Num LOW_HEALTH_PULSE = new ConfigKey.Num(ORBS_SECTION, "lowHealthPulse", 0.25, 0.0, 1.0,
+            "The health orb pulses calmly while the health is at or below this share of the maximum health",
+            "(0.25 = a quarter). 0 turns the pulse off.");
+    public static final ConfigKey.Bool DAMAGE_TRAIL = new ConfigKey.Bool(ORBS_SECTION, "damageTrail", true,
+            "true: after damage (or spent mana) the lost part of an orb stays bright for a moment and then drains away.",
+            "false: the orbs only sink smoothly.");
+
     public static final String LAYERS_SECTION = "layers";
     public static final ConfigKey.IdList HIDDEN_LAYERS = new ConfigKey.IdList(LAYERS_SECTION, "hiddenLayers", List.of(),
             "Further HUD layers of other mods that Hudscope hides while its HUD is shown, as layer ids,",
@@ -29,8 +40,9 @@ public final class HudscopeConfig {
                     "ones get their default. If values had to be changed, or the file is not valid JSON, the old file is kept",
                     "as client.json.bak. Read again on /hudscope reload and when the resources are reloaded (F3+T)."),
             List.of(new ConfigSpec.Section(HUD_SECTION, "The HUD itself."),
+                    new ConfigSpec.Section(ORBS_SECTION, "The health and mana orbs and their grooves."),
                     new ConfigSpec.Section(LAYERS_SECTION, "HUD layers of other mods.")),
-            List.of(ENABLED, HIDDEN_LAYERS));
+            List.of(ENABLED, SHOW_NUMBERS, LOW_HEALTH_PULSE, DAMAGE_TRAIL, HIDDEN_LAYERS));
 
     private static final JsonConfigFile FILE = new JsonConfigFile(SPEC);
     private static final List<Consumer<ConfigValues>> LISTENERS = new ArrayList<>();
@@ -45,6 +57,18 @@ public final class HudscopeConfig {
 
     public static boolean enabled() {
         return values.get(ENABLED);
+    }
+
+    public static boolean showNumbers() {
+        return values.get(SHOW_NUMBERS);
+    }
+
+    public static double lowHealthPulse() {
+        return values.get(LOW_HEALTH_PULSE);
+    }
+
+    public static boolean damageTrail() {
+        return values.get(DAMAGE_TRAIL);
     }
 
     public static List<ResourceLocation> hiddenLayers() {
