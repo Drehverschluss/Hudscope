@@ -1,1 +1,6 @@
-{}
+{
+  "message.hudscope.reload.on": "Hudscope: %s neu geladen, das Hudscope-HUD ist an.",
+  "message.hudscope.reload.off": "Hudscope: %s neu geladen, das Hudscope-HUD ist aus (Vanilla-HUD).",
+  "message.hudscope.reload.corrected": "Hudscope: In %s mussten %s Wert(e) korrigiert werden (siehe Log). Die alte Datei liegt als %s daneben.",
+  "message.hudscope.reload.broken": "Hudscope: %s ist kein gültiges JSON (%s). Die Datei liegt als %s daneben und wurde durch die Standardwerte ersetzt."
+}

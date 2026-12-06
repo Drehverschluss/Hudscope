@@ -1,0 +1,82 @@
+package com.drehverschluss.hudscope.config;
+
+import com.drehverschluss.hudscope.Constants;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+import net.minecraft.resources.ResourceLocation;
+
+/**
+ * Client config of Hudscope ({@code config/hudscope/client.json}): the keys with their defaults and comments, the
+ * values in effect and when they are read again (client start, resource reload with F3+T, {@code /hudscope reload}).
+ * Only keys that already work are in the file; later phases add theirs.
+ */
+public final class HudscopeConfig {
+    public static final String HUD_SECTION = "hud";
+    public static final ConfigKey.Bool ENABLED = new ConfigKey.Bool(HUD_SECTION, "enabled", true,
+            "true: Hudscope replaces the vanilla HUD bars (health, hunger, armor, air, hotbar, XP, effects).",
+            "false: the vanilla HUD is drawn as without Hudscope. Takes effect at once after /hudscope reload.");
+
+    public static final String LAYERS_SECTION = "layers";
+    public static final ConfigKey.IdList HIDDEN_LAYERS = new ConfigKey.IdList(LAYERS_SECTION, "hiddenLayers", List.of(),
+            "Further HUD layers of other mods that Hudscope hides while its HUD is shown, as layer ids,",
+            "e.g. [\"paraglider:stamina_wheel\", \"appleskin:hunger_restored\"]. Hudscope lists the ids of all HUD layers",
+            "once in the log when the first world is shown; an id that no installed mod registers is reported once.");
+
+    public static final ConfigSpec SPEC = new ConfigSpec("client",
+            List.of("Hudscope client config.",
+                    "Values that are out of range are set to the nearest allowed value, unknown entries are removed, missing",
+                    "ones get their default. If values had to be changed, or the file is not valid JSON, the old file is kept",
+                    "as client.json.bak. Read again on /hudscope reload and when the resources are reloaded (F3+T)."),
+            List.of(new ConfigSpec.Section(HUD_SECTION, "The HUD itself."),
+                    new ConfigSpec.Section(LAYERS_SECTION, "HUD layers of other mods.")),
+            List.of(ENABLED, HIDDEN_LAYERS));
+
+    private static final JsonConfigFile FILE = new JsonConfigFile(SPEC);
+    private static final List<Consumer<ConfigValues>> LISTENERS = new ArrayList<>();
+    private static volatile ConfigValues values = ConfigValues.defaults(SPEC);
+    private static boolean loadedOnce;
+
+    private HudscopeConfig() {}
+
+    public static <T> T get(ConfigKey<T> key) {
+        return values.get(key);
+    }
+
+    public static boolean enabled() {
+        return values.get(ENABLED);
+    }
+
+    public static List<ResourceLocation> hiddenLayers() {
+        return values.get(HIDDEN_LAYERS);
+    }
+
+    /** Called after every load with the new values (also the first). */
+    public static synchronized void onLoad(Consumer<ConfigValues> listener) {
+        LISTENERS.add(listener);
+    }
+
+    /**
+     * Reads the file (client start, resource reload, {@code /hudscope reload}) and logs what changed.
+     *
+     * @return what happened, for the message of the command
+     */
+    public static synchronized JsonConfigFile.Result load() {
+        ConfigValues before = values;
+        JsonConfigFile.Result result = FILE.load();
+        values = result.values();
+        if (loadedOnce) {
+            List<String> changes = values.changesFrom(before);
+            if (!changes.isEmpty()) {
+                Constants.LOG.info("Hudscope config {}: reloaded, changed: {}", SPEC.displayPath(), String.join(", ", changes));
+            }
+        } else {
+            Constants.LOG.info("Hudscope config {}: loaded, HUD {}", SPEC.displayPath(), enabled() ? "on" : "off (vanilla HUD)");
+        }
+        loadedOnce = true;
+        for (Consumer<ConfigValues> listener : LISTENERS) {
+            listener.accept(values);
+        }
+        return result;
+    }
+}

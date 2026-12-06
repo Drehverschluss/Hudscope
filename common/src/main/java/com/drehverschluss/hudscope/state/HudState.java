@@ -1,0 +1,92 @@
+package com.drehverschluss.hudscope.state;
+
+import java.util.List;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
+
+/**
+ * Everything the HUD shows, as one unchangeable picture. {@link StateCollector} builds one per client tick;
+ * {@link Interpolation} blends the last two for the frame. Values come from the camera player where vanilla uses it
+ * (health, hunger, armor, air, hotbar, vehicle), XP from the local player (like vanilla).
+ *
+ * @param gameMode       game mode of the local player
+ * @param creativeLayout true: the player cannot be hurt (creative): belt only, no orbs, no XP, no armor
+ * @param health         health points
+ * @param maxHealth      maximum health, at least {@code health} (like vanilla)
+ * @param absorption     absorption points
+ * @param heart          heart kind like the vanilla hearts (poison, wither, frozen)
+ * @param hardcore       hardcore world
+ * @param food           food level 0-20
+ * @param saturation     saturation 0-20
+ * @param exhaustion     exhaustion 0-4
+ * @param hungerEffect   the Hunger effect is active (vanilla draws other food icons then)
+ * @param air            air supply in ticks
+ * @param maxAir         maximum air supply
+ * @param airShown       vanilla would show the air bubbles (eyes in water or air below max, survival only)
+ * @param armor          armor points (0-30)
+ * @param toughness      armor toughness (0-20)
+ * @param xpProgress     progress to the next level, 0-1
+ * @param xpLevel        experience level
+ * @param xpShown        vanilla would show the XP bar (survival, not on a jumping mount, level needs XP)
+ * @param hotbar         the 9 hotbar stacks (copies)
+ * @param selected       selected hotbar slot 0-8
+ * @param offhand        offhand stack (copy)
+ * @param vehicle        mount health and jump strength (shown from phase 4)
+ * @param mana           mana orb source
+ * @param stamina        stamina ring source
+ * @param roll           combat roll charges
+ * @param skills         skill row
+ */
+public record HudState(
+        GameType gameMode, boolean creativeLayout,
+        float health, float maxHealth, float absorption, HeartKind heart, boolean hardcore,
+        float food, float saturation, float exhaustion, boolean hungerEffect,
+        float air, int maxAir, boolean airShown,
+        int armor, float toughness,
+        float xpProgress, int xpLevel, boolean xpShown,
+        List<ItemStack> hotbar, int selected, ItemStack offhand,
+        Vehicle vehicle, Mana mana, Stamina stamina, Roll roll, Skills skills) {
+
+    /** Heart kinds as in vanilla {@code Gui.HeartType.forPlayer} (poison before wither before frozen). */
+    public enum HeartKind { NORMAL, POISONED, WITHERED, FROZEN }
+
+    /**
+     * @param healthShown  the mount has health vanilla shows (living mount)
+     * @param health       mount health
+     * @param maxHealth    mount maximum health
+     * @param jumpShown    riding a mount that can jump
+     * @param jumpScale    jump strength 0-1
+     * @param jumpCooldown the mount's jump is on cooldown
+     */
+    public record Vehicle(boolean healthShown, float health, float maxHealth, boolean jumpShown, float jumpScale, boolean jumpCooldown) {
+        public static final Vehicle NONE = new Vehicle(false, 0, 0, false, 0, false);
+    }
+
+    /** @param present a mana mod delivers values; false: the right orb shows hunger */
+    public record Mana(boolean present, float current, float max) {
+        public static final Mana ABSENT = new Mana(false, 0, 0);
+    }
+
+    /** @param present a stamina mod delivers values; @param depleted exhausted (ring turns red) */
+    public record Stamina(boolean present, float current, float max, boolean depleted) {
+        public static final Stamina ABSENT = new Stamina(false, 0, 0, false);
+    }
+
+    /** @param present Combat Roll is there; @param progress charging of the next roll 0-1 */
+    public record Roll(boolean present, int available, int max, float progress) {
+        public static final Roll ABSENT = new Roll(false, 0, 0, 0);
+    }
+
+    /**
+     * @param rowVisible the belt has the skill row (Spell Engine installed)
+     * @param slots      filled skill slots in Spell Engine order (data from phase 5)
+     */
+    public record Skills(boolean rowVisible, List<Slot> slots) {
+        public static final Skills ABSENT = new Skills(false, List.of());
+        public static final Skills EMPTY_ROW = new Skills(true, List.of());
+
+        /** @param spell spell id; @param cooldown remaining cooldown 0-1 */
+        public record Slot(ResourceLocation spell, float cooldown) {}
+    }
+}

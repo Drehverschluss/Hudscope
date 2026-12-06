@@ -1,5 +1,7 @@
 package com.drehverschluss.hudscope.platform.services;
 
+import java.nio.file.Path;
+
 /** Facts about the loader and the installed mods. */
 public interface IPlatformHelper {
     /** "NeoForge" or "Fabric". */
@@ -7,6 +9,9 @@ public interface IPlatformHelper {
 
     /** Is a mod with this id installed (valid once mod loading has started). */
     boolean isModLoaded(String modId);
+
+    /** The config folder of the game ({@code config/}); Hudscope keeps its files in {@code config/hudscope/}. */
+    Path getConfigDir();
 
     /** Running in a development environment (Gradle run). */
     boolean isDevelopmentEnvironment();
