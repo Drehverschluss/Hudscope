@@ -1,6 +1,7 @@
 package com.drehverschluss.hudscope.hud;
 
 import com.drehverschluss.hudscope.hud.belt.BeltRenderer;
+import com.drehverschluss.hudscope.hud.belt.RollRenderer;
 import com.drehverschluss.hudscope.hud.orb.OrbRenderer;
 import com.drehverschluss.hudscope.state.HudState;
 import com.drehverschluss.hudscope.state.StateCollector;
@@ -12,9 +13,9 @@ import net.minecraft.world.entity.player.Player;
 /**
  * Draws the HUD of layout variant A. Order: belt with skills, XP fill and selection frame ({@link BeltRenderer}) →
  * orbs with grooves, frames and numbers ({@link OrbRenderer}; the frames cover the ends of the belt) → armor shield and
- * level medallion with their numbers → items → attack indicator → cast bar → messages of Spell Engine ({@link CastRenderer}).
- * Diamonds and class resource (phase 6) and effects (phase 7) come later. All positions come from {@link Layout}, in the
- * pixels of {@link HudScale}; only the messages are drawn in GUI pixels.
+ * level medallion with their numbers → roll charges ({@link RollRenderer}) → items → attack indicator → cast bar → class resources
+ * ({@link ResourceRenderer}) → messages of Spell Engine ({@link CastRenderer}). Effects (phase 7) come later.
+ * All positions come from {@link Layout}, in the pixels of {@link HudScale}; only the messages are drawn in GUI pixels.
  */
 public final class HudRenderer {
     private HudRenderer() {}
@@ -48,9 +49,11 @@ public final class HudRenderer {
             OrbRenderer.render(g, mc.font, l, s);
             BeltRenderer.badges(g, mc.font, l, s);
         }
+        RollRenderer.render(g, l, s.roll());
         Player camera = mc.getCameraEntity() instanceof Player p ? p : mc.player;
         BeltRenderer.items(g, mc.font, l, s, camera, partialTick);
         BeltRenderer.attackIndicator(g, l);
         CastRenderer.bar(g, l, s.skills(), partialTick);
+        ResourceRenderer.render(g, l, s);
     }
 }

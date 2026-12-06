@@ -18,8 +18,8 @@ import net.minecraft.resources.ResourceLocation;
 public final class CastRenderer {
     public static final ResourceLocation CASTBAR = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hud/castbar");
 
-    private static final float FADE_IN_MS = 80f;
-    private static final float FADE_OUT_MS = 180f;
+    static final float FADE_IN_MS = 80f;
+    static final float FADE_OUT_MS = 180f;
     /** Minecraft's font draws a text with almost no alpha opaque; Spell Engine uses the same limit. */
     private static final int MIN_TEXT_ALPHA = 10;
 

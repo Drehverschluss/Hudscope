@@ -5,6 +5,7 @@ import java.nio.file.Path;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLLoader;
 import net.neoforged.fml.loading.FMLPaths;
+import org.apache.maven.artifact.versioning.DefaultArtifactVersion;
 
 public class NeoForgePlatformHelper implements IPlatformHelper {
     @Override
@@ -15,6 +16,12 @@ public class NeoForgePlatformHelper implements IPlatformHelper {
     @Override
     public boolean isModLoaded(String modId) {
         return ModList.get().isLoaded(modId);
+    }
+
+    @Override
+    public boolean isModAtLeast(String modId, String version) {
+        return ModList.get().getModContainerById(modId)
+                .map(mod -> mod.getModInfo().getVersion().compareTo(new DefaultArtifactVersion(version)) >= 0).orElse(false);
     }
 
     @Override

@@ -51,6 +51,15 @@ repositories {
         }
         filter { includeGroup('maven.modrinth') }
     }
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'CurseMaven'
+                url = 'https://cursemaven.com'
+            }
+        }
+        filter { includeGroup('curse.maven') }
+    }
 }
 
 // Optional mods the code in common reads (the loader modules compile the common sources again): compile-only
@@ -58,6 +67,10 @@ dependencies {
     compileOnly("maven.modrinth:spell-engine:${spell_engine_version}+${minecraft_version}-neoforge") { transitive = false }
     compileOnly("maven.modrinth:spell-power:${spell_power_version}+${minecraft_version}-neoforge") { transitive = false }
     compileOnly("maven.modrinth:tiny-config:${tiny_config_version}-neoforge") { transitive = false }
+    compileOnly("curse.maven:runelessrpg-${runelessrpg_curseforge}") { transitive = false }
+    compileOnly("maven.modrinth:paragliders:${paraglider_modrinth}") { transitive = false }
+    compileOnly("maven.modrinth:icarus:${icarus_version}+NeoForge") { transitive = false }
+    compileOnly("maven.modrinth:appleskin:${appleskin_modrinth}") { transitive = false }
 }
 
 // Declare capabilities on the outgoing configurations, so the loaders can depend on common.
@@ -96,6 +109,11 @@ processResources {
             'mod_authors'            : mod_authors,
             'mod_description'        : mod_description,
             'spell_engine_version'   : spell_engine_version,
+            'runelessrpg_min_version': runelessrpg_min_version,
+            'paraglider_version'     : paraglider_version,
+            'icarus_version'         : icarus_version,
+            'combat_roll_version'    : combat_roll_version,
+            'appleskin_version'      : appleskin_version,
     ]
 
     // A fabric module would add 'fabric.mod.json' here (plus its fabric_* properties above).

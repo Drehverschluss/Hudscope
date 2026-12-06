@@ -116,11 +116,16 @@ final class SpellEngineSkills implements SkillSource {
             return Origin.UNKNOWN;
         }
         return switch (source.name()) {
-            case "main_hand", "off_hand" -> Origin.WEAPON;
-            case "curios" -> source.itemStack() != null && source.itemStack().is(SPELL_BOOKS) ? Origin.CLASS : Origin.RELIC;
+            case "main_hand" -> Origin.WEAPON;
+            case "off_hand" -> isSpellBook(source) ? Origin.CLASS : Origin.WEAPON;
+            case "curios" -> isSpellBook(source) ? Origin.CLASS : Origin.RELIC;
             case "armor", "equipment_set" -> Origin.ARMOR;
             default -> isActiveSet(player, source.name()) ? Origin.ARMOR : Origin.UNKNOWN;
         };
+    }
+
+    private static boolean isSpellBook(SpellContainerSource.SourcedContainer source) {
+        return source.itemStack() != null && source.itemStack().is(SPELL_BOOKS);
     }
 
     private static boolean isActiveSet(LocalPlayer player, String name) {

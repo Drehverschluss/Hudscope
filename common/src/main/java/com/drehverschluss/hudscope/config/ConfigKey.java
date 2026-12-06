@@ -2,12 +2,15 @@ package com.drehverschluss.hudscope.config;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import net.minecraft.resources.ResourceLocation;
 
@@ -313,6 +316,96 @@ public abstract class ConfigKey<T> {
         @Override
         public String show(List<ResourceLocation> value) {
             return "[" + String.join(", ", value.stream().map(ResourceLocation::toString).toList()) + "]";
+        }
+    }
+
+    /**
+     * The list of class resources. A wrong value in an entry only resets that value (warning); an entry without a valid effect id
+     * or with an effect that is already in the list is removed (warning). Whether the effect exists is not checked here.
+     */
+    public static final class ResourceList extends ConfigKey<List<ClassResource>> {
+        public static final int MAX_STACKS = 100;
+
+        private static final String EFFECT = "effect";
+        private static final String STACKS = "maxStacks";
+        private static final String DURATION = "showDuration";
+        private static final ClassResource FALLBACK = new ClassResource("minecraft:luck", 5, false);
+
+        public ResourceList(String section, String name, List<ClassResource> defaultValue, String... comment) {
+            super(section, name, List.copyOf(defaultValue), comment);
+        }
+
+        @Override
+        public String defaultAndRange() {
+            return "Delete the file to get the default list back.";
+        }
+
+        @Override
+        public JsonElement toJson(List<ClassResource> value) {
+            JsonArray array = new JsonArray();
+            for (ClassResource entry : value) {
+                JsonObject object = new JsonObject();
+                object.addProperty(EFFECT, entry.effect().toString());
+                object.addProperty(STACKS, entry.maxStacks());
+                object.addProperty(DURATION, entry.showDuration());
+                array.add(object);
+            }
+            return array;
+        }
+
+        @Override
+        public Checked<List<ClassResource>> read(JsonElement element) {
+            if (element == null || !element.isJsonArray()) {
+                return wrongType(element, "a list of entries ([{ \"effect\": ... }, ...])");
+            }
+            Map<ResourceLocation, ClassResource> entries = new LinkedHashMap<>();
+            List<String> problems = new ArrayList<>();
+            for (JsonElement entry : element.getAsJsonArray()) {
+                JsonObject object = entry.isJsonObject() ? entry.getAsJsonObject() : new JsonObject();
+                JsonPrimitive id = primitive(object.get(EFFECT));
+                ResourceLocation effect = id != null && id.isString() ? ResourceLocation.tryParse(id.getAsString().trim()) : null;
+                if (effect == null) {
+                    problems.add("removed " + entry + " (no valid effect id)");
+                } else if (entries.containsKey(effect)) {
+                    problems.add("removed the second entry for " + effect);
+                } else {
+                    entries.put(effect, entry(effect, object, problems));
+                }
+            }
+            List<ClassResource> value = List.copyOf(entries.values());
+            return problems.isEmpty() ? Checked.ok(value) : Checked.warn(value, dotted() + ": " + String.join(", ", problems));
+        }
+
+        /** Missing values are the ones of the default entry for this effect, or plain ones. */
+        private ClassResource entry(ResourceLocation effect, JsonObject object, List<String> problems) {
+            ClassResource standard = defaultValue().stream().filter(e -> e.effect().equals(effect)).findFirst().orElse(FALLBACK);
+            for (String name : object.keySet()) {
+                if (!List.of(EFFECT, STACKS, DURATION).contains(name)) {
+                    problems.add(effect + ": removed unknown key " + name);
+                }
+            }
+            int stacks = standard.maxStacks();
+            if (object.has(STACKS)) {
+                Checked<Integer> checked = new Int(section(), effect + " " + STACKS, stacks, 1, MAX_STACKS).read(object.get(STACKS));
+                stacks = checked.value();
+                if (checked.message() != null) {
+                    problems.add(checked.message());
+                }
+            }
+            boolean duration = standard.showDuration();
+            if (object.has(DURATION)) {
+                Checked<Boolean> checked = new Bool(section(), effect + " " + DURATION, duration).read(object.get(DURATION));
+                duration = checked.value();
+                if (checked.message() != null) {
+                    problems.add(checked.message());
+                }
+            }
+            return new ClassResource(effect, stacks, duration);
+        }
+
+        @Override
+        public String show(List<ClassResource> value) {
+            return String.valueOf(value);
         }
     }
 }

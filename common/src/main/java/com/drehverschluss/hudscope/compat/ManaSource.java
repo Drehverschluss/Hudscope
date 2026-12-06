@@ -4,7 +4,7 @@ import com.drehverschluss.hudscope.state.HudState;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * Where the mana orb gets its values (RunelessRPG from phase 6). Without one the right orb shows hunger. Debt is
+ * Where the mana orb gets its values (RunelessRPG). Without one the right orb shows hunger. Debt is
  * reported as a negative {@link HudState.Mana#current()}, the "not enough mana" blink as
  * {@link HudState.Mana#insufficientAt()} ({@code Util.getMillis()} of the last event).
  */

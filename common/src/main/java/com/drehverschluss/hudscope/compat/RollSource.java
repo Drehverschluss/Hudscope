@@ -3,7 +3,7 @@ package com.drehverschluss.hudscope.compat;
 import com.drehverschluss.hudscope.state.HudState;
 import net.minecraft.world.entity.player.Player;
 
-/** Where the roll diamonds get their charges (Combat Roll from phase 6). Without one there are no diamonds. */
+/** Where the roll charges in the belt come from (Combat Roll). Without one there are none. */
 public interface RollSource {
     /** No Combat Roll: always absent. */
     RollSource NONE = player -> HudState.Roll.ABSENT;

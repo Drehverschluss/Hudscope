@@ -19,4 +19,10 @@ public interface IHudPlatform {
 
     /** Why {@link #orbShader()} is null (for the log), or null when the shader is there. */
     String orbShaderProblem();
+
+    /** RunelessRPG: calls the listener on every "not enough mana". Only if RunelessRPG is installed. */
+    void onManaInsufficient(Runnable listener);
+
+    /** Registers a class with static event listeners of another mod on the game event bus, or unregisters it. */
+    void setEventListener(Class<?> listeners, boolean registered);
 }

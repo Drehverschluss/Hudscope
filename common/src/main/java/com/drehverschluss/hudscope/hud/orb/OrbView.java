@@ -15,6 +15,7 @@ package com.drehverschluss.hudscope.hud.orb;
  * @param grooveEnd     end angle of the groove fill in degrees (55-176), 0 = empty
  * @param grooveLineEnd end angle of the inner line of the groove (saturation), 0 = none
  * @param groovePulse   0-1, low stamina pulse
+ * @param preview       what the held food would restore
  * @param style         liquid colours
  * @param lineColor     colour of the line in the liquid
  * @param grooveFill    colour of the groove fill
@@ -22,6 +23,18 @@ package com.drehverschluss.hudscope.hud.orb;
  */
 public record OrbView(float liquidRows, float goldRows, float trailRows, float lineRow,
                       float time, float pulse, float flash, int side,
-                      float grooveEnd, float grooveLineEnd, float groovePulse,
+                      float grooveEnd, float grooveLineEnd, float groovePulse, Preview preview,
                       OrbStyle style, int lineColor, int grooveFill, int grooveLine) {
+    /**
+     * The blinking preview of the held food: the same four levels after eating, 0 = nothing to show there.
+     *
+     * @param liquidRows    top of the liquid (above what is there now)
+     * @param lineRow       row of the line in the liquid
+     * @param grooveEnd     end angle of the groove fill
+     * @param grooveLineEnd end angle of the inner line of the groove
+     * @param strength      0-1, how strong the preview is blended in this frame
+     */
+    public record Preview(float liquidRows, float lineRow, float grooveEnd, float grooveLineEnd, float strength) {
+        public static final Preview NONE = new Preview(0f, 0f, 0f, 0f, 0f);
+    }
 }

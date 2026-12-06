@@ -2,6 +2,7 @@ package com.drehverschluss.hudscope;
 
 import com.drehverschluss.hudscope.compat.HudSources;
 import com.drehverschluss.hudscope.config.HudscopeConfig;
+import com.drehverschluss.hudscope.config.HudscopeConfigs;
 import com.drehverschluss.hudscope.config.JsonConfigFile;
 import com.drehverschluss.hudscope.hud.Hud;
 import java.util.ArrayList;
@@ -15,7 +16,7 @@ public final class HudscopeClient {
 
     /** Client start: config and sources. */
     public static void init() {
-        HudscopeConfig.load();
+        HudscopeConfigs.load();
         HudSources.init();
     }
 
@@ -25,24 +26,26 @@ public final class HudscopeClient {
     }
 
     /** Reads the config again and allows drawing again after a failure. */
-    public static JsonConfigFile.Result reload() {
+    public static List<HudscopeConfigs.Loaded> reload() {
         Hud.clearFailure();
-        return HudscopeConfig.load();
+        return HudscopeConfigs.load();
     }
 
     /** {@code /hudscope reload}: reloads and returns the chat lines for the player. */
     public static List<Component> reloadCommand() {
-        JsonConfigFile.Result result = reload();
-        String file = HudscopeConfig.SPEC.displayPath();
         List<Component> lines = new ArrayList<>();
-        if (result.broken() != null) {
-            lines.add(Component.translatable("message.hudscope.reload.broken", file, result.broken(),
-                    result.backup() != null ? result.backup() : "-").withStyle(ChatFormatting.RED));
-        } else if (result.warnings() > 0) {
-            lines.add(Component.translatable("message.hudscope.reload.corrected", file, result.warnings(),
-                    result.backup() != null ? result.backup() : "-").withStyle(ChatFormatting.YELLOW));
+        for (HudscopeConfigs.Loaded file : reload()) {
+            JsonConfigFile.Result result = file.result();
+            String path = file.spec().displayPath();
+            String backup = result.backup() != null ? result.backup() : "-";
+            if (result.broken() != null) {
+                lines.add(Component.translatable("message.hudscope.reload.broken", path, result.broken(), backup).withStyle(ChatFormatting.RED));
+            } else if (result.warnings() > 0) {
+                lines.add(Component.translatable("message.hudscope.reload.corrected", path, result.warnings(), backup).withStyle(ChatFormatting.YELLOW));
+            }
         }
-        lines.add(Component.translatable(HudscopeConfig.enabled() ? "message.hudscope.reload.on" : "message.hudscope.reload.off", file));
+        lines.add(Component.translatable(HudscopeConfig.enabled() ? "message.hudscope.reload.on" : "message.hudscope.reload.off",
+                HudscopeConfig.SPEC.displayPath()));
         return lines;
     }
 }

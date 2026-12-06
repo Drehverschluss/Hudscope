@@ -34,3 +34,43 @@ displayTest="IGNORE_ALL_VERSION"
     versionRange="[${spell_engine_version},)"
     ordering="NONE"
     side="CLIENT"
+
+# Optional: mana orb
+[[dependencies.${mod_id}]]
+    modId="runelessrpg"
+    type="optional"
+    versionRange="[${runelessrpg_min_version},)"
+    ordering="NONE"
+    side="CLIENT"
+
+# Optional: stamina ring
+[[dependencies.${mod_id}]]
+    modId="paraglider"
+    type="optional"
+    versionRange="[${paraglider_version},)"
+    ordering="NONE"
+    side="CLIENT"
+
+# Optional: stamina ring while flying with wings
+[[dependencies.${mod_id}]]
+    modId="icarus"
+    type="optional"
+    versionRange="[${icarus_version},)"
+    ordering="NONE"
+    side="CLIENT"
+
+# Optional: roll charges
+[[dependencies.${mod_id}]]
+    modId="combat_roll"
+    type="optional"
+    versionRange="[${combat_roll_version},)"
+    ordering="NONE"
+    side="CLIENT"
+
+# Optional: preview of the held food
+[[dependencies.${mod_id}]]
+    modId="appleskin"
+    type="optional"
+    versionRange="[${appleskin_version},)"
+    ordering="NONE"
+    side="CLIENT"

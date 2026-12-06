@@ -1,0 +1,121 @@
+package com.drehverschluss.hudscope.hud;
+
+import com.drehverschluss.hudscope.hud.belt.BeltStyle;
+import com.drehverschluss.hudscope.hud.belt.RollRenderer;
+import com.drehverschluss.hudscope.state.HudState;
+import com.mojang.blaze3d.systems.RenderSystem;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.core.Holder;
+import net.minecraft.util.Mth;
+import net.minecraft.world.effect.MobEffect;
+
+/**
+ * The class resources next to the cast bar: the icon of the effect with the number of stacks (gold at the maximum), optionally
+ * the remaining seconds. Several stand side by side in the order of the config; one that does not fit any more is left out. They
+ * fade like the cast bar.
+ */
+public final class ResourceRenderer {
+    /** Minecraft's font draws a text with almost no alpha opaque. */
+    private static final int MIN_TEXT_ALPHA = 10;
+    private static final int TICKS_PER_SECOND = 20;
+
+    /** What is shown, also while it fades out (with its last values), in the order of the config. */
+    private static final List<Shown> SHOWN = new ArrayList<>();
+    private static long lastFrame;
+
+    private ResourceRenderer() {}
+
+    private static final class Shown {
+        private HudState.Resource resource;
+        private float alpha;
+        private boolean active;
+    }
+
+    public static void render(GuiGraphics g, Layout l, HudState s) {
+        update(s.resources());
+        int x = l.resourceX();
+        int end = l.resourceEnd(s.roll().present(), RollRenderer.keyWidth(s.roll()));
+        for (Shown shown : SHOWN) {
+            TextureAtlasSprite icon = Minecraft.getInstance().getMobEffectTextures().get(shown.resource.effect());
+            int size = iconSize(icon);
+            int width = size + 1 + (shown.resource.ticksLeft() >= 0 ? Layout.RESOURCE_TEXT_GAP + Layout.RESOURCE_TEXT_WIDTH : 0);
+            if (x + width <= end) {
+                draw(g, shown, icon, x, l.resourceBottom(), size);
+                x += width + Layout.RESOURCE_GAP;
+            }
+        }
+    }
+
+    /** One texture pixel is one HUD pixel (vanilla icons are 18 x 18, those of many mods 16 x 16); larger ones are shrunk. */
+    private static int iconSize(TextureAtlasSprite icon) {
+        int width = icon.contents().width();
+        return width <= Layout.RESOURCE_MAX_ICON ? width : Layout.RESOURCE_ICON;
+    }
+
+    private static void update(List<HudState.Resource> active) {
+        long now = Util.getMillis();
+        float elapsed = Math.min(now - lastFrame, 100L);
+        lastFrame = now;
+        if (active.isEmpty() && SHOWN.isEmpty()) {
+            return;
+        }
+        SHOWN.forEach(shown -> shown.active = false);
+        for (HudState.Resource resource : active) {
+            Shown shown = find(resource.effect());
+            shown.resource = resource;
+            shown.active = true;
+        }
+        SHOWN.sort(Comparator.comparingInt(shown -> shown.resource.order()));
+        SHOWN.removeIf(shown -> {
+            shown.alpha = shown.active ? Math.min(1f, shown.alpha + elapsed / CastRenderer.FADE_IN_MS) : shown.alpha - elapsed / CastRenderer.FADE_OUT_MS;
+            return !shown.active && shown.alpha <= 0f;
+        });
+    }
+
+    private static Shown find(Holder<MobEffect> effect) {
+        for (Shown shown : SHOWN) {
+            if (shown.resource.effect().equals(effect)) {
+                return shown;
+            }
+        }
+        Shown shown = new Shown();
+        SHOWN.add(shown);
+        return shown;
+    }
+
+    private static void draw(GuiGraphics g, Shown shown, TextureAtlasSprite icon, int x, int bottom, int size) {
+        HudState.Resource resource = shown.resource;
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        g.blit(x, bottom - size, 0, size, size, icon, 1f, 1f, 1f, shown.alpha);
+        RenderSystem.disableBlend();
+        int alpha = Math.round(shown.alpha * 255f);
+        if (alpha < MIN_TEXT_ALPHA) {
+            return;
+        }
+        // like the count of an item, one pixel over the corner of the icon
+        Font font = Minecraft.getInstance().font;
+        String stacks = String.valueOf(resource.stacks());
+        int width = font.width(stacks);
+        int color = resource.stacks() >= resource.maxStacks() ? BeltStyle.STACKS_FULL_TEXT : BeltStyle.SMALL_TEXT;
+        Texts.outlined(g, font, stacks, x + size + 1 - width + width / 2, bottom - Layout.RESOURCE_STACKS_UP, alpha << 24 | color & 0xFFFFFF);
+        if (resource.ticksLeft() >= 0) {
+            int textX = x + size + 1 + Layout.RESOURCE_TEXT_GAP;
+            g.drawManaged(() -> PixelFont.draw(g, duration(resource.ticksLeft()), textX, bottom - 1 - PixelFont.HEIGHT,
+                    alpha << 24 | BeltStyle.KEY_TEXT & 0xFFFFFF));
+        }
+    }
+
+    /** Whole seconds rounded up, from 100 seconds on whole minutes ("2M"). */
+    private static String duration(int ticks) {
+        int seconds = Mth.positiveCeilDiv(ticks, TICKS_PER_SECOND);
+        return seconds < 100 ? String.valueOf(seconds) : Math.min(99, Mth.positiveCeilDiv(seconds, 60)) + "M";
+    }
+}

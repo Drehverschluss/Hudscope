@@ -13,7 +13,8 @@ in vec2 texCoord0;
 
 uniform vec4 Levels;       // rows from the bottom (of 55): x liquid top, y absorption top, z trail top, w line row (0 = none)
 uniform vec4 Fx;           // x time in s, y pulse 0-1, z flash 0-1, w side (-1 left orb, +1 right orb)
-uniform vec4 Groove;       // x end angle of the fill in degrees (0 = empty), y end angle of the inner line, z pulse 0-1
+uniform vec4 Groove;       // x end angle of the fill in degrees (0 = empty), y end angle of the inner line, z pulse 0-1, w preview 0-1
+uniform vec4 Preview;      // after eating the held food: x liquid top, y line row, z end angle of the fill, w of the inner line
 uniform vec4 ColorTop;     // liquid, upper part
 uniform vec4 ColorBottom;  // liquid, lower part
 uniform vec4 ColorSurface; // liquid, surface row
@@ -64,8 +65,14 @@ vec3 liquid(vec2 c, float d2) {
     } else if (row < trailTop) {
         col = ColorTrail.rgb;
     }
+    float previewTop = waveTop(Preview.x, c.x, time);
+    if (row >= top && row < previewTop) {
+        col = mix(col, ColorTop.rgb, Groove.w);
+    }
     if (Levels.w > 0.0 && row == Levels.w - 1.0 && row < top - 1.0) {
         col = ColorLine.rgb;
+    } else if (Preview.y > 0.0 && row == Preview.y - 1.0 && row < max(top, previewTop) - 1.0) {
+        col = mix(col, ColorLine.rgb, Groove.w);
     }
     if (row < top - 2.0) {
         for (int i = 0; i < 6; i++) {
@@ -100,24 +107,25 @@ void main() {
         }
         bool inner = d2 < 1056.25;
         bool outer = d2 > 1190.25;
-        if (angle <= Groove.x) {
-            col = GrooveFill.rgb;
-            if (inner) {
-                col *= 0.62;
-            } else if (outer) {
-                col = mix(col, vec3(1.0), 0.2);
-            }
-            col = mix(col, vec3(1.0), 0.5 * Groove.z);
-        } else {
-            col = GrooveEmpty.rgb;
-            if (inner) {
-                col *= 0.45;
-            } else if (outer) {
-                col = min(col * 1.3, vec3(1.0));
-            }
+        vec3 filled = GrooveFill.rgb;
+        vec3 empty = GrooveEmpty.rgb;
+        if (inner) {
+            filled *= 0.62;
+            empty *= 0.45;
+        } else if (outer) {
+            filled = mix(filled, vec3(1.0), 0.2);
+            empty = min(empty * 1.3, vec3(1.0));
         }
-        if (inner && angle <= Groove.y) {
+        if (angle <= Groove.x) {
+            col = mix(filled, vec3(1.0), 0.5 * Groove.z);
+        } else {
+            col = angle <= Preview.z ? mix(empty, filled, Groove.w) : empty;
+        }
+        bool line = d2 < 1122.25; // the inner 2 px
+        if (line && angle <= Groove.y) {
             col = GrooveLine.rgb;
+        } else if (line && angle <= Preview.w) {
+            col = mix(col, GrooveLine.rgb, Groove.w);
         }
     } else {
         discard;

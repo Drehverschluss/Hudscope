@@ -1,9 +1,11 @@
 package com.drehverschluss.hudscope.state;
 
 import java.util.List;
+import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 
@@ -39,6 +41,8 @@ import net.minecraft.world.level.GameType;
  * @param stamina        stamina ring source
  * @param roll           combat roll charges
  * @param skills         skill row
+ * @param preview        what the held food would restore
+ * @param resources      class resources the player has, in the order of the config
  */
 public record HudState(
         GameType gameMode, boolean creativeLayout,
@@ -48,7 +52,7 @@ public record HudState(
         int armor, float toughness,
         float xpProgress, int xpLevel, boolean xpShown,
         List<ItemStack> hotbar, int selected, ItemStack offhand,
-        Vehicle vehicle, Mana mana, Stamina stamina, Roll roll, Skills skills) {
+        Vehicle vehicle, Mana mana, Stamina stamina, Roll roll, Skills skills, FoodPreview preview, List<Resource> resources) {
 
     /** Heart kinds as in vanilla {@code Gui.HeartType.forPlayer} (poison before wither before frozen). */
     public enum HeartKind { NORMAL, POISONED, WITHERED, FROZEN }
@@ -66,7 +70,7 @@ public record HudState(
     }
 
     /**
-     * Mana orb values. Prepared for RunelessRPG (phase 6): debt is a negative {@code current}, the blink a point in time.
+     * Mana orb values. Debt is a negative {@code current}, the blink a point in time.
      *
      * @param present        a mana mod delivers values; false: the right orb shows hunger
      * @param current        current mana; below 0 the player is in mana debt (Borrowed Power): the orb turns red and
@@ -75,25 +79,87 @@ public record HudState(
      * @param debtLimit      how deep the debt can go (the red orb is full there); 0 = unknown, {@code max} is used
      * @param insufficientAt when the last "not enough mana" happened, in {@code Util.getMillis()}; the orb blinks for
      *                       a moment after it; 0 = never
+     * @param displayFactor  the number on the orb is the mana times this (only the number, all other values are not scaled)
      */
-    public record Mana(boolean present, float current, float max, float debtLimit, long insufficientAt) {
+    public record Mana(boolean present, float current, float max, float debtLimit, long insufficientAt, double displayFactor) {
         public static final Mana ABSENT = new Mana(false, 0, 0, 0, 0);
+
+        public Mana(boolean present, float current, float max, float debtLimit, long insufficientAt) {
+            this(present, current, max, debtLimit, insufficientAt, 1.0);
+        }
 
         /** Mana without debt limit and blink (simple sources). */
         public Mana(boolean present, float current, float max) {
             this(present, current, max, 0, 0);
         }
+
+        public Mana withInsufficientAt(long time) {
+            return new Mana(present, current, max, debtLimit, time, displayFactor);
+        }
     }
 
-    /** @param present a stamina mod delivers values; @param depleted exhausted (ring turns red) */
-    public record Stamina(boolean present, float current, float max, boolean depleted) {
-        public static final Stamina ABSENT = new Stamina(false, 0, 0, false);
+    /**
+     * @param kind     whose stamina it is
+     * @param depleted exhausted until it is full again (ring turns red)
+     */
+    public record Stamina(Kind kind, float current, float max, boolean depleted) {
+        /** {@code BODY}: running, swimming, gliding (Paraglider); {@code WINGS}: flying with wings (Icarus). */
+        public enum Kind { NONE, BODY, WINGS }
+
+        public static final Stamina ABSENT = new Stamina(Kind.NONE, 0, 0, false);
+
+        public boolean present() {
+            return kind != Kind.NONE;
+        }
     }
 
-    /** @param present Combat Roll is there; @param progress charging of the next roll 0-1 */
-    public record Roll(boolean present, int available, int max, float progress) {
-        public static final Roll ABSENT = new Roll(false, 0, 0, 0);
+    /**
+     * @param present           there are charges to show
+     * @param available         charges that are ready
+     * @param max               all charges
+     * @param elapsed           ticks the next charge has been recharging
+     * @param total             ticks a charge needs
+     * @param color             colour of the arrows (RGB)
+     * @param backgroundOpacity opacity of the arrow backgrounds, 0-1
+     * @param flash             the arrow flashes when its charge is about to be ready
+     * @param key               the key for rolling, null: not shown
+     */
+    public record Roll(boolean present, int available, int max, float elapsed, int total, int color, float backgroundOpacity, boolean flash,
+                       Key key) {
+        public static final Roll ABSENT = new Roll(false, 0, 0, 0, 0, 0, 0, false, null);
+
+        /** @param label short name of the key; @param id id of the key, e.g. {@code key.mouse.left} */
+        public record Key(String label, String id) {}
+
+        /** Filled share of the charge that is recharging, 0-1. */
+        public float progress() {
+            return total > 0 ? Mth.clamp(elapsed / total, 0f, 1f) : 1f;
+        }
+
+        Roll withElapsed(float ticks) {
+            return new Roll(present, available, max, ticks, total, color, backgroundOpacity, flash, key);
+        }
     }
+
+    /**
+     * The values after eating the held food; a value that does not change (or is not to be previewed) is the current one.
+     *
+     * @param strength strongest blending of the blinking preview, 0-1; 0: no preview
+     */
+    public record FoodPreview(float food, float saturation, float health, float strength) {
+        public static final FoodPreview NONE = new FoodPreview(0, 0, 0, 0);
+    }
+
+    /**
+     * A class resource: an effect whose level counts as stacks.
+     *
+     * @param effect    the effect
+     * @param order     place in the config list
+     * @param stacks    level of the effect (amplifier + 1)
+     * @param maxStacks the number turns gold at this many stacks
+     * @param ticksLeft remaining duration, -1: not shown
+     */
+    public record Resource(Holder<MobEffect> effect, int order, int stacks, int maxStacks, int ticksLeft) {}
 
     /**
      * @param rowVisible the belt has the skill row (Spell Engine installed)

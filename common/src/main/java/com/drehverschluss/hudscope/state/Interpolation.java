@@ -26,7 +26,7 @@ public final class Interpolation {
                 sameLevel ? lerp(k, from.xpProgress(), to.xpProgress()) : to.xpProgress(), to.xpLevel(), to.xpShown(),
                 to.hotbar(), to.selected(), to.offhand(),
                 vehicle(k, from.vehicle(), to.vehicle()), mana(k, from.mana(), to.mana()), stamina(k, from.stamina(), to.stamina()),
-                roll(k, from.roll(), to.roll()), to.skills());
+                roll(k, from.roll(), to.roll()), to.skills(), to.preview(), to.resources());
     }
 
     private static float lerp(float k, float a, float b) {
@@ -45,20 +45,25 @@ public final class Interpolation {
         if (a.present() != b.present()) {
             return b;
         }
-        return new HudState.Mana(b.present(), lerp(k, a.current(), b.current()), lerp(k, a.max(), b.max()), b.debtLimit(), b.insufficientAt());
+        return new HudState.Mana(b.present(), lerp(k, a.current(), b.current()), lerp(k, a.max(), b.max()), b.debtLimit(), b.insufficientAt(),
+                b.displayFactor());
     }
 
     private static HudState.Stamina stamina(float k, HudState.Stamina a, HudState.Stamina b) {
-        if (a.present() != b.present()) {
+        if (a.kind() != b.kind()) {
             return b;
         }
-        return new HudState.Stamina(b.present(), lerp(k, a.current(), b.current()), lerp(k, a.max(), b.max()), b.depleted());
+        return new HudState.Stamina(b.kind(), lerp(k, a.current(), b.current()), lerp(k, a.max(), b.max()), b.depleted());
     }
 
+    /**
+     * The whole ticks of Combat Roll, carried on into the next one at the speed of the last one. Not one tick behind like the
+     * other values, so the arrow is full exactly when the charge is ready.
+     */
     private static HudState.Roll roll(float k, HudState.Roll a, HudState.Roll b) {
-        if (a.present() != b.present() || a.available() != b.available()) {
+        if (a.present() != b.present() || a.available() != b.available() || b.available() >= b.max()) {
             return b;
         }
-        return new HudState.Roll(b.present(), b.available(), b.max(), lerp(k, a.progress(), b.progress()));
+        return b.withElapsed(b.elapsed() + Math.max(0f, b.elapsed() - a.elapsed()) * k);
     }
 }

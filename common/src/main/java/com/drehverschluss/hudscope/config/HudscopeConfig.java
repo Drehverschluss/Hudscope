@@ -44,7 +44,7 @@ public final class HudscopeConfig {
     public static final String LAYERS_SECTION = "layers";
     public static final ConfigKey.IdList HIDDEN_LAYERS = new ConfigKey.IdList(LAYERS_SECTION, "hiddenLayers", List.of(),
             "Further HUD layers of other mods that Hudscope hides while its HUD is shown, as layer ids,",
-            "e.g. [\"paraglider:stamina_wheel\", \"appleskin:hunger_restored\"]. Hudscope lists the ids of all HUD layers",
+            "e.g. [\"farmersdelight:nourishment\"]. Hudscope lists the ids of all HUD layers",
             "once in the log when the first world is shown; an id that no installed mod registers is reported once.");
 
     public static final ConfigSpec SPEC = new ConfigSpec("client",

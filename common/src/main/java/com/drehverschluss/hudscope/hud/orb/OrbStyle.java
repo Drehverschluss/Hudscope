@@ -26,7 +26,7 @@ public record OrbStyle(int top, int bottom, int surface, int trail) {
     /** Absorption layer on top of the health. */
     public static final int GOLD = 0xFFE0B43A;
     /** Saturation line in the hunger orb (no mana mod). */
-    public static final int SATURATION = 0xFFF2D25C;
+    public static final int SATURATION = 0xFFFFE83C;
     /** Empty glass. */
     public static final int GLASS = 0xFF1E1218;
 
@@ -36,8 +36,8 @@ public record OrbStyle(int top, int bottom, int surface, int trail) {
     public static final int GROOVE_HUNGER_EFFECT = 0xFF8C9A3A;
     /** Health of the mount while riding; not the orange of the vanilla mount hearts, which is too close to hunger. */
     public static final int GROOVE_MOUNT = 0xFFE8506E;
-    /** Saturation as a 1 px line at the inner edge of the hunger groove. */
-    public static final int GROOVE_SATURATION = 0xFFF2D25C;
+    /** Saturation as a 2 px line at the inner edge of the hunger groove (the groove is 4 px wide). */
+    public static final int GROOVE_SATURATION = 0xFFFFE83C;
     public static final int GROOVE_AIR = 0xFFD8F0FF;
     public static final int GROOVE_STAMINA = 0xFF7ED957;
     /** Stamina while exhausted, until it is full again. */

@@ -11,6 +11,8 @@ import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -76,6 +78,8 @@ public final class OrbRenderer {
     private static float lifePulseAmount;
     private static float staminaPulseAmount;
     private static long lastFrame;
+    private static float previewTime;
+    private static float previewNow;
     private static boolean warned;
     private static boolean shaderFailed;
 
@@ -88,6 +92,7 @@ public final class OrbRenderer {
         float time = ((now - START) % 3_600_000L) / 1000f;
         boolean trail = HudscopeConfig.damageTrail();
 
+        previewNow = previewStrength(s.preview(), dt);
         OrbView left = leftView(s, now, dt, time, trail);
         OrbView right = rightView(s, now, dt, time, trail);
         int y = l.orbY() - QUAD_CENTER;
@@ -135,7 +140,8 @@ public final class OrbRenderer {
             LEFT_GROOVE_LINE.update(0f, now, false, "none");
         }
         return new OrbView(liquidRows, goldRows, trailRows, 0f, time, pulse(lifePulseAmount, time), 0f, -1,
-                grooveEnd, grooveLineEnd, 0f, lifeStyle(s.heart()), OrbStyle.SATURATION, grooveColor, OrbStyle.GROOVE_SATURATION);
+                grooveEnd, grooveLineEnd, 0f, leftPreview(s, scale, !s.vehicle().healthShown() && s.mana().present()),
+                lifeStyle(s.heart()), OrbStyle.SATURATION, grooveColor, OrbStyle.GROOVE_SATURATION);
     }
 
     private static OrbView rightView(HudState s, long now, float dt, float time, boolean trail) {
@@ -173,7 +179,7 @@ public final class OrbRenderer {
         } else if (s.stamina().present()) {
             HudState.Stamina stamina = s.stamina();
             float level = stamina.current() / Math.max(1f, stamina.max());
-            RIGHT_GROOVE.update(level, now, false, "stamina");
+            RIGHT_GROOVE.update(level, now, false, stamina.kind());
             grooveEnd = grooveAngle(RIGHT_GROOVE.shown());
             grooveColor = stamina.depleted() ? OrbStyle.GROOVE_STAMINA_DEPLETED : OrbStyle.GROOVE_STAMINA;
             lowStamina = !stamina.depleted() && level <= STAMINA_LOW;
@@ -182,7 +188,42 @@ public final class OrbRenderer {
         }
         staminaPulseAmount = fade(staminaPulseAmount, lowStamina, dt);
         return new OrbView(liquidRows, liquidRows, trailRows, lineRows, time, 0f, flash, 1,
-                grooveEnd, 0f, pulse(staminaPulseAmount, time), style, OrbStyle.SATURATION, grooveColor, OrbStyle.GROOVE_SATURATION);
+                grooveEnd, 0f, pulse(staminaPulseAmount, time), mana.present() ? OrbView.Preview.NONE : hungerPreview(s),
+                style, OrbStyle.SATURATION, grooveColor, OrbStyle.GROOVE_SATURATION);
+    }
+
+    // ------------------------------------------------------------------------------------------------ preview of the held food
+
+    /** How strong the preview is in this frame: starts at 0 when food is taken in the hand and stays a moment at both ends. */
+    private static float previewStrength(HudState.FoodPreview preview, float dt) {
+        if (preview.strength() <= 0f) {
+            previewTime = 0f;
+            return 0f;
+        }
+        previewTime = (previewTime + dt) % PULSE_SECONDS;
+        return preview.strength() * Mth.clamp(0.5f - Mth.cos(previewTime * Mth.TWO_PI / PULSE_SECONDS), 0f, 1f);
+    }
+
+    /** The preview on the health orb and the hunger groove. */
+    private static OrbView.Preview leftPreview(HudState s, float scale, boolean hunger) {
+        HudState.FoodPreview p = s.preview();
+        if (previewNow <= 0f) {
+            return OrbView.Preview.NONE;
+        }
+        boolean heals = p.health() > s.health();
+        return new OrbView.Preview(heals ? rows((p.health() + Math.max(0f, s.absorption())) / scale) : 0f, 0f,
+                hunger && p.food() > s.food() ? grooveAngle(p.food() / 20f) : 0f,
+                hunger && p.saturation() > s.saturation() ? grooveAngle(p.saturation() / 20f) : 0f, previewNow);
+    }
+
+    /** The preview on the hunger orb (no mana mod). */
+    private static OrbView.Preview hungerPreview(HudState s) {
+        HudState.FoodPreview p = s.preview();
+        if (previewNow <= 0f) {
+            return OrbView.Preview.NONE;
+        }
+        return new OrbView.Preview(p.food() > s.food() ? rows(p.food() / 20f) : 0f, p.saturation() > s.saturation() ? rows(p.saturation() / 20f) : 0f,
+                0f, 0f, previewNow);
     }
 
     static OrbStyle lifeStyle(HudState.HeartKind heart) {
@@ -273,7 +314,9 @@ public final class OrbRenderer {
     private static void quad(GuiGraphics g, ShaderInstance shader, int x, int y, OrbView v) {
         shader.safeGetUniform("Levels").set(v.liquidRows(), v.goldRows(), v.trailRows(), v.lineRow());
         shader.safeGetUniform("Fx").set(v.time(), v.pulse(), v.flash(), (float) v.side());
-        shader.safeGetUniform("Groove").set(v.grooveEnd(), v.grooveLineEnd(), v.groovePulse(), 0f);
+        shader.safeGetUniform("Groove").set(v.grooveEnd(), v.grooveLineEnd(), v.groovePulse(), v.preview().strength());
+        OrbView.Preview p = v.preview();
+        shader.safeGetUniform("Preview").set(p.liquidRows(), p.lineRow(), p.grooveEnd(), p.grooveLineEnd());
         color(shader, "ColorTop", v.style().top());
         color(shader, "ColorBottom", v.style().bottom());
         color(shader, "ColorSurface", v.style().surface());
@@ -329,9 +372,31 @@ public final class OrbRenderer {
             centered(g, font, health, l.leftOrbX(), l.orbY() - 3, OrbStyle.TEXT);
         }
         HudState.Mana mana = s.mana();
-        String right = mana.present() ? Mth.floor(mana.current()) + "/" + Mth.floor(mana.max())
-                : Mth.ceil(s.food() - 0.001f) + "/20";
+        String right = mana.present() ? manaText(mana) : Mth.ceil(s.food() - 0.001f) + "/20";
         centered(g, font, right, l.rightOrbX(), l.orbY() - 3, OrbStyle.TEXT);
+    }
+
+    /** The number like RunelessRPG writes it at its own bar: rounded down, from 1000 on shortened ("1.2k", "15k"). */
+    static String manaText(HudState.Mana mana) {
+        double current = mana.current() * mana.displayFactor();
+        double max = mana.max() * mana.displayFactor();
+        return shortNumber(current) + "/" + (max < 1000 ? twoDecimals(max) : shortNumber(max));
+    }
+
+    private static String shortNumber(double value) {
+        long n = (long) Math.floor(value);
+        long amount = Math.abs(n);
+        String sign = n < 0 ? "-" : "";
+        if (amount < 1000) {
+            return sign + amount;
+        }
+        long tenths = amount / 100;
+        return sign + amount / 1000 + (amount < 10_000 && tenths % 10 != 0 ? "." + tenths % 10 : "") + "k";
+    }
+
+    /** At most two decimals, none if they are 0. */
+    private static String twoDecimals(double value) {
+        return BigDecimal.valueOf(value).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
     }
 
     /**

@@ -18,13 +18,18 @@ public final class Hud {
 
     private Hud() {}
 
+    /** The HUD is switched on and drawing it did not fail, whether or not a world is shown right now. */
+    public static boolean isOn() {
+        return !failed && HudscopeConfig.enabled();
+    }
+
     /**
      * True: Hudscope's HUD replaces the vanilla bars. False (config {@code enabled = false}, no player, spectator, or
      * drawing failed once): the vanilla layers draw as without Hudscope, the own layer draws nothing and the text
      * heights stay untouched.
      */
     public static boolean isActive() {
-        if (failed || !HudscopeConfig.enabled()) {
+        if (!isOn()) {
             return false;
         }
         Minecraft mc = Minecraft.getInstance();

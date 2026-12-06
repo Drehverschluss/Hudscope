@@ -29,6 +29,7 @@ public final class StateCollector {
 
     /** End of a client tick. */
     public static void tick() {
+        HudSources.tick();
         HudState next = collect();
         previous = current != null && next != null ? current : next;
         current = next;
@@ -97,7 +98,9 @@ public final class StateCollector {
                 read("mana", camera, p -> HudSources.mana().read(p), HudState.Mana.ABSENT),
                 read("stamina", camera, p -> HudSources.stamina().read(p), HudState.Stamina.ABSENT),
                 read("roll", camera, p -> HudSources.roll().read(p), HudState.Roll.ABSENT),
-                read("skills", camera, p -> HudSources.skills().read(p), HudState.Skills.ABSENT));
+                read("skills", camera, p -> HudSources.skills().read(p), HudState.Skills.ABSENT),
+                read("food preview", camera, p -> HudSources.food().read(p), HudState.FoodPreview.NONE),
+                ClassResources.read(local));
     }
 
     /** Vanilla {@code Gui.HeartType.forPlayer} (package-private there): poison, then wither, then frozen. */

@@ -83,20 +83,32 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative) {
     /** Top of the digits in the medallion. */
     public static final int MEDALLION_TEXT_Y = 12;
 
-    // ---- attack indicator (vanilla sprites 18 x 18): in the right column below the medallion, level with the hotbar slots.
-    // Flat belt: the medallion is there, so the indicator sits above it (it rises above the belt like the shield).
+    // ---- combat roll charges (Combat Roll's arrows, 15 x 15): nested into each other in the right column below the medallion,
+    // at most 4 (39 px, up to cx + 154). Flat belt: the medallion is there, so they sit in the same column above the belt.
+    public static final int ROLL_X = 115;
+    public static final int ROLL_UP = 27;
+    public static final int ROLL_UP_FLAT = 68;
+    public static final int ROLL_SIZE = 15;
+    public static final int ROLL_ARROW_SIZE = 13;
+    public static final int ROLL_PITCH = 8;
+    public static final int ROLLS = 4;
+    /** The key for rolling (Combat Roll's key cap, 12 high): above the arrows, with the flat belt to their left. */
+    public static final int ROLL_KEY_HEIGHT = 12;
+    private static final int ROLL_KEY_MIN_X = 114;
+    /** Right edge of the charges and of the class resources. */
+    public static final int RIGHT_COLUMN_END = 154;
+
+    // ---- attack indicator (vanilla sprites 18 x 18): in the right column, level with the hotbar slots. If the medallion (flat
+    // belt) or the roll charges are there: above the left end of the hotbar, between the belt and the item name.
     public static final int ATTACK_X = 128;
     public static final int ATTACK_UP = 29;
-    public static final int ATTACK_UP_FLAT = 63;
+    public static final int ATTACK_ABOVE_X = -112;
+    public static final int ATTACK_ABOVE_UP = 97;
     public static final int ATTACK_SIZE = 18;
 
     // ---- above the belt: the cast bar line (h - 91 to h - 83), 3 px above the belt. "Up" values for the belt with the skill
-    // row; without it everything is FLAT_SHIFT lower. Roll diamonds and class resource (drawn from phase 6) are centred on it.
+    // row; without it everything is FLAT_SHIFT lower.
     public static final int FLAT_SHIFT = BELT_HEIGHT - BELT_HEIGHT_FLAT;
-    public static final int ROLL_X = -112;
-    public static final int ROLL_UP = 90;
-    public static final int ROLL_SIZE = 7;
-    public static final int ROLL_PITCH = 11;
     public static final int CASTBAR_X = -61;
     public static final int CASTBAR_UP = 91;
     public static final int CASTBAR_WIDTH = 122;
@@ -106,11 +118,20 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative) {
     public static final int CASTBAR_FILL_Y = 3;
     public static final int CASTBAR_FILL_WIDTH = 116;
     public static final int CASTBAR_FILL_HEIGHT = 3;
+
+    // ---- class resources next to the cast bar: effect icon (16 or 18 px), the number of stacks over its lower right corner, the
+    // remaining duration to its right. The icons stand 1 px above the belt and reach up to the item name.
     public static final int RESOURCE_X = 71;
-    public static final int RESOURCE_UP = 91;
-    public static final int RESOURCE_WIDTH = 5;
-    public static final int RESOURCE_HEIGHT = 8;
-    public static final int RESOURCE_PITCH = 6;
+    public static final int RESOURCE_BOTTOM_UP = 80;
+    public static final int RESOURCE_ICON = 16;
+    public static final int RESOURCE_MAX_ICON = 18;
+    /** Top of the number of stacks, from the lower edge of the icon. */
+    public static final int RESOURCE_STACKS_UP = 8;
+    /** Remaining duration: distance to the number, width kept free for it ("2M"). */
+    public static final int RESOURCE_TEXT_GAP = 2;
+    public static final int RESOURCE_TEXT_WIDTH = 9;
+    /** Free pixels between two resources. */
+    public static final int RESOURCE_GAP = 2;
 
     // ---- effects above the orbs (drawn from phase 7): 4 x 18 = 72 px over the middle of each orb, the lowest row above the
     // spikes of the frame (h - 80)
@@ -228,13 +249,63 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative) {
         return h - (skillRow ? MEDALLION_UP : MEDALLION_UP_FLAT);
     }
 
-    public int attackX() {
-        return cx + ATTACK_X;
+    /** Background of the arrow at place {@code i} (0-3). */
+    public int rollX(int i) {
+        return cx + ROLL_X + i * ROLL_PITCH;
     }
 
-    public int attackY() {
-        // the flat belt has no medallion in creative, the place next to the hotbar is free then
-        return h - (skillRow || creative ? ATTACK_UP : ATTACK_UP_FLAT);
+    public int rollY() {
+        return h - (medallionBelow() ? ROLL_UP_FLAT : ROLL_UP);
+    }
+
+    /** Left edge of the key for rolling, {@code width} px wide, for this many arrows. */
+    public int rollKeyX(int width, int arrows) {
+        if (medallionBelow()) {
+            return cx + ROLL_X - width;
+        }
+        int middle = ROLL_X + (ROLL_SIZE + (arrows - 1) * ROLL_PITCH) / 2;
+        return cx + Math.max(ROLL_KEY_MIN_X, middle - width / 2);
+    }
+
+    public int rollKeyY() {
+        return medallionBelow() ? rollY() + (ROLL_SIZE - ROLL_KEY_HEIGHT) / 2 : rollY() + 1 - ROLL_KEY_HEIGHT;
+    }
+
+    /** The flat belt with the medallion in its right column (there is none in creative). */
+    private boolean medallionBelow() {
+        return !skillRow && !creative;
+    }
+
+    /** The attack indicator has to leave the right column of the belt. @param rolls the belt shows roll charges */
+    private boolean attackAbove(boolean rolls) {
+        return rolls || medallionBelow();
+    }
+
+    public int attackX(boolean rolls) {
+        return cx + (attackAbove(rolls) ? ATTACK_ABOVE_X : ATTACK_X);
+    }
+
+    public int attackY(boolean rolls) {
+        return h - (attackAbove(rolls) ? ATTACK_ABOVE_UP - (skillRow ? 0 : FLAT_SHIFT) : ATTACK_UP);
+    }
+
+    public int resourceX() {
+        return cx + RESOURCE_X;
+    }
+
+    /** Lower edge of the icons. */
+    public int resourceBottom() {
+        return h - (skillRow ? RESOURCE_BOTTOM_UP : RESOURCE_BOTTOM_UP - FLAT_SHIFT);
+    }
+
+    /**
+     * Where the class resources have to end.
+     *
+     * @param rolls    roll charges are shown (with the flat belt they are on the same line)
+     * @param keyWidth width of the key for rolling
+     */
+    public int resourceEnd(boolean rolls, int keyWidth) {
+        return cx + (rolls && medallionBelow() ? ROLL_X - keyWidth - 2 : RIGHT_COLUMN_END);
     }
 
     /** Top of the cast bar line, counted from the bottom edge. */

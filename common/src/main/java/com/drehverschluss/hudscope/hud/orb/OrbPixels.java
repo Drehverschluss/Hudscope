@@ -56,13 +56,9 @@ final class OrbPixels {
             }
             boolean inner = d2 < 1056.25f;
             boolean outer = d2 > 1190.25f;
+            OrbView.Preview preview = v.preview();
             if (angle <= v.grooveEnd()) {
-                set(col, c.grooveFill);
-                if (inner) {
-                    scale(col, 0.62f);
-                } else if (outer) {
-                    mixWhite(col, 0.2f);
-                }
+                grooveFill(col, c, inner, outer);
                 mixWhite(col, 0.5f * v.groovePulse());
             } else {
                 set(col, c.grooveEmpty);
@@ -71,13 +67,29 @@ final class OrbPixels {
                 } else if (outer) {
                     scale(col, 1.3f);
                 }
+                if (angle <= preview.grooveEnd()) {
+                    grooveFill(c.preview, c, inner, outer);
+                    mix(col, c.preview, preview.strength());
+                }
             }
-            if (inner && angle <= v.grooveLineEnd()) {
+            boolean line = d2 < 1122.25f;
+            if (line && angle <= v.grooveLineEnd()) {
                 set(col, c.grooveLine);
+            } else if (line && angle <= preview.grooveLineEnd()) {
+                mix(col, c.grooveLine, preview.strength());
             }
             return argb(col);
         }
         return 0;
+    }
+
+    private static void grooveFill(float[] col, Colors c, boolean inner, boolean outer) {
+        set(col, c.grooveFill);
+        if (inner) {
+            scale(col, 0.62f);
+        } else if (outer) {
+            mixWhite(col, 0.2f);
+        }
     }
 
     private static void liquid(int cx, int cy, float d2, OrbView v, Colors c, float[] col) {
@@ -104,8 +116,15 @@ final class OrbPixels {
         } else if (row < trailTop) {
             set(col, c.trail);
         }
+        OrbView.Preview preview = v.preview();
+        float previewTop = waveTop(preview.liquidRows(), cx, time);
+        if (row >= top && row < previewTop) {
+            mix(col, c.top, preview.strength());
+        }
         if (v.lineRow() > 0f && row == v.lineRow() - 1f && row < top - 1f) {
             set(col, c.line);
+        } else if (preview.lineRow() > 0f && row == preview.lineRow() - 1f && row < Math.max(top, previewTop) - 1f) {
+            mix(col, c.line, preview.strength());
         }
         if (row < top - 2f) {
             for (int i = 0; i < BUBBLE_X.length; i++) {
@@ -140,7 +159,7 @@ final class OrbPixels {
 
     // ------------------------------------------------------------------------------------------------ colours
 
-    /** The colours of a view as rgb floats 0-1 (like the shader uniforms), and the scratch colour of a pixel. */
+    /** The colours of a view as rgb floats 0-1 (like the shader uniforms), and the scratch colours of a pixel. */
     static final class Colors {
         final float[] top;
         final float[] bottom;
@@ -154,6 +173,7 @@ final class OrbPixels {
         final float[] grooveLine;
         final float[] grooveEmpty;
         final float[] out = new float[3];
+        final float[] preview = new float[3];
 
         Colors(OrbView v) {
             top = rgb(v.style().top());

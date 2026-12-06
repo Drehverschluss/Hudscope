@@ -1,6 +1,8 @@
 package com.drehverschluss.hudscope.hud.belt;
 
 import com.drehverschluss.hudscope.Constants;
+import com.drehverschluss.hudscope.compat.HudSources;
+import com.drehverschluss.hudscope.compat.RollSource;
 import com.drehverschluss.hudscope.config.HudscopeConfig;
 import com.drehverschluss.hudscope.hud.Layout;
 import com.drehverschluss.hudscope.hud.Texts;
@@ -140,8 +142,12 @@ public final class BeltRenderer {
 
     // ------------------------------------------------------------------------------------------------ attack indicator
 
-    /** The vanilla attack indicator of the hotbar (option "Attack Indicator: Hotbar"), while the attack recharges. */
+    /**
+     * The vanilla attack indicator of the hotbar (option "Attack Indicator: Hotbar"), while the attack recharges. With Combat Roll
+     * always above the belt, so it does not jump when the charges come and go.
+     */
     public static void attackIndicator(GuiGraphics g, Layout l) {
+        boolean rolls = HudSources.roll() != RollSource.NONE;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.options.attackIndicator().get() != AttackIndicatorStatus.HOTBAR) {
             return;
@@ -151,11 +157,13 @@ public final class BeltRenderer {
             return;
         }
         int size = Layout.ATTACK_SIZE;
+        int x = l.attackX(rolls);
+        int y = l.attackY(rolls);
         int rows = (int) (strength * 19f);
         blend();
-        g.blitSprite(ATTACK_BACKGROUND, l.attackX(), l.attackY(), size, size);
+        g.blitSprite(ATTACK_BACKGROUND, x, y, size, size);
         if (rows > 0) {
-            g.blitSprite(ATTACK_PROGRESS, size, size, 0, size - rows, l.attackX(), l.attackY() + size - rows, size, rows);
+            g.blitSprite(ATTACK_PROGRESS, size, size, 0, size - rows, x, y + size - rows, size, rows);
         }
         RenderSystem.disableBlend();
     }

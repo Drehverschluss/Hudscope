@@ -29,6 +29,11 @@ public final class BeltStyle {
     // ---- cast bar: colour of the spell school, first row lighter by this share of white
     public static final float CASTBAR_LIGHT = 0.35f;
 
+    /** Stacks of a class resource, number of further roll charges, key for rolling. */
+    public static final int SMALL_TEXT = 0xFFFFFFFF;
+    /** Stacks of a class resource at its maximum. */
+    public static final int STACKS_FULL_TEXT = 0xFFFFD84A;
+
     private BeltStyle() {}
 
     /** Blends two colours to an opaque one: {@code share} 0 = {@code a}, 1 = {@code b}. */

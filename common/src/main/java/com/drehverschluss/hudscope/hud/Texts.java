@@ -12,15 +12,16 @@ public final class Texts {
 
     /**
      * Text centred on the pixel edge {@code x}, with a one pixel outline on all eight sides and no shadow. All copies go
-     * out in one draw call.
+     * out in one draw call. The alpha of the colour also applies to the outline.
      */
     public static void outlined(GuiGraphics g, Font font, String text, int x, int y, int color) {
         int left = x - font.width(text) / 2;
+        int outline = color & 0xFF000000 | OUTLINE & 0xFFFFFF;
         g.drawManaged(() -> {
             for (int dy = -1; dy <= 1; dy++) {
                 for (int dx = -1; dx <= 1; dx++) {
                     if (dx != 0 || dy != 0) {
-                        g.drawString(font, text, left + dx, y + dy, OUTLINE, false);
+                        g.drawString(font, text, left + dx, y + dy, outline, false);
                     }
                 }
             }

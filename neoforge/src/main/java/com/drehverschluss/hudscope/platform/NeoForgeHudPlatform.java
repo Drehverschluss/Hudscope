@@ -1,12 +1,14 @@
 package com.drehverschluss.hudscope.platform;
 
 import com.drehverschluss.hudscope.Constants;
+import com.drehverschluss.hudscope.client.RunelessEvents;
 import com.drehverschluss.hudscope.platform.services.IHudPlatform;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.RegisterShadersEvent;
+import net.neoforged.neoforge.common.NeoForge;
 
 /**
  * NeoForge side of {@link IHudPlatform}: registers the orb core shader on every shader (re)load. A shader that fails to
@@ -46,5 +48,19 @@ public class NeoForgeHudPlatform implements IHudPlatform {
     @Override
     public String orbShaderProblem() {
         return orbShaderProblem;
+    }
+
+    @Override
+    public void onManaInsufficient(Runnable listener) {
+        RunelessEvents.onManaInsufficient(listener);
+    }
+
+    @Override
+    public void setEventListener(Class<?> listeners, boolean registered) {
+        if (registered) {
+            NeoForge.EVENT_BUS.register(listeners);
+        } else {
+            NeoForge.EVENT_BUS.unregister(listeners);
+        }
     }
 }
