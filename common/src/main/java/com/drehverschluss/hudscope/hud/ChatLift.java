@@ -2,6 +2,7 @@ package com.drehverschluss.hudscope.hud;
 
 import com.drehverschluss.hudscope.config.ChatLiftMode;
 import com.drehverschluss.hudscope.config.HudscopeConfig;
+import com.drehverschluss.hudscope.hud.effect.EffectBlock;
 import com.drehverschluss.hudscope.platform.Services;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
@@ -9,7 +10,7 @@ import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.util.Mth;
 
 /**
- * How far the chat is lifted, so it does not cover the left orb and two rows of effects above it. The lift does not depend on the
+ * How far the chat is lifted, so it does not cover the left orb and the effects next to it or two rows above it. It does not depend on the
  * effects the player has right now, so the chat does not jump. Only if the GUI is too low for the open chat (GUI scale 4 at 1080p),
  * the open chat is lifted less than the closed one. The mixin {@code ChatComponentMixin} adds the lift to the bottom margin of the
  * chat, in the drawing and in the mouse mapping.
@@ -45,18 +46,18 @@ public final class ChatLift {
         if (mode == ChatLiftMode.NEVER || mode == ChatLiftMode.AUTO && (chatMod || !coversHud(mc.options, scale))) {
             return 0;
         }
-        int wanted = scale.toGui(Layout.EFFECTS_CHAT_UP) + GAP - VANILLA_MARGIN;
+        int wanted = scale.toGui(EffectBlock.chatUp(scale)) + GAP - VANILLA_MARGIN;
         // the chat must not leave the screen at the top
         int chatHeight = Mth.ceil(mc.gui.getChat().getHeight() * mc.options.chatScale().get());
         int room = mc.getWindow().getGuiScaledHeight() - VANILLA_MARGIN - chatHeight - GAP;
         return Math.max(0, Math.min(wanted, room));
     }
 
-    /** The background of the chat reaches the ring of the left orb (its spikes do not count). */
+    /** The background of the chat reaches the ring of the left orb (its spikes do not count) or the effects beside it. */
     private static boolean coversHud(Options options, HudScale scale) {
         double chatScale = options.chatScale().get();
         double chatRight = ChatComponent.getWidth(options.chatWidth().get()) + BACKGROUND_EXTRA * chatScale;
-        double orbLeft = (scale.width() / 2 + Layout.ORB_RING_LEFT) * scale.hud() / scale.gui();
-        return chatRight > orbLeft;
+        double hudLeft = (scale.width() / 2 + EffectBlock.chatLeft(scale)) * scale.hud() / scale.gui();
+        return chatRight > hudLeft;
     }
 }

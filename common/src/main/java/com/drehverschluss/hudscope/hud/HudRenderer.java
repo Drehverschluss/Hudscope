@@ -42,7 +42,7 @@ public final class HudRenderer {
         } finally {
             g.pose().popPose();
         }
-        CastRenderer.texts(g, l, scale, s.skills(), partialTick);
+        CastRenderer.texts(g, l, scale, s, partialTick);
     }
 
     private static void draw(GuiGraphics g, Layout l, HudScale scale, HudState s, float partialTick) {
@@ -60,6 +60,6 @@ public final class HudRenderer {
         CastRenderer.bar(g, l, s.skills(), partialTick);
         List<HudState.Resource> resources = ResourceRenderer.fitting(l, s);
         ResourceRenderer.render(g, l, s, resources);
-        EffectRenderer.render(g, l, scale, s, resources.stream().map(HudState.Resource::effect).collect(Collectors.toSet()));
+        EffectRenderer.render(g, scale, s, resources.stream().map(HudState.Resource::effect).collect(Collectors.toSet()));
     }
 }

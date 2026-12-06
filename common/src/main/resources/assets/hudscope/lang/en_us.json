@@ -3,6 +3,7 @@
   "message.hudscope.reload.off": "Hudscope: %s reloaded, the Hudscope HUD is off (vanilla HUD).",
   "message.hudscope.reload.corrected": "Hudscope: %s had %s value(s) that had to be corrected (see the log). The old file was kept as %s.",
   "message.hudscope.reload.broken": "Hudscope: %s is not valid JSON (%s). The file was kept as %s and replaced by the defaults.",
+  "message.hudscope.integration.failed": "Hudscope: the %s integration failed and is off until the game is restarted, see the log.",
   "hudscope.key.left.shift": "SFT",
   "hudscope.key.right.shift": "SFT",
   "hudscope.key.left.control": "CTL",

@@ -186,14 +186,15 @@ public record HudState(
      * @param cast       the spell being cast or channelled, null if none
      * @param message    Spell Engine's current message (cooldown, missing mana ...), null if none
      * @param target     name of the target of the spell being cast, empty if it is not to be shown
+     * @param bypassed   the keys go to the hotbar right now instead of the spells (sneaking or the bypass key of Spell Engine)
      */
-    public record Skills(boolean rowVisible, List<Slot> slots, Cast cast, Message message, String target) {
+    public record Skills(boolean rowVisible, List<Slot> slots, Cast cast, Message message, String target, boolean bypassed) {
         public static final Skills ABSENT = new Skills(false, List.of());
         public static final Skills EMPTY_ROW = new Skills(true, List.of());
 
         /** Slots only. */
         public Skills(boolean rowVisible, List<Slot> slots) {
-            this(rowVisible, slots, null, null, "");
+            this(rowVisible, slots, null, null, "", false);
         }
 
         /** The spell of this slot is being cast or channelled. */

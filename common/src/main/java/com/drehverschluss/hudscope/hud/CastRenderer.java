@@ -1,6 +1,7 @@
 package com.drehverschluss.hudscope.hud;
 
 import com.drehverschluss.hudscope.Constants;
+import com.drehverschluss.hudscope.hud.belt.BeltRenderer;
 import com.drehverschluss.hudscope.hud.belt.BeltStyle;
 import com.drehverschluss.hudscope.state.HudState;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -22,6 +23,8 @@ public final class CastRenderer {
     static final float FADE_OUT_MS = 180f;
     /** Minecraft's font draws a text with almost no alpha opaque; Spell Engine uses the same limit. */
     private static final int MIN_TEXT_ALPHA = 10;
+    /** Free pixels beside a message, as wide as the text background. */
+    private static final int MESSAGE_GAP = 2;
 
     private static HudState.Cast shown;
     private static float shownProgress;
@@ -71,11 +74,12 @@ public final class CastRenderer {
     // ------------------------------------------------------------------------------------------------ texts
 
     /**
-     * Message: on the line of the cast bar; during a cast above the action bar (between the bar and the item name is no room
-     * for a line). A message that moved up once stays there. Target name: above the action bar, a raised message then one
-     * line higher.
+     * Message: on the line of the cast bar; above the action bar during a cast (between the bar and the item name is no room
+     * for a line) or if it would cover artifacts, the attack indicator or class resources. A message that moved up once stays
+     * there. Target name: above the action bar, a raised message then one line higher.
      */
-    public static void texts(GuiGraphics g, Layout l, HudScale scale, HudState.Skills skills, float partialTick) {
+    public static void texts(GuiGraphics g, Layout l, HudScale scale, HudState s, float partialTick) {
+        HudState.Skills skills = s.skills();
         int middle = g.guiWidth() / 2;
         int raisedY = g.guiHeight() - l.raisedTextUp(scale);
         if (!skills.target().isEmpty()) {
@@ -87,11 +91,17 @@ public final class CastRenderer {
             raisedMessage = null;
             return;
         }
-        if (skills.cast() != null) {
+        if (skills.cast() != null || Minecraft.getInstance().font.width(message.text()) / 2 + MESSAGE_GAP > messageRoom(l, scale, s)) {
             raisedMessage = message.text();
         }
         int y = raisedMessage == message.text() ? raisedY : g.guiHeight() - l.messageUp(scale);
         text(g, message.text(), middle, y, Math.round(message.opacity(partialTick) * 255f));
+    }
+
+    /** Free GUI pixels on the line of the cast bar from the middle to the nearest thing beside it. */
+    private static double messageRoom(Layout l, HudScale scale, HudState s) {
+        int right = ResourceRenderer.visible() ? Layout.RESOURCE_X : Integer.MAX_VALUE;
+        return Math.min(BeltRenderer.roomLeft(l, s.artifacts()), right) * scale.hud() / scale.gui();
     }
 
     /** Like Spell Engine: with shadow, and with the text background of the accessibility options. */

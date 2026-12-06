@@ -2,6 +2,7 @@ package com.drehverschluss.hudscope.hud.belt;
 
 import com.drehverschluss.hudscope.state.HudState;
 import net.minecraft.util.FastColor;
+import net.minecraft.world.effect.MobEffectCategory;
 
 /** All colours of the belt in one place (ARGB). */
 public final class BeltStyle {
@@ -35,7 +36,16 @@ public final class BeltStyle {
     /** Stacks of a class resource at its maximum. */
     public static final int STACKS_FULL_TEXT = 0xFFFFD84A;
 
-    // ---- effects above the orbs
+    /** Brightness of the skill row while the keys go to the hotbar. */
+    public static final float BYPASSED = 0.4f;
+
+    // ---- effects
+    /** Frames and time bars, as bright as the skill frames. */
+    public static final int EFFECT_GOOD = 0xFF7ED957;
+    public static final int EFFECT_BAD = 0xFFFF6A5A;
+    public static final int EFFECT_NEUTRAL = 0xFFB4B8C0;
+    /** Empty part of the time bar. */
+    public static final int EFFECT_BAR_EMPTY = 0xFF0E080E;
     public static final int EFFECT_LEVEL_TEXT = 0xFFFFE08A;
     /** A time with two-digit minutes next to another one. */
     public static final int EFFECT_TIME_DARK_TEXT = 0xFFBEB29C;
@@ -45,6 +55,19 @@ public final class BeltStyle {
     /** Blends two colours to an opaque one: {@code share} 0 = {@code a}, 1 = {@code b}. */
     public static int mix(int a, int b, float share) {
         return FastColor.ARGB32.lerp(share, a | 0xFF000000, b | 0xFF000000);
+    }
+
+    public static int effect(MobEffectCategory category) {
+        return switch (category) {
+            case BENEFICIAL -> EFFECT_GOOD;
+            case HARMFUL -> EFFECT_BAD;
+            case NEUTRAL -> EFFECT_NEUTRAL;
+        };
+    }
+
+    /** Frame of an effect from a beacon or conduit: opaque, as the world behind a half transparent one changes its colour. */
+    public static int paleEffect(int color) {
+        return mix(color, 0xFF5F5B64, 0.55f);
     }
 
     /** Frame colour of a filled skill slot, by where the spell comes from. */

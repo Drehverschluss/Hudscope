@@ -22,6 +22,8 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative) {
     public static final int ORB_LEFT_X = -195;
     public static final int ORB_RIGHT_X = 194;
     public static final int ORB_CENTER_UP = 41;
+    /** Top of the orb frames. */
+    public static final int ORB_UP = 81;
     /** Left end of the left orb without the spikes and claws. */
     public static final int ORB_RING_LEFT = -232;
 
@@ -145,19 +147,35 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative) {
     public static final int ARTIFACTS = 3;
     public static final int ARTIFACT_SIZE = 16;
 
-    // ---- effects above the orbs: 4 x 18 = 72 px over the middle of each orb. A row is 27 high: icon 18, time from 20 to 24 with its
-    // outline to 25. The lowest row ends at h - 83, above the spikes of the frame; same place with the flat belt and in creative.
+    // ---- effects (hud.effect.EffectBlock): blocks 72 px wide, 4 x 18 without or 3 x 24 with frames. An effect is an icon of 18 px or
+    // a frame of 24 px around it, below it the time: as text 5 px high plus outline, or as a bar (with frames inside the frame).
+    public static final int EFFECTS_WIDTH = 72;
+    public static final int EFFECTS_PER_ROW = 4;
+    public static final int EFFECTS_PER_ROW_FRAMED = 3;
+    public static final int EFFECT_ICON = 18;
+    public static final int EFFECT_FRAME = 24;
+    /** The icon in the frame. */
+    public static final int EFFECT_FRAME_INSET = 3;
+    /** Time with its outline. */
+    public static final int EFFECT_TEXT_HEIGHT = 7;
+    public static final int EFFECT_BAR_WIDTH = 16;
+    public static final int EFFECT_BAR_HEIGHT = 2;
+    /** Above the orbs, over the middle of each. The lowest row ends at h - 83, above the spikes; same place with the flat belt and in creative. */
     public static final int EFFECTS_LEFT_X = -230;
     public static final int EFFECTS_RIGHT_X = 158;
-    /** Top of the icons in the lowest row. */
-    public static final int EFFECTS_UP = 108;
-    public static final int EFFECT_ICON = 18;
-    public static final int EFFECT_TIME_Y = 20;
-    public static final int EFFECT_PITCH = 18;
-    public static final int EFFECT_ROW_PITCH = 27;
-    public static final int EFFECTS_PER_ROW = 4;
-    /** Top of the second row: the lifted chat is above it. */
-    public static final int EFFECTS_CHAT_UP = EFFECTS_UP + EFFECT_ROW_PITCH;
+    public static final int EFFECTS_BOTTOM_UP = 82;
+    /** Beside the orbs: outer end of the block from the middle, 4 px free to the frame of the orb. Three rows with times are as high as the orb. */
+    public static final int EFFECTS_BESIDE_END = 311;
+    public static final int EFFECTS_BESIDE_BOTTOM_UP = 1;
+    /** In the upper corners of the screen. */
+    public static final int EFFECTS_CORNER_MARGIN = 3;
+    public static final int EFFECTS_MINIMAP_GAP = 6;
+    /** This much of the block may be over the edge of the minimap (which is often round). */
+    public static final int EFFECTS_MINIMAP_OVERLAP = 2;
+    /** Room for the labels below the minimap, in screen pixels. */
+    public static final int MINIMAP_LABELS = 44;
+    /** Half the width of vanilla's boss bars with some room, in GUI pixels. */
+    public static final int BOSS_BAR_HALF_WIDTH = 94;
 
     /** The item name starts this far above the top of the cast bar line (text 8 px high, so 6 px stay free). */
     public static final int TEXT_ABOVE_CASTBAR = 14;
@@ -306,11 +324,6 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative) {
 
     public int attackY(boolean rolls) {
         return h - (attackAbove(rolls) ? ATTACK_ABOVE_UP - (skillRow ? 0 : FLAT_SHIFT) : ATTACK_UP);
-    }
-
-    /** @param row 0 is the lowest */
-    public int effectY(int row) {
-        return h - EFFECTS_UP - row * EFFECT_ROW_PITCH;
     }
 
     public int artifactX(int place) {

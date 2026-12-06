@@ -15,7 +15,8 @@ import net.minecraft.util.Mth;
 
 /**
  * Draws the content of the skill row. Order: icons → bright edge of the spell being cast and cooldown veils → frames
- * (their rivets reach into the corners of the inside) → cooldown numbers and keys.
+ * (their rivets reach into the corners of the inside) → cooldown numbers and keys. While the keys go to the hotbar, the filled
+ * slots are dark and have no keys.
  */
 public final class SkillRenderer {
     /** Frame and rivets of a skill slot in grey, tinted with the colour of the spell's origin. */
@@ -31,12 +32,15 @@ public final class SkillRenderer {
         List<HudState.Skills.Slot> slots = skills.slots();
         int count = Math.min(slots.size(), Layout.SKILLS);
         blend();
+        float light = skills.bypassed() ? BeltStyle.BYPASSED : 1f;
+        g.setColor(light, light, light, 1f);
         for (int i = 0; i < count; i++) {
             ResourceLocation icon = slots.get(i).icon();
             if (icon != null) {
                 g.blit(icon, l.skillIconX(i), l.skillIconY(), 0f, 0f, ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE);
             }
         }
+        g.setColor(1f, 1f, 1f, 1f);
         if (count > 0) {
             g.drawManaged(() -> {
                 SkillSource source = HudSources.skills();
@@ -55,7 +59,7 @@ public final class SkillRenderer {
         if (count > 0) {
             g.drawManaged(() -> {
                 for (int i = 0; i < count; i++) {
-                    texts(g, l, i, slots.get(i));
+                    texts(g, l, i, slots.get(i), !skills.bypassed() && HudscopeConfig.showKeys());
                 }
             });
         }
@@ -70,9 +74,12 @@ public final class SkillRenderer {
         }
     }
 
-    /** Colour of the origin, lighter while the spell is being cast. */
+    /** Colour of the origin, lighter while the spell is being cast, dark while the keys go to the hotbar. */
     private static int frameColor(HudState.Skills skills, int slot) {
         int color = BeltStyle.skillFrame(skills.slots().get(slot).origin());
+        if (skills.bypassed()) {
+            return BeltStyle.mix(0, color, BeltStyle.BYPASSED);
+        }
         return skills.casting(slot) ? BeltStyle.mix(color, 0xFFFFFF, BeltStyle.CASTING_LIGHT) : color;
     }
 
@@ -91,14 +98,14 @@ public final class SkillRenderer {
     }
 
     /** Cooldown in the middle, key in the lower right corner; both stay inside the icon with their outline. */
-    private static void texts(GuiGraphics g, Layout l, int i, HudState.Skills.Slot slot) {
+    private static void texts(GuiGraphics g, Layout l, int i, HudState.Skills.Slot slot, boolean key) {
         int x = l.skillIconX(i);
         int y = l.skillIconY();
         if (slot.cooldownTicks() > 0 && HudscopeConfig.showCooldownNumbers()) {
             String text = cooldownText(slot.cooldownTicks());
             PixelFont.draw(g, text, x + (ICON_SIZE - PixelFont.width(text)) / 2, y + Layout.COOLDOWN_TEXT_Y, BeltStyle.COOLDOWN_TEXT);
         }
-        if (!slot.key().isEmpty() && HudscopeConfig.showKeys()) {
+        if (!slot.key().isEmpty() && key) {
             PixelFont.draw(g, slot.key(), x + ICON_SIZE - 1 - PixelFont.width(slot.key()), y + ICON_SIZE - 1 - PixelFont.HEIGHT, BeltStyle.KEY_TEXT);
         }
     }

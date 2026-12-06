@@ -46,11 +46,24 @@ public final class HudscopeConfig {
 
     public static final String EFFECTS_SECTION = "effects";
     public static final ConfigKey.Int MAX_EFFECT_ROWS = new ConfigKey.Int(EFFECTS_SECTION, "maxRows", 3, 1, 8,
-            "Rows of status effects above each orb, 4 effects per row. If there are more effects, the last place shows how many",
-            "more (+N). From GUI scale 4 on there are at most 2 rows.");
+            "Rows of status effects per side, 4 effects per row. If there are more effects, the last place shows how many more (+N).",
+            "Above the orbs there are only as many rows as fit below the subtitle of the game (but at least 2), beside the orbs at",
+            "most 3. With frames: 3 effects per row and at most 3 rows.");
+    public static final ConfigKey.Choice<EffectPosition> GOOD_EFFECTS_POSITION = new ConfigKey.Choice<>(EFFECTS_SECTION, "goodPosition",
+            EffectPosition.ABOVE_ORB,
+            "Where the effects of the left side (good ones) are. ABOVE_ORB: above the health orb. BESIDE_ORB: to the left of it; if the",
+            "screen is too narrow, above it. SCREEN_CORNER: in the upper left corner of the screen.");
+    public static final ConfigKey.Choice<EffectPosition> BAD_EFFECTS_POSITION = new ConfigKey.Choice<>(EFFECTS_SECTION, "badPosition",
+            EffectPosition.ABOVE_ORB,
+            "The same for the effects of the right side (harmful ones): above the mana orb, to the right of it, or in the upper right",
+            "corner of the screen (beside or below the minimap of JourneyMap if it is there).");
+    public static final ConfigKey.Choice<EffectFrame> EFFECT_FRAME = new ConfigKey.Choice<>(EFFECTS_SECTION, "frame", EffectFrame.NONE,
+            "NONE: only the icons. COLORED: a frame around every effect, green for good, red for harmful and grey for neutral ones.");
+    public static final ConfigKey.Choice<EffectTime> EFFECT_TIME = new ConfigKey.Choice<>(EFFECTS_SECTION, "time", EffectTime.TEXT,
+            "Remaining time. TEXT: as minutes and seconds below the icon. BAR: a small bar that gets shorter. NONE: not shown.",
+            "Effects always blink during their last 10 seconds.");
     public static final ConfigKey.Choice<Side> NEUTRAL_EFFECTS_SIDE = new ConfigKey.Choice<>(EFFECTS_SECTION, "neutralEffectsSide", Side.RIGHT,
-            "Where neutral effects are shown. RIGHT: with the harmful ones above the mana orb (like vanilla),",
-            "LEFT: with the good ones above the health orb.");
+            "Where neutral effects are shown. RIGHT: with the harmful ones (like vanilla), LEFT: with the good ones.");
     public static final ConfigKey.Bool SHOW_HIDDEN_EFFECTS = new ConfigKey.Bool(EFFECTS_SECTION, "showHiddenEffects", true,
             "true: also shows effects without an icon in the vanilla HUD (showIcon = false, for example from many worn items).",
             "Effects a mod hides from the HUD with its own code stay hidden.");
@@ -59,8 +72,8 @@ public final class HudscopeConfig {
 
     public static final String CHAT_SECTION = "chat";
     public static final ConfigKey.Choice<ChatLiftMode> CHAT_LIFT = new ConfigKey.Choice<>(CHAT_SECTION, "lift", ChatLiftMode.AUTO,
-            "Draws the chat above the left orb and two rows of effects. AUTO: only if the chat is so wide that it would cover",
-            "them, and never with ChatDeck. ALWAYS: at every width. NEVER: the chat stays at its vanilla place.");
+            "Draws the chat above the left orb and the effects there (two rows if they are above the orb). AUTO: only if the chat is so",
+            "wide that it would cover them, and never with ChatDeck. ALWAYS: at every width. NEVER: the chat stays at its vanilla place.");
 
     public static final String LAYERS_SECTION = "layers";
     public static final ConfigKey.IdList HIDDEN_LAYERS = new ConfigKey.IdList(LAYERS_SECTION, "hiddenLayers", List.of(),
@@ -77,11 +90,12 @@ public final class HudscopeConfig {
                     new ConfigSpec.Section(ORBS_SECTION, "The health and mana orbs and their grooves."),
                     new ConfigSpec.Section(BELT_SECTION, "The belt between the orbs."),
                     new ConfigSpec.Section(SKILLS_SECTION, "The skill slots in the belt (only with Spell Engine)."),
-                    new ConfigSpec.Section(EFFECTS_SECTION, "The status effects above the orbs: good ones left, harmful ones right."),
+                    new ConfigSpec.Section(EFFECTS_SECTION, "The status effects: good ones left, harmful ones right."),
                     new ConfigSpec.Section(CHAT_SECTION, "The chat."),
                     new ConfigSpec.Section(LAYERS_SECTION, "HUD layers of other mods.")),
             List.of(ENABLED, SHOW_NUMBERS, LOW_HEALTH_PULSE, DAMAGE_TRAIL, SLOSH, TOUGHNESS_FULL, SHOW_KEYS, SHOW_COOLDOWN_NUMBERS,
-                    MAX_EFFECT_ROWS, NEUTRAL_EFFECTS_SIDE, SHOW_HIDDEN_EFFECTS, HIDDEN_EFFECTS, CHAT_LIFT, HIDDEN_LAYERS));
+                    GOOD_EFFECTS_POSITION, BAD_EFFECTS_POSITION, EFFECT_FRAME, EFFECT_TIME, MAX_EFFECT_ROWS, NEUTRAL_EFFECTS_SIDE, SHOW_HIDDEN_EFFECTS,
+                    HIDDEN_EFFECTS, CHAT_LIFT, HIDDEN_LAYERS));
 
     private static final JsonConfigFile FILE = new JsonConfigFile(SPEC);
     private static final List<Consumer<ConfigValues>> LISTENERS = new ArrayList<>();
@@ -128,6 +142,22 @@ public final class HudscopeConfig {
 
     public static int maxEffectRows() {
         return values.get(MAX_EFFECT_ROWS);
+    }
+
+    public static EffectPosition goodEffectsPosition() {
+        return values.get(GOOD_EFFECTS_POSITION);
+    }
+
+    public static EffectPosition badEffectsPosition() {
+        return values.get(BAD_EFFECTS_POSITION);
+    }
+
+    public static EffectFrame effectFrame() {
+        return values.get(EFFECT_FRAME);
+    }
+
+    public static EffectTime effectTime() {
+        return values.get(EFFECT_TIME);
     }
 
     public static Side neutralEffectsSide() {

@@ -6,9 +6,9 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Which effect has which place above one orb. Place 0 is the lowest left one, the next ones follow to the right and then upwards.
+ * Which effect has which place on one side. Where the places are: {@link EffectBlock}.
  * <ul>
- *     <li>An effect keeps its place; new ones go to the end, so the oldest stay at the orb.</li>
+ *     <li>An effect keeps its place; new ones go to the end, so the oldest stay in the first row.</li>
  *     <li>The place of an effect that ran out stays free for a moment. If the effect comes back (many are renewed all the time), it
  *     gets its place again and nothing moves. After that the later ones close the gap.</li>
  *     <li>Too many effects: the last place counts the ones without a place. A new effect always gets a place: it takes the one of
@@ -18,10 +18,14 @@ import java.util.List;
 final class EffectPlaces {
     /** How long the place of an ended effect stays free. */
     static final long HOLD_MS = 2000;
+    /** An effect that has this many ticks more than before was extended. */
+    private static final int MIN_EXTENSION = 20;
 
     /** An effect and how its place is drawn ({@link EffectRenderer}). */
     static final class Entry {
         HudState.Effect effect;
+        /** Longest remaining time since the effect appeared or was extended: the full time bar. */
+        private int longest;
         /** When the effect ended, 0: active. */
         private long endedAt;
         private boolean seen;
@@ -34,6 +38,25 @@ final class EffectPlaces {
 
         private Entry(HudState.Effect effect) {
             this.effect = effect;
+            this.longest = effect.ticksLeft();
+        }
+
+        /**
+         * A longer time or another level starts a new full bar. The server corrects the time of every effect regularly, and after lag it
+         * is a little longer than expected; such small steps do not count.
+         */
+        private void renew(HudState.Effect next) {
+            int before = effect.ticksLeft();
+            int tolerance = Math.max(MIN_EXTENSION, before / 10);
+            if (!active() || before < 0 || next.level() != effect.level() || next.ticksLeft() > longest || next.ticksLeft() > before + tolerance) {
+                longest = next.ticksLeft();
+            }
+            effect = next;
+        }
+
+        /** Filled share of the time bar, 0-1. Not for infinite effects. */
+        float timeLeft() {
+            return longest > 0 ? Math.min(1f, (float) effect.ticksLeft() / longest) : 0f;
         }
 
         boolean active() {
@@ -116,11 +139,11 @@ final class EffectPlaces {
                 added.add(new Entry(effect));
                 continue;
             }
+            entry.renew(effect);
             if (!entry.active()) {
                 entry.endedAt = 0;
                 entry.lastPlace = -1;
             }
-            entry.effect = effect;
             entry.seen = true;
         }
         waiting.removeIf(entry -> !entry.seen);

@@ -54,6 +54,11 @@ public final class ResourceRenderer {
         return fitting;
     }
 
+    /** There are resources next to the cast bar in this frame. */
+    static boolean visible() {
+        return !SHOWN.isEmpty();
+    }
+
     /** @param resources the ones that fit ({@link #fitting}) */
     public static void render(GuiGraphics g, Layout l, HudState s, List<HudState.Resource> resources) {
         update(resources);

@@ -5,6 +5,7 @@ import com.drehverschluss.hudscope.compat.appleskin.AppleSkinSource;
 import com.drehverschluss.hudscope.compat.artifacts.ArtifactsSource;
 import com.drehverschluss.hudscope.compat.combatroll.CombatRollSource;
 import com.drehverschluss.hudscope.compat.icarus.IcarusSource;
+import com.drehverschluss.hudscope.compat.journeymap.JourneyMapSource;
 import com.drehverschluss.hudscope.compat.paraglider.ParagliderSource;
 import com.drehverschluss.hudscope.compat.runelessrpg.RunelessSource;
 import com.drehverschluss.hudscope.compat.spellengine.SpellEngineSource;
@@ -16,6 +17,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
 /**
@@ -39,6 +43,7 @@ public final class HudSources {
     private static volatile SkillSource skills = SkillSource.NONE;
     private static volatile FoodSource food = FoodSource.NONE;
     private static volatile ArtifactSource artifacts = ArtifactSource.NONE;
+    private static volatile MinimapSource minimap = MinimapSource.NONE;
 
     /** HUD layers of other mods whose content Hudscope draws, with the condition for hiding them. */
     private static final Map<ResourceLocation, BooleanSupplier> REPLACED_LAYERS = new HashMap<>();
@@ -86,6 +91,9 @@ public final class HudSources {
             artifacts = source;
             replace(ARTIFACTS, source.link()::works, "artifact_cooldowns");
         }
+        if (loaded(JourneyMapSource.MOD_ID, found)) {
+            minimap = new JourneyMapSource();
+        }
         // displays at places the Hudscope HUD covers, or that show the same
         if (loaded(FARMERS_DELIGHT, found)) {
             replace(FARMERS_DELIGHT, () -> true, "nourishment", "comfort");
@@ -124,11 +132,17 @@ public final class HudSources {
         };
     }
 
-    /** Every client tick: hides the displays of other mods that are no HUD layers, or gives them back. */
+    /** Every client tick: hides the displays of other mods that are no HUD layers, or gives them back, and reports failed integrations. */
     public static void tick() {
         boolean hudOn = Hud.isOn();
         for (OwnDisplay display : OWN_DISPLAYS) {
             display.update(hudOn);
+        }
+        Minecraft mc = Minecraft.getInstance();
+        String failed;
+        while (mc.player != null && (failed = ModLink.nextFailed()) != null) {
+            // only in the own chat, nothing is sent
+            mc.gui.getChat().addMessage(Component.translatable("message.hudscope.integration.failed", failed).withStyle(ChatFormatting.YELLOW));
         }
     }
 
@@ -160,6 +174,10 @@ public final class HudSources {
 
     public static ArtifactSource artifacts() {
         return artifacts;
+    }
+
+    public static MinimapSource minimap() {
+        return minimap;
     }
 
     public static void setMana(ManaSource source) {

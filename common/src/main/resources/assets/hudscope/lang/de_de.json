@@ -3,6 +3,7 @@
   "message.hudscope.reload.off": "Hudscope: %s neu geladen, das Hudscope-HUD ist aus (Vanilla-HUD).",
   "message.hudscope.reload.corrected": "Hudscope: In %s mussten %s Wert(e) korrigiert werden (siehe Log). Die alte Datei liegt als %s daneben.",
   "message.hudscope.reload.broken": "Hudscope: %s ist kein gültiges JSON (%s). Die Datei liegt als %s daneben und wurde durch die Standardwerte ersetzt.",
+  "message.hudscope.integration.failed": "Hudscope: Die Anbindung an %s ist ausgefallen und bleibt bis zum Neustart des Spiels aus, siehe Log.",
   "hudscope.key.left.shift": "SFT",
   "hudscope.key.right.shift": "SFT",
   "hudscope.key.left.control": "STR",

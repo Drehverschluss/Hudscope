@@ -79,6 +79,14 @@ config="${mod_id}.mixins.json"
     ordering="NONE"
     side="CLIENT"
 
+# Optional: effects in the corner of the screen move beside the minimap
+[[dependencies.${mod_id}]]
+    modId="journeymap"
+    type="optional"
+    versionRange="[${journeymap_version},)"
+    ordering="NONE"
+    side="CLIENT"
+
 # Optional: preview of the held food
 [[dependencies.${mod_id}]]
     modId="appleskin"

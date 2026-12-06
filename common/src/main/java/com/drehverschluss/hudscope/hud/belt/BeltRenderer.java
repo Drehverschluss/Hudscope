@@ -191,6 +191,16 @@ public final class BeltRenderer {
 
     // ------------------------------------------------------------------------------------------------ artifacts
 
+    /** Distance from the middle to the artifacts or the attack indicator left of the cast bar, {@code Integer.MAX_VALUE}: nothing there. */
+    public static int roomLeft(Layout l, List<ItemStack> artifacts) {
+        boolean rolls = hasRolls();
+        int places = l.artifactPlaces(hotbarAttackIndicator(), rolls);
+        if (places < Layout.ARTIFACTS) {
+            return l.cx() - l.attackX(rolls) - Layout.ATTACK_SIZE;
+        }
+        return artifacts.isEmpty() ? Integer.MAX_VALUE : l.cx() - l.artifactX(Math.min(artifacts.size(), places) - 1) - Layout.ARTIFACT_SIZE;
+    }
+
     /**
      * Worn artifacts on cooldown as items with the dark veil of the skills (the white one of vanilla hides them without a slot behind).
      * More than there are places: the last place counts the others.

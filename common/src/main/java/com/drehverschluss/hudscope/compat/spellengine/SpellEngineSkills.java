@@ -22,6 +22,7 @@ import net.spell_engine.api.item.set.EquipmentSet;
 import net.spell_engine.api.spell.Spell;
 import net.spell_engine.client.SpellEngineClient;
 import net.spell_engine.client.gui.HudMessages;
+import net.spell_engine.client.input.Keybindings;
 import net.spell_engine.client.input.SpellHotbar;
 import net.spell_engine.client.util.SpellRender;
 import net.spell_engine.internals.SpellParameters;
@@ -57,7 +58,12 @@ final class SpellEngineSkills implements SkillSource {
         for (Entry e : entries) {
             slots.add(new HudState.Skills.Slot(e.id, e.icon, e.key, e.origin, cooldown(cooldowns, e.spell, 0f), cooldowns.getCooldownDuration(e.spell)));
         }
-        return new HudState.Skills(true, List.copyOf(slots), cast(player), message(), target(player));
+        return new HudState.Skills(true, List.copyOf(slots), cast(player), message(), target(player), bypassed(mc));
+    }
+
+    /** Same condition as in {@code SpellHotbar.handleSlotsInternal}. */
+    private static boolean bypassed(Minecraft mc) {
+        return Keybindings.bypass_spell_hotbar.isDown() || SpellEngineClient.config.sneakingByPassSpellHotbar && mc.options.keyShift.isDown();
     }
 
     @Override

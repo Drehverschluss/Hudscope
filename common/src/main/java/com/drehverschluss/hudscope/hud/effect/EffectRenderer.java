@@ -1,5 +1,7 @@
 package com.drehverschluss.hudscope.hud.effect;
 
+import com.drehverschluss.hudscope.Constants;
+import com.drehverschluss.hudscope.config.EffectTime;
 import com.drehverschluss.hudscope.config.HudscopeConfig;
 import com.drehverschluss.hudscope.hud.HudScale;
 import com.drehverschluss.hudscope.hud.Layout;
@@ -14,6 +16,7 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.Util;
@@ -22,23 +25,26 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.Holder;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffect;
 import org.joml.Matrix4f;
 
 /**
- * The status effects above the orbs: icon, level (from II on) in its upper right corner, remaining time below. No frame; the side
- * tells good from bad. Which effect has which place: {@link EffectPlaces}. A mod that draws the icon itself
- * ({@code IClientMobEffectExtensions.renderGuiIcon}) also decides about the number on it.
+ * The status effects: icon, level (from II on) in its upper right corner, remaining time as text or bar, optionally a frame in the
+ * colour of the effect category. Which effect has which place: {@link EffectPlaces}, where the places are: {@link EffectBlock}. A mod
+ * that draws the icon itself ({@code IClientMobEffectExtensions.renderGuiIcon}) also decides about the number on it.
+ * <p>
+ * Order: frames → icons → coloured edges (their rivets reach into the corners of the inside) → bars and texts.
  */
 public final class EffectRenderer {
-    /** From this GUI scale on at most {@link #ROWS_AT_LARGE_SCALE} rows. */
-    private static final int LARGE_SCALE = 4;
-    private static final int ROWS_AT_LARGE_SCALE = 2;
+    public static final ResourceLocation FRAME = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hud/effect_frame");
+    /** Edge and rivets of the frame in grey, tinted with the colour of the category. */
+    public static final ResourceLocation FRAME_TINT = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hud/effect_frame_tint");
 
     /** Vanilla: effects blink during their last 10 seconds. */
     private static final int BLINK_TICKS = 200;
-    /** Effects of beacons and conduits. */
+    /** Icons of effects from beacons and conduits. */
     private static final float AMBIENT_ALPHA = 0.6f;
     private static final float MOVE_MS = 150f;
     private static final int TICKS_PER_SECOND = 20;
@@ -50,35 +56,59 @@ public final class EffectRenderer {
 
     private EffectRenderer() {}
 
-    private record Icon(TextureAtlasSprite sprite, int x, int y, int size, float alpha) {}
+    /** An effect in this frame. {@code (x, y)}: corner of the icon, 18 px; {@code color}: of its category. */
+    private record Shown(EffectPlaces.Entry entry, int x, int y, float fade, int color, boolean rowStart) {}
+
+    private record Quad(TextureAtlasSprite sprite, int x, int y, int size, int color, float alpha) {}
 
     private record Text(String text, int x, int y, int color) {}
 
+    private record Bar(int x, int y, int width, int color, int opacity) {}
+
     /** @param elsewhere effects that are shown as class resources in this frame */
-    public static void render(GuiGraphics g, Layout l, HudScale scale, HudState s, Set<Holder<MobEffect>> elsewhere) {
+    public static void render(GuiGraphics g, HudScale scale, HudState s, Set<Holder<MobEffect>> elsewhere) {
         Object current = Minecraft.getInstance().getConnection();
         if (current != connection) {
             connection = current;
             LEFT.clear();
             RIGHT.clear();
         }
-        int capacity = rows(scale) * Layout.EFFECTS_PER_ROW;
         long now = Util.getMillis();
-        List<Icon> icons = new ArrayList<>();
+        List<Shown> shown = new ArrayList<>();
         List<Text> texts = new ArrayList<>();
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        side(g, l, l.cx() + Layout.EFFECTS_LEFT_X, LEFT, effects(s, true, elsewhere), capacity, now, icons, texts);
-        side(g, l, l.cx() + Layout.EFFECTS_RIGHT_X, RIGHT, effects(s, false, elsewhere), capacity, now, icons, texts);
-        draw(g, icons);
-        RenderSystem.disableBlend();
-        if (!texts.isEmpty()) {
-            g.drawManaged(() -> texts.forEach(t -> PixelFont.draw(g, t.text, t.x, t.y, t.color)));
+        side(EffectBlock.of(true, scale), LEFT, effects(s, true, elsewhere), now, shown, texts);
+        side(EffectBlock.of(false, scale), RIGHT, effects(s, false, elsewhere), now, shown, texts);
+        if (shown.isEmpty()) {
+            return;
         }
-    }
+        boolean framed = EffectBlock.framed();
+        if (framed) {
+            frames(g, shown, FRAME);
+        }
+        Set<Shown> drawnByMod = icons(g, shown);
+        if (framed) {
+            frames(g, shown, FRAME_TINT);
+        }
+        RenderSystem.disableBlend();
 
-    static int rows(HudScale scale) {
-        return scale.gui() >= LARGE_SCALE ? Math.min(ROWS_AT_LARGE_SCALE, HudscopeConfig.maxEffectRows()) : HudscopeConfig.maxEffectRows();
+        List<Bar> bars = new ArrayList<>();
+        boolean besideWide = false;
+        for (Shown effect : shown) {
+            if (!drawnByMod.contains(effect)) {
+                level(effect, texts);
+            }
+            if (effect.entry.effect.ticksLeft() < 0 || HudscopeConfig.effectTime() == EffectTime.NONE) {
+                besideWide = false;
+            } else if (HudscopeConfig.effectTime() == EffectTime.BAR) {
+                bars.add(bar(effect, framed));
+            } else {
+                besideWide = time(effect, framed, besideWide && !effect.rowStart, texts);
+            }
+        }
+        g.drawManaged(() -> {
+            bars.forEach(bar -> draw(g, bar, framed));
+            texts.forEach(t -> PixelFont.draw(g, t.text, t.x, t.y, t.color));
+        });
     }
 
     private static List<HudState.Effect> effects(HudState s, boolean left, Set<Holder<MobEffect>> elsewhere) {
@@ -91,67 +121,122 @@ public final class EffectRenderer {
         return effects;
     }
 
-    private static void side(GuiGraphics g, Layout l, int left, EffectPlaces places, List<HudState.Effect> effects, int capacity, long now,
-                             List<Icon> icons, List<Text> texts) {
-        places.update(effects, capacity, now);
-        boolean besideWide = false;
+    private static void side(EffectBlock block, EffectPlaces places, List<HudState.Effect> effects, long now, List<Shown> shown, List<Text> texts) {
+        places.update(effects, block.capacity(), now);
+        int inset = EffectBlock.framed() ? Layout.EFFECT_FRAME_INSET : 0;
+        // also after a free place the time beside it is not wide
+        boolean afterGap = true;
         for (int i = 0; i < places.places().size(); i++) {
             EffectPlaces.Entry entry = places.places().get(i);
-            besideWide = entry.active() && effect(g, entry, i, left, l.effectY(i / Layout.EFFECTS_PER_ROW), now,
-                    besideWide && i % Layout.EFFECTS_PER_ROW > 0, icons, texts);
+            if (entry.active()) {
+                shown.add(place(entry, i, block, inset, now, afterGap || i % block.columns() == 0));
+            }
+            afterGap = !entry.active();
         }
         if (places.waiting() > 0) {
             String more = "+" + places.waiting();
-            int size = Layout.EFFECT_ICON;
-            texts.add(new Text(more, left + (Layout.EFFECTS_PER_ROW - 1) * Layout.EFFECT_PITCH + (size - PixelFont.width(more)) / 2,
-                    l.effectY((capacity - 1) / Layout.EFFECTS_PER_ROW) + (size - PixelFont.HEIGHT) / 2, BeltStyle.SMALL_TEXT));
+            int last = block.capacity() - 1;
+            texts.add(new Text(more, block.x(last) + inset + (Layout.EFFECT_ICON - PixelFont.width(more)) / 2,
+                    block.y(last) + inset + (Layout.EFFECT_ICON - PixelFont.HEIGHT) / 2, BeltStyle.SMALL_TEXT));
         }
     }
 
-    /**
-     * A time like "12:34" fills the whole width of a place, two white ones side by side read as one number. So the second one is darker.
-     *
-     * @param besideWide the effect to the left has such a time in white
-     * @return this one has such a time in white
-     */
-    private static boolean effect(GuiGraphics g, EffectPlaces.Entry entry, int place, int left, int y, long now, boolean besideWide,
-                                  List<Icon> icons, List<Text> texts) {
-        int column = place % Layout.EFFECTS_PER_ROW;
+    private static Shown place(EffectPlaces.Entry entry, int place, EffectBlock block, int inset, long now, boolean rowStart) {
         if (entry.lastPlace != place) {
             // slides within a row; a new effect, or one that changes the row, fades in
-            boolean sameRow = entry.lastPlace >= 0 && entry.lastPlace / Layout.EFFECTS_PER_ROW == place / Layout.EFFECTS_PER_ROW;
-            entry.slide = sameRow ? (entry.lastPlace - place) * Layout.EFFECT_PITCH : 0;
+            boolean sameRow = entry.lastPlace >= 0 && block.y(entry.lastPlace) == block.y(place);
+            entry.slide = sameRow ? block.x(entry.lastPlace) - block.x(place) : 0;
             entry.movedAt = now;
             entry.lastPlace = place;
         }
         float moved = Math.min(1f, (now - entry.movedAt) / MOVE_MS);
-        int x = left + column * Layout.EFFECT_PITCH + Math.round(entry.slide * (1f - moved));
-        float fade = entry.slide != 0 ? 1f : moved;
+        return new Shown(entry, block.x(place) + inset + Math.round(entry.slide * (1f - moved)), block.y(place) + inset,
+                entry.slide != 0 ? 1f : moved, BeltStyle.effect(entry.effect.effect().value().getCategory()), rowStart);
+    }
 
-        HudState.Effect effect = entry.effect;
-        float alpha = fade * (effect.ambient() ? AMBIENT_ALPHA : blink(effect.ticksLeft()));
-        boolean drawnByMod = ClientServices.HUD.drawEffectIcon(effect.instance(), g, x, y, alpha);
-        if (!drawnByMod) {
+    // ------------------------------------------------------------------------------------------------ parts of an effect
+
+    /** @param part {@link #FRAME} or {@link #FRAME_TINT} */
+    private static void frames(GuiGraphics g, List<Shown> shown, ResourceLocation part) {
+        TextureAtlasSprite sprite = Minecraft.getInstance().getGuiSprites().getSprite(part);
+        List<Quad> quads = new ArrayList<>(shown.size());
+        for (Shown effect : shown) {
+            quads.add(new Quad(sprite, effect.x - Layout.EFFECT_FRAME_INSET, effect.y - Layout.EFFECT_FRAME_INSET, Layout.EFFECT_FRAME,
+                    part == FRAME ? 0xFFFFFF : effect.entry.effect.ambient() ? BeltStyle.paleEffect(effect.color) : effect.color, effect.fade));
+        }
+        draw(g, quads);
+    }
+
+    /** @return the effects whose mod drew the icon */
+    private static Set<Shown> icons(GuiGraphics g, List<Shown> shown) {
+        Set<Shown> drawnByMod = new HashSet<>();
+        List<Quad> quads = new ArrayList<>(shown.size());
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        for (Shown place : shown) {
+            HudState.Effect effect = place.entry.effect;
+            float alpha = place.fade * (effect.ambient() ? AMBIENT_ALPHA : blink(effect.ticksLeft()));
+            if (ClientServices.HUD.drawEffectIcon(effect.instance(), g, place.x, place.y, alpha)) {
+                drawnByMod.add(place);
+                continue;
+            }
             TextureAtlasSprite sprite = Minecraft.getInstance().getMobEffectTextures().get(effect.effect());
             int size = iconSize(sprite);
             int inset = (Layout.EFFECT_ICON - size) / 2;
-            icons.add(new Icon(sprite, x + inset, y + inset, size, alpha));
+            quads.add(new Quad(sprite, place.x + inset, place.y + inset, size, 0xFFFFFF, alpha));
         }
-        int opacity = Math.round(fade * 255f) << 24;
-        if (effect.level() > 1 && !drawnByMod) {
-            String level = String.valueOf(effect.level());
-            texts.add(new Text(level, x + Layout.EFFECT_ICON - 1 - PixelFont.width(level), y + 1, opacity | BeltStyle.EFFECT_LEVEL_TEXT & 0xFFFFFF));
+        draw(g, quads);
+        return drawnByMod;
+    }
+
+    private static int opacity(Shown effect) {
+        return Math.round(effect.fade * 255f) << 24;
+    }
+
+    private static void level(Shown effect, List<Text> texts) {
+        if (effect.entry.effect.level() > 1) {
+            String level = String.valueOf(effect.entry.effect.level());
+            texts.add(new Text(level, effect.x + Layout.EFFECT_ICON - 1 - PixelFont.width(level), effect.y + 1,
+                    opacity(effect) | BeltStyle.EFFECT_LEVEL_TEXT & 0xFFFFFF));
         }
-        if (effect.ticksLeft() < 0) {
-            return false;
-        }
-        String time = time(effect.ticksLeft());
+    }
+
+    /**
+     * Without frames a time like "12:34" fills the whole width of a place, two white ones side by side read as one number. So the second
+     * one is darker.
+     *
+     * @param besideWide the effect before it in the row has such a time in white
+     * @return this one has such a time in white
+     */
+    private static boolean time(Shown effect, boolean framed, boolean besideWide, List<Text> texts) {
+        String time = time(effect.entry.effect.ticksLeft());
         int width = PixelFont.width(time);
-        boolean wide = width >= Layout.EFFECT_PITCH - 1;
+        boolean wide = !framed && width >= Layout.EFFECT_ICON - 1;
         boolean darker = wide && besideWide;
-        texts.add(new Text(time, x + (Layout.EFFECT_ICON - width) / 2, y + Layout.EFFECT_TIME_Y,
-                opacity | (darker ? BeltStyle.EFFECT_TIME_DARK_TEXT : BeltStyle.SMALL_TEXT) & 0xFFFFFF));
+        // one free pixel (with frames: the frame) between the icon and the outline
+        int y = effect.y + Layout.EFFECT_ICON + (framed ? Layout.EFFECT_FRAME_INSET : 1) + 1;
+        texts.add(new Text(time, effect.x + (Layout.EFFECT_ICON - width) / 2, y,
+                opacity(effect) | (darker ? BeltStyle.EFFECT_TIME_DARK_TEXT : BeltStyle.SMALL_TEXT) & 0xFFFFFF));
         return wide && !darker;
+    }
+
+    /** Below the icon, with frames over its lowest rows. */
+    private static Bar bar(Shown effect, boolean framed) {
+        int width = Mth.clamp(Mth.ceil(Layout.EFFECT_BAR_WIDTH * effect.entry.timeLeft()), 1, Layout.EFFECT_BAR_WIDTH);
+        int y = effect.y + Layout.EFFECT_ICON + (framed ? -Layout.EFFECT_BAR_HEIGHT : 1);
+        return new Bar(effect.x + (Layout.EFFECT_ICON - Layout.EFFECT_BAR_WIDTH) / 2, y, width, effect.color, opacity(effect));
+    }
+
+    private static void draw(GuiGraphics g, Bar bar, boolean framed) {
+        int right = bar.x + Layout.EFFECT_BAR_WIDTH;
+        int bottom = bar.y + Layout.EFFECT_BAR_HEIGHT;
+        int empty = bar.opacity | BeltStyle.EFFECT_BAR_EMPTY & 0xFFFFFF;
+        if (framed) {
+            g.fill(bar.x, bar.y, right, bottom, empty);
+        } else {
+            g.fill(bar.x - 1, bar.y - 1, right + 1, bottom + 1, empty);
+        }
+        g.fill(bar.x, bar.y, bar.x + bar.width, bottom, bar.opacity | bar.color & 0xFFFFFF);
     }
 
     /**
@@ -187,26 +272,26 @@ public final class EffectRenderer {
         return number < 10 ? "0" + number : String.valueOf(number);
     }
 
-    /** All icons are in the same atlas, so they go out in one draw call. */
-    private static void draw(GuiGraphics g, List<Icon> icons) {
-        if (icons.isEmpty()) {
+    /** All sprites of a call are in the same atlas, so they go out in one draw call. */
+    private static void draw(GuiGraphics g, List<Quad> quads) {
+        if (quads.isEmpty()) {
             return;
         }
         g.flush();
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        RenderSystem.setShaderTexture(0, icons.getFirst().sprite.atlasLocation());
+        RenderSystem.setShaderTexture(0, quads.getFirst().sprite.atlasLocation());
         RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
         Matrix4f m = g.pose().last().pose();
         BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-        for (Icon icon : icons) {
-            TextureAtlasSprite sprite = icon.sprite;
-            int size = icon.size;
-            float a = Mth.clamp(icon.alpha, 0f, 1f);
-            bb.addVertex(m, icon.x, icon.y, 0f).setUv(sprite.getU0(), sprite.getV0()).setColor(1f, 1f, 1f, a);
-            bb.addVertex(m, icon.x, icon.y + size, 0f).setUv(sprite.getU0(), sprite.getV1()).setColor(1f, 1f, 1f, a);
-            bb.addVertex(m, icon.x + size, icon.y + size, 0f).setUv(sprite.getU1(), sprite.getV1()).setColor(1f, 1f, 1f, a);
-            bb.addVertex(m, icon.x + size, icon.y, 0f).setUv(sprite.getU1(), sprite.getV0()).setColor(1f, 1f, 1f, a);
+        for (Quad quad : quads) {
+            TextureAtlasSprite sprite = quad.sprite;
+            int size = quad.size;
+            int color = Math.round(Mth.clamp(quad.alpha, 0f, 1f) * 255f) << 24 | quad.color & 0xFFFFFF;
+            bb.addVertex(m, quad.x, quad.y, 0f).setUv(sprite.getU0(), sprite.getV0()).setColor(color);
+            bb.addVertex(m, quad.x, quad.y + size, 0f).setUv(sprite.getU0(), sprite.getV1()).setColor(color);
+            bb.addVertex(m, quad.x + size, quad.y + size, 0f).setUv(sprite.getU1(), sprite.getV1()).setColor(color);
+            bb.addVertex(m, quad.x + size, quad.y, 0f).setUv(sprite.getU1(), sprite.getV0()).setColor(color);
         }
         BufferUploader.drawWithShader(bb.buildOrThrow());
     }
