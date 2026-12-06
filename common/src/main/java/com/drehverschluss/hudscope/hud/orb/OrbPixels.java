@@ -8,11 +8,6 @@ import net.minecraft.client.gui.GuiGraphics;
  * and drawn with {@link GuiGraphics#fill} inside one {@code drawManaged} block (phase 1, variant M).
  */
 final class OrbPixels {
-    static final float DIAMETER = 55f;
-    private static final float[] BUBBLE_X = {-14f, -6f, 3f, 10f, 17f, -21f};
-    private static final float[] BUBBLE_SPEED = {5.0f, 7.5f, 4.2f, 6.3f, 8.1f, 5.6f};
-    private static final float[] BUBBLE_OFFSET = {3f, 21f, 40f, 11f, 30f, 47f};
-
     private OrbPixels() {}
 
     /**
@@ -93,68 +88,129 @@ final class OrbPixels {
     }
 
     private static void liquid(int cx, int cy, float d2, OrbView v, Colors c, float[] col) {
-        float row = 27f - cy;
-        float time = v.time();
-        float lifeTop = waveTop(v.liquidRows(), cx, time);
-        float goldTop = waveTop(v.goldRows(), cx, time);
-        float trailTop = waveTop(v.trailRows(), cx, time);
-        float top = Math.max(lifeTop, goldTop);
+        int row = 27 - cy;
+        int column = cx + 27;
+        int a = (int) v.columns()[column];
+        int b = (int) v.columns()[column + 55];
+        int e = (int) v.columns()[column + 110];
+        int lifeFront = a >> 6 & 63;
+        int goldBack = a >> 12 & 63;
+        int goldFront = a >> 18 & 63;
+        int trailBack = b & 63;
+        int trailFront = b >> 6 & 63;
+        int previewBack = b >> 12 & 63;
+        int previewFront = b >> 18 & 63;
+        boolean hasGold = goldFront > lifeFront;
+        int step = d2 > 620f ? 2 : d2 > 440f ? 1 : 0; // towards the glass
 
-        set(col, c.glass);
-        mix(col, c.bottom, 0.3f * v.pulse());
-        mix(col, c.top, 0.35f * v.flash());
-        if (row < lifeTop) {
-            boolean deep = row < 17f || (row == 17f && Math.floorMod(cx, 2) == 0);
-            set(col, deep ? c.bottom : c.top);
-            if (row == top - 1f) {
-                set(col, c.surface);
+        if (row < goldBack) {
+            if (row >= goldFront) {
+                surface(col, row, goldBack, goldFront, hasGold ? c.goldSurface : c.surface, hasGold ? c.goldEdge : c.surfaceEdge,
+                        hasGold ? c.goldFront : c.surfaceFront);
+            } else if (row >= lifeFront) {
+                set(col, row == lifeFront ? c.goldFront : c.gold);
+                scale(col, step == 2 ? 0.68f : step == 1 ? 0.84f : 1f);
+            } else {
+                set(col, c.tones[tone(cx, row, lifeFront, step, v.spot())]);
             }
-            mix(col, c.surface, 0.45f * v.pulse());
-            mixWhite(col, 0.45f * v.flash());
-        } else if (row < goldTop) {
-            set(col, row == top - 1f ? c.goldSurface : c.gold);
-        } else if (row < trailTop) {
-            set(col, c.trail);
+            if (row < lifeFront || !hasGold) {
+                mix(col, c.surface, 0.45f * v.pulse());
+                mixWhite(col, 0.45f * v.flash());
+            }
+        } else {
+            set(col, c.glass);
+            scale(col, step == 2 ? 0.66f : step == 1 ? 0.82f : 1f);
+            mix(col, c.bottom, 0.3f * v.pulse());
+            mix(col, c.top, 0.35f * v.flash());
+            if (row < trailBack) {
+                mix(col, c.trail, row == trailBack - 1 ? 0.9f : row >= trailFront ? 0.78f : 0.6f);
+            }
+            if (row < previewBack) {
+                mix(col, row >= previewFront ? c.surface : c.tones[2], v.preview().strength());
+            }
         }
-        OrbView.Preview preview = v.preview();
-        float previewTop = waveTop(preview.liquidRows(), cx, time);
-        if (row >= top && row < previewTop) {
-            mix(col, c.top, preview.strength());
-        }
-        if (v.lineRow() > 0f && row == v.lineRow() - 1f && row < top - 1f) {
+        if (row + 1 == (e & 63)) {
             set(col, c.line);
-        } else if (preview.lineRow() > 0f && row == preview.lineRow() - 1f && row < Math.max(top, previewTop) - 1f) {
-            mix(col, c.line, preview.strength());
+        } else if (row + 1 == (e >> 6 & 63)) {
+            mix(col, c.line, v.preview().strength());
         }
-        if (row < top - 2f) {
-            for (int i = 0; i < BUBBLE_X.length; i++) {
-                if (cx == BUBBLE_X[i] && row == (float) Math.floor(mod(time * BUBBLE_SPEED[i] + BUBBLE_OFFSET[i], DIAMETER))) {
-                    mixWhite(col, 0.5f);
-                }
+        for (float packed : v.bubbles()) {
+            int bubble = (int) packed;
+            if (bubble != 0) {
+                bubble(col, column - (bubble & 63), row - (bubble >> 6 & 63), bubble >> 12, row < goldBack, hasGold && row >= lifeFront, c);
             }
         }
-        if (d2 > 702.25f) {
-            scale(col, 0.82f);
-        }
-        if (d2 > 462.25f && d2 < 600.25f && cx < 0 && cy < 0) {
-            float th = (float) Math.toDegrees(Math.atan2(-cy, -cx));
-            if (th >= 28f && th <= 62f) {
-                boolean core = d2 > 506.25f && d2 < 552.25f && th >= 36f && th <= 54f;
-                mixWhite(col, core ? 0.32f : 0.16f);
-            }
+        float gloss = gloss(cx, -cy);
+        if (gloss > 0f) {
+            mix(col, c.gloss, gloss);
         }
     }
 
-    static float waveTop(float top, int column, float time) {
-        if (top <= 0f || top >= DIAMETER) {
-            return top;
-        }
-        float w = (float) Math.floor(Math.sin(column * 0.45f + time * 2.6f) * 1.2f + 0.5f);
-        return top + Math.max(-1f, Math.min(1f, w));
+    /** The surface seen from slightly above: a line at the back, a line at the front if there is room. */
+    private static void surface(float[] col, int row, int back, int front, float[] middle, float[] backLine, float[] frontLine) {
+        set(col, row == back - 1 ? backLine : row == front && back - front > 2 ? frontLine : middle);
     }
 
-    private static float mod(float x, float y) {
-        return x - y * (float) Math.floor(x / y);
+    /** Tone of the liquid: 0 = middle of the bright spot, 2 = body, 4 = at the glass. */
+    private static int tone(int cx, int row, int front, int step, float[] spot) {
+        int tone = 2 + step;
+        if (row < 8) {
+            tone++;
+        }
+        if (row >= front - 2) {
+            tone--;
+        }
+        float dx = cx - spot[0];
+        float dy = row - spot[1];
+        float w = spot[2] * spot[2];
+        float h = spot[3] * spot[3];
+        float at = dx * dx * h + dy * dy * w;
+        if (at < w * h) {
+            tone -= at * 4f < w * h ? 2 : 1;
+        }
+        return Math.max(0, Math.min(4, tone));
+    }
+
+    /** One bubble: a ring with a highlight, faint in the liquid and clear on the surface; or the drops of a popped one. */
+    private static void bubble(float[] col, int dx, int dy, int kind, boolean inLiquid, boolean inGold, Colors c) {
+        int ax = Math.abs(dx);
+        if (ax > 3 || dy < -3 || dy > 3) {
+            return;
+        }
+        if (kind >= Bubbles.POP_SMALL) {
+            boolean drop = kind == Bubbles.POP_SMALL ? ax == 2 && dy == 0 || ax == 1 && dy == 2 : ax == 3 && dy == 0 || ax == 2 && dy == 2 || ax == 0 && dy == 3;
+            if (drop) {
+                mix(col, c.gloss, 0.75f);
+            }
+            return;
+        }
+        boolean onSurface = kind > Bubbles.ON_SURFACE;
+        if (!onSurface && !inLiquid) {
+            return;
+        }
+        int size = onSurface ? kind - Bubbles.ON_SURFACE : kind;
+        int d = dx * dx + dy * dy;
+        boolean light = size == 1 ? d == 0 : dx == -1 && (dy == 1 || size == 3 && dy == 0);
+        boolean ring = size == 1 ? d == 1 : size == 2 ? d == 4 || d == 5 : d >= 8 && d <= 10;
+        if (light) {
+            mix(col, c.gloss, onSurface ? 1f : 0.6f);
+        } else if (ring) {
+            mix(col, inGold ? c.goldEdge : onSurface ? c.surfaceEdge : c.surface, onSurface ? 0.9f : 0.5f);
+        } else if (size == 3 && d < 8 || size == 2 && d < 4) {
+            mix(col, inGold ? c.goldFront : c.bottom, onSurface ? 0.75f : 0.2f);
+        }
+    }
+
+    /** Reflection on the glass, upper left on both orbs: an oval of 6 x 4 pixels and a small dot next to it. */
+    private static float gloss(int x, int y) {
+        if (y >= 17 && y <= 20) {
+            int from = y == 20 ? -13 : y == 18 ? -15 : -14;
+            int to = y == 19 ? -9 : y == 17 ? -11 : -10;
+            if (x >= from && x <= to) {
+                return x == from || x == to ? 0.6f : 0.88f;
+            }
+        }
+        return (y == 15 || y == 16) && (x == -5 || x == -4) ? 0.62f : 0f;
     }
 
     // ------------------------------------------------------------------------------------------------ colours
@@ -167,6 +223,13 @@ final class OrbPixels {
         final float[] trail;
         final float[] gold;
         final float[] goldSurface;
+        final float[] goldEdge;
+        final float[] goldFront;
+        final float[] surfaceEdge;
+        final float[] surfaceFront;
+        final float[] gloss;
+        /** The liquid from the middle of the bright spot (0) to the glass (4). */
+        final float[][] tones = new float[5][];
         final float[] line;
         final float[] glass;
         final float[] grooveFill;
@@ -181,14 +244,33 @@ final class OrbPixels {
             surface = rgb(v.style().surface());
             trail = rgb(v.style().trail());
             gold = rgb(OrbStyle.GOLD);
-            goldSurface = gold.clone();
-            mixWhite(goldSurface, 0.45f);
+            goldSurface = white(gold, 0.35f);
+            goldEdge = white(gold, 0.7f);
+            goldFront = gold.clone();
+            scale(goldFront, 0.78f);
+            surfaceEdge = white(surface, 0.5f);
+            surfaceFront = bottom;
+            gloss = white(surface, 0.72f);
+            tones[0] = top.clone();
+            mix(tones[0], surface, 0.3f);
+            tones[1] = top;
+            tones[2] = top.clone();
+            mix(tones[2], bottom, 0.5f);
+            tones[3] = bottom;
+            tones[4] = bottom.clone();
+            scale(tones[4], 0.72f);
             line = rgb(v.lineColor());
-            glass = rgb(OrbStyle.GLASS);
+            glass = rgb(v.style().glass());
             grooveFill = rgb(v.grooveFill());
             grooveLine = rgb(v.grooveLine());
             grooveEmpty = rgb(OrbStyle.GROOVE_EMPTY);
         }
+    }
+
+    private static float[] white(float[] from, float t) {
+        float[] col = from.clone();
+        mixWhite(col, t);
+        return col;
     }
 
     static float[] rgb(int argb) {

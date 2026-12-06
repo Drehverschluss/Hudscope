@@ -27,6 +27,9 @@ public final class HudscopeConfig {
     public static final ConfigKey.Bool DAMAGE_TRAIL = new ConfigKey.Bool(ORBS_SECTION, "damageTrail", true,
             "true: after damage (or spent mana) the lost part of an orb stays bright for a moment and then drains away.",
             "false: the orbs only sink smoothly.");
+    public static final ConfigKey.Bool SLOSH = new ConfigKey.Bool(ORBS_SECTION, "slosh", true,
+            "true: the liquid in the orbs sloshes when the value changes, leans when you turn quickly and bounces when you jump and land.",
+            "false: only the calm waves.");
 
     public static final String BELT_SECTION = "belt";
     public static final ConfigKey.Int TOUGHNESS_FULL = new ConfigKey.Int(BELT_SECTION, "toughnessFull", 12, 1, 1000,
@@ -77,8 +80,8 @@ public final class HudscopeConfig {
                     new ConfigSpec.Section(EFFECTS_SECTION, "The status effects above the orbs: good ones left, harmful ones right."),
                     new ConfigSpec.Section(CHAT_SECTION, "The chat."),
                     new ConfigSpec.Section(LAYERS_SECTION, "HUD layers of other mods.")),
-            List.of(ENABLED, SHOW_NUMBERS, LOW_HEALTH_PULSE, DAMAGE_TRAIL, TOUGHNESS_FULL, SHOW_KEYS, SHOW_COOLDOWN_NUMBERS, MAX_EFFECT_ROWS,
-                    NEUTRAL_EFFECTS_SIDE, SHOW_HIDDEN_EFFECTS, HIDDEN_EFFECTS, CHAT_LIFT, HIDDEN_LAYERS));
+            List.of(ENABLED, SHOW_NUMBERS, LOW_HEALTH_PULSE, DAMAGE_TRAIL, SLOSH, TOUGHNESS_FULL, SHOW_KEYS, SHOW_COOLDOWN_NUMBERS,
+                    MAX_EFFECT_ROWS, NEUTRAL_EFFECTS_SIDE, SHOW_HIDDEN_EFFECTS, HIDDEN_EFFECTS, CHAT_LIFT, HIDDEN_LAYERS));
 
     private static final JsonConfigFile FILE = new JsonConfigFile(SPEC);
     private static final List<Consumer<ConfigValues>> LISTENERS = new ArrayList<>();
@@ -105,6 +108,10 @@ public final class HudscopeConfig {
 
     public static boolean damageTrail() {
         return values.get(DAMAGE_TRAIL);
+    }
+
+    public static boolean slosh() {
+        return values.get(SLOSH);
     }
 
     public static int toughnessFull() {

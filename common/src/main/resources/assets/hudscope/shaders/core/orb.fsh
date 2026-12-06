@@ -1,5 +1,6 @@
 #version 150
-// Hudscope orb: liquid with wave, bubbles, absorption layer, damage trail, gloss, and the groove around the orb.
+// Hudscope orb: liquid with its surface, bubbles, absorption layer, damage trail, gloss, and the groove around the orb.
+// Waves, slosh and bubbles are computed on the CPU in whole pixels (Liquid.java); this shader only colours the pixels.
 // One quad of 71 x 71 GUI pixels per orb; texCoord0 counts GUI pixels of the quad, the orb centre is the middle of
 // pixel 35. Every value is computed per GUI pixel, so the picture stays on the GUI pixel grid at every GUI scale.
 // Keep in sync with OrbPixels.java (the fallback that draws the same pixels with GuiGraphics).
@@ -11,13 +12,15 @@
 
 in vec2 texCoord0;
 
-uniform vec4 Levels;       // rows from the bottom (of 55): x liquid top, y absorption top, z trail top, w line row (0 = none)
-uniform vec4 Fx;           // x time in s, y pulse 0-1, z flash 0-1, w side (-1 left orb, +1 right orb)
-uniform vec4 Groove;       // x end angle of the fill in degrees (0 = empty), y end angle of the inner line, z pulse 0-1, w preview 0-1
-uniform vec4 Preview;      // after eating the held food: x liquid top, y line row, z end angle of the fill, w of the inner line
-uniform vec4 ColorTop;     // liquid, upper part
-uniform vec4 ColorBottom;  // liquid, lower part
-uniform vec4 ColorSurface; // liquid, surface row
+uniform float Columns[165]; // edges of the layers per column, four rows packed in each value (Liquid.columns)
+uniform float Bubbles[9];   // column + 64 * row + 4096 * kind (Bubbles.packed), 0 = none
+uniform vec4 Spot;          // bright spot: x column, y row, z half width, w half height
+uniform vec4 Fx;            // x pulse 0-1, y flash 0-1, z side (-1 left orb, +1 right orb), w preview 0-1
+uniform vec4 Groove;        // x end angle of the fill in degrees (0 = empty), y end angle of the inner line, z pulse 0-1
+uniform vec2 Preview;       // after eating the held food: x end angle of the fill, y of the inner line
+uniform vec4 ColorTop;     // liquid, bright spot
+uniform vec4 ColorBottom;  // liquid, towards the glass
+uniform vec4 ColorSurface; // surface of the liquid
 uniform vec4 ColorTrail;   // damage trail
 uniform vec4 ColorGold;    // absorption layer
 uniform vec4 ColorLine;    // line in the liquid (saturation on the hunger orb)
@@ -28,69 +31,126 @@ uniform vec4 GrooveEmpty;
 
 out vec4 fragColor;
 
-const float DIAMETER = 55.0;
-const float BUBBLE_X[6] = float[6](-14.0, -6.0, 3.0, 10.0, 17.0, -21.0);
-const float BUBBLE_SPEED[6] = float[6](5.0, 7.5, 4.2, 6.3, 8.1, 5.6);
-const float BUBBLE_OFFSET[6] = float[6](3.0, 21.0, 40.0, 11.0, 30.0, 47.0);
+const vec3 WHITE = vec3(1.0);
 
-// Top row of a layer in this column: +-1 px wave that travels, not on an empty or full layer.
-float waveTop(float top, float column, float time) {
-    if (top <= 0.0 || top >= DIAMETER) {
-        return top;
+// Number 0-3 (6 bits each) of a packed value.
+int part(float value, int n) {
+    return (int(value) >> (6 * n)) & 63;
+}
+
+// Tone of the liquid: 0 = middle of the bright spot, 2 = body, 4 = at the glass.
+vec3 toned(int tone) {
+    if (tone <= 0) return mix(ColorTop.rgb, ColorSurface.rgb, 0.3);
+    if (tone == 1) return ColorTop.rgb;
+    if (tone == 2) return mix(ColorTop.rgb, ColorBottom.rgb, 0.5);
+    if (tone == 3) return ColorBottom.rgb;
+    return ColorBottom.rgb * 0.72;
+}
+
+vec3 body(int cx, int row, int front, int ring) {
+    int tone = 2 + ring;
+    if (row < 8) tone++;
+    if (row >= front - 2) tone--;
+    vec2 d = vec2(float(cx), float(row)) - Spot.xy;
+    float w = Spot.z * Spot.z;
+    float h = Spot.w * Spot.w;
+    float at = d.x * d.x * h + d.y * d.y * w;
+    if (at < w * h) tone -= at * 4.0 < w * h ? 2 : 1;
+    return toned(tone);
+}
+
+// One bubble: a ring with a highlight, faint in the liquid and clear on the surface; or the drops of a popped one.
+vec3 bubble(vec3 col, int dx, int dy, int kind, bool inLiquid, bool inGold, vec3 gloss) {
+    int ax = abs(dx);
+    if (ax > 3 || abs(dy) > 3) return col;
+    if (kind >= 7) {
+        bool drop = kind == 7 ? (ax == 2 && dy == 0) || (ax == 1 && dy == 2) : (ax == 3 && dy == 0) || (ax == 2 && dy == 2) || (ax == 0 && dy == 3);
+        return drop ? mix(col, gloss, 0.75) : col;
     }
-    return top + clamp(floor(sin(column * 0.45 + time * 2.6) * 1.2 + 0.5), -1.0, 1.0);
+    bool onSurface = kind > 3;
+    if (!onSurface && !inLiquid) return col;
+    int size = onSurface ? kind - 3 : kind;
+    int d = dx * dx + dy * dy;
+    bool light = size == 1 ? d == 0 : dx == -1 && (dy == 1 || (size == 3 && dy == 0));
+    bool ring = size == 1 ? d == 1 : size == 2 ? d == 4 || d == 5 : d >= 8 && d <= 10;
+    if (light) return mix(col, gloss, onSurface ? 1.0 : 0.6);
+    if (ring) {
+        vec3 line = inGold ? mix(ColorGold.rgb, WHITE, 0.7) : onSurface ? mix(ColorSurface.rgb, WHITE, 0.5) : ColorSurface.rgb;
+        return mix(col, line, onSurface ? 0.9 : 0.5);
+    }
+    if ((size == 3 && d < 8) || (size == 2 && d < 4)) {
+        return mix(col, inGold ? ColorGold.rgb * 0.78 : ColorBottom.rgb, onSurface ? 0.75 : 0.2);
+    }
+    return col;
+}
+
+// Reflection on the glass, upper left on both orbs: an oval of 6 x 4 pixels and a small dot next to it.
+float glossAt(int x, int y) {
+    if (y >= 17 && y <= 20) {
+        int from = y == 20 ? -13 : y == 18 ? -15 : -14;
+        int to = y == 19 ? -9 : y == 17 ? -11 : -10;
+        if (x >= from && x <= to) return x == from || x == to ? 0.6 : 0.88;
+    }
+    return (y == 15 || y == 16) && (x == -5 || x == -4) ? 0.62 : 0.0;
 }
 
 vec3 liquid(vec2 c, float d2) {
-    float row = 27.0 - c.y; // 0 = bottom row of the liquid, 54 = top row
-    float time = Fx.x;
-    float lifeTop = waveTop(Levels.x, c.x, time);
-    float goldTop = waveTop(Levels.y, c.x, time);
-    float trailTop = waveTop(Levels.z, c.x, time);
-    float top = max(lifeTop, goldTop);
+    int cx = int(c.x);
+    int row = 27 - int(c.y); // 0 = bottom row of the liquid, 54 = top row
+    int column = cx + 27;
+    float a = Columns[column];
+    float b = Columns[column + 55];
+    float e = Columns[column + 110];
+    int lifeFront = part(a, 1);
+    int goldBack = part(a, 2);
+    int goldFront = part(a, 3);
+    int trailBack = part(b, 0);
+    int previewBack = part(b, 2);
+    bool hasGold = goldFront > lifeFront;
+    int ring = d2 > 620.0 ? 2 : d2 > 440.0 ? 1 : 0; // towards the glass
 
-    vec3 glass = mix(ColorGlass.rgb, ColorBottom.rgb, 0.3 * Fx.y);
-    glass = mix(glass, ColorTop.rgb, 0.35 * Fx.z);
-    vec3 col = glass;
-    if (row < lifeTop) {
-        bool deep = row < 17.0 || (row == 17.0 && mod(c.x, 2.0) == 0.0);
-        col = deep ? ColorBottom.rgb : ColorTop.rgb;
-        if (row == top - 1.0) {
-            col = ColorSurface.rgb;
-        }
-        col = mix(col, ColorSurface.rgb, 0.45 * Fx.y);
-        col = mix(col, vec3(1.0), 0.45 * Fx.z);
-    } else if (row < goldTop) {
-        col = row == top - 1.0 ? mix(ColorGold.rgb, vec3(1.0), 0.45) : ColorGold.rgb;
-    } else if (row < trailTop) {
-        col = ColorTrail.rgb;
-    }
-    float previewTop = waveTop(Preview.x, c.x, time);
-    if (row >= top && row < previewTop) {
-        col = mix(col, ColorTop.rgb, Groove.w);
-    }
-    if (Levels.w > 0.0 && row == Levels.w - 1.0 && row < top - 1.0) {
-        col = ColorLine.rgb;
-    } else if (Preview.y > 0.0 && row == Preview.y - 1.0 && row < max(top, previewTop) - 1.0) {
-        col = mix(col, ColorLine.rgb, Groove.w);
-    }
-    if (row < top - 2.0) {
-        for (int i = 0; i < 6; i++) {
-            if (c.x == BUBBLE_X[i] && row == floor(mod(time * BUBBLE_SPEED[i] + BUBBLE_OFFSET[i], DIAMETER))) {
-                col = mix(col, vec3(1.0), 0.5);
+    vec3 col;
+    if (row < goldBack) {
+        if (row >= goldFront) { // the surface seen from slightly above: a light line at the back, a dark one at the front
+            if (row == goldBack - 1) {
+                col = hasGold ? mix(ColorGold.rgb, WHITE, 0.7) : mix(ColorSurface.rgb, WHITE, 0.5);
+            } else if (row == goldFront && goldBack - goldFront > 2) {
+                col = hasGold ? ColorGold.rgb * 0.78 : ColorBottom.rgb;
+            } else {
+                col = hasGold ? mix(ColorGold.rgb, WHITE, 0.35) : ColorSurface.rgb;
             }
+        } else if (row >= lifeFront) {
+            col = (row == lifeFront ? ColorGold.rgb * 0.78 : ColorGold.rgb) * (ring == 2 ? 0.68 : ring == 1 ? 0.84 : 1.0);
+        } else {
+            col = body(cx, row, lifeFront, ring);
+        }
+        if (row < lifeFront || !hasGold) {
+            col = mix(col, ColorSurface.rgb, 0.45 * Fx.x);
+            col = mix(col, WHITE, 0.45 * Fx.y);
+        }
+    } else {
+        col = ColorGlass.rgb * (ring == 2 ? 0.66 : ring == 1 ? 0.82 : 1.0);
+        col = mix(col, ColorBottom.rgb, 0.3 * Fx.x);
+        col = mix(col, ColorTop.rgb, 0.35 * Fx.y);
+        if (row < trailBack) {
+            col = mix(col, ColorTrail.rgb, row == trailBack - 1 ? 0.9 : row >= part(b, 1) ? 0.78 : 0.6);
+        }
+        if (row < previewBack) {
+            col = mix(col, row >= part(b, 3) ? ColorSurface.rgb : toned(2), Fx.w);
         }
     }
-    if (d2 > 702.25) { // outermost ring: a little darker, so the liquid looks round
-        col *= 0.82;
+    if (row + 1 == part(e, 0)) {
+        col = ColorLine.rgb;
+    } else if (row + 1 == part(e, 1)) {
+        col = mix(col, ColorLine.rgb, Fx.w);
     }
-    // gloss on the glass, upper left on both orbs (screen space)
-    float th = degrees(atan(-c.y, -c.x));
-    if (d2 > 462.25 && d2 < 600.25 && th >= 28.0 && th <= 62.0) {
-        bool core = d2 > 506.25 && d2 < 552.25 && th >= 36.0 && th <= 54.0;
-        col = mix(col, vec3(1.0), core ? 0.32 : 0.16);
+    vec3 gloss = mix(ColorSurface.rgb, WHITE, 0.72);
+    for (int i = 0; i < 9; i++) {
+        if (Bubbles[i] > 0.0) {
+            col = bubble(col, column - part(Bubbles[i], 0), row - part(Bubbles[i], 1), part(Bubbles[i], 2), row < goldBack, hasGold && row >= lifeFront, gloss);
+        }
     }
-    return col;
+    return mix(col, gloss, glossAt(cx, -int(c.y)));
 }
 
 void main() {
@@ -100,7 +160,7 @@ void main() {
     if (d2 < 756.25) {
         col = liquid(c, d2);
     } else if (d2 > 992.25 && d2 < 1260.25) {
-        float outward = c.x * Fx.w; // > 0 on the outer side (left of the left orb, right of the right orb)
+        float outward = c.x * Fx.z; // > 0 on the outer side (left of the left orb, right of the right orb)
         float angle = degrees(atan(outward, c.y)); // 0 = bottom, 90 = outside, 180 = top
         if (angle < 54.0 || angle > 176.0) {
             discard;
@@ -119,13 +179,13 @@ void main() {
         if (angle <= Groove.x) {
             col = mix(filled, vec3(1.0), 0.5 * Groove.z);
         } else {
-            col = angle <= Preview.z ? mix(empty, filled, Groove.w) : empty;
+            col = angle <= Preview.x ? mix(empty, filled, Fx.w) : empty;
         }
         bool line = d2 < 1122.25; // the inner 2 px
         if (line && angle <= Groove.y) {
             col = GrooveLine.rgb;
-        } else if (line && angle <= Preview.w) {
-            col = mix(col, GrooveLine.rgb, Groove.w);
+        } else if (line && angle <= Preview.y) {
+            col = mix(col, GrooveLine.rgb, Fx.w);
         }
     } else {
         discard;

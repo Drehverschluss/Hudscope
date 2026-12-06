@@ -27,7 +27,7 @@ import org.joml.Matrix4f;
 /**
  * Draws both orbs with their grooves, the orb frames and the numbers (phase 3). Order: liquid and groove (core shader
  * {@code hudscope:orb}, one quad per orb; fallback {@link OrbPixels}) → frame graphic {@code hudscope:hud/orb_frame}
- * (the right one mirrored) → numbers. Animations run on the real time of the renderer ({@link Gauge}).
+ * (the right one mirrored) → numbers. Animations run on the real time of the renderer ({@link Gauge}, {@link Liquid}).
  * <p>
  * What the orbs show (concept §3, §4, §7):
  * <ul>
@@ -56,7 +56,8 @@ public final class OrbRenderer {
     static final float GROOVE_FULL = 176f;
 
     /** One calm pulse in this many seconds (low health, low stamina). */
-    static final float PULSE_SECONDS = 1.6f;
+    static final long PULSE_MS = 1600;
+    static final float PULSE_SECONDS = PULSE_MS / 1000f;
     /** Pulse fades in and out within this time instead of switching. */
     static final float PULSE_FADE_SECONDS = 0.3f;
     /** The stamina groove pulses at or below this share (and while not exhausted). */
@@ -75,6 +76,10 @@ public final class OrbRenderer {
     private static final Gauge RIGHT_LINE = new Gauge();
     private static final Gauge RIGHT_GROOVE = new Gauge();
 
+    private static final Liquid LEFT_LIQUID = new Liquid(11, 1.0);
+    private static final Liquid RIGHT_LIQUID = new Liquid(4242, 0.89);
+    private static final PlayerMotion MOTION = new PlayerMotion();
+
     private static float lifePulseAmount;
     private static float staminaPulseAmount;
     private static long lastFrame;
@@ -89,23 +94,25 @@ public final class OrbRenderer {
         long now = Util.getMillis();
         float dt = lastFrame == 0 ? 0f : Mth.clamp((now - lastFrame) / 1000f, 0f, 0.25f);
         lastFrame = now;
-        float time = ((now - START) % 3_600_000L) / 1000f;
+        double seconds = (now - START) / 1000.0;
+        float time = ((now - START) % PULSE_MS) / 1000f;
+        MOTION.update(dt);
         boolean trail = HudscopeConfig.damageTrail();
 
         previewNow = previewStrength(s.preview(), dt);
-        OrbView left = leftView(s, now, dt, time, trail);
-        OrbView right = rightView(s, now, dt, time, trail);
+        OrbView left = leftView(s, now, dt, time, seconds, trail);
+        OrbView right = rightView(s, now, dt, time, seconds, trail);
         int y = l.orbY() - QUAD_CENTER;
         fills(g, l.leftOrbX() - QUAD_CENTER, l.rightOrbX() - QUAD_CENTER, y, left, right);
         frames(g, l);
         if (HudscopeConfig.showNumbers()) {
-            numbers(g, font, l, s);
+            g.drawManaged(() -> numbers(g, font, l, s));
         }
     }
 
     // ------------------------------------------------------------------------------------------------ what to show
 
-    private static OrbView leftView(HudState s, long now, float dt, float time, boolean trail) {
+    private static OrbView leftView(HudState s, long now, float dt, float time, double seconds, boolean trail) {
         float health = Math.max(0f, s.health());
         float absorption = Math.max(0f, s.absorption());
         // with absorption the orb holds health + absorption: the red part shrinks, the gold layer sits on top
@@ -139,12 +146,14 @@ public final class OrbRenderer {
             LEFT_GROOVE.update(0f, now, false, "none");
             LEFT_GROOVE_LINE.update(0f, now, false, "none");
         }
-        return new OrbView(liquidRows, goldRows, trailRows, 0f, time, pulse(lifePulseAmount, time), 0f, -1,
-                grooveEnd, grooveLineEnd, 0f, leftPreview(s, scale, !s.vehicle().healthShown() && s.mana().present()),
+        OrbView.Preview preview = leftPreview(s, scale, !s.vehicle().healthShown() && s.mana().present());
+        liquid(LEFT_LIQUID, seconds, dt, LIFE_TOTAL.change(), new Liquid.Levels(liquidRows, goldRows, trailRows, 0f, preview.liquidRows(), 0f));
+        return new OrbView(LEFT_LIQUID.columns, LEFT_LIQUID.bubbles(), LEFT_LIQUID.spot, pulse(lifePulseAmount, time), 0f, -1,
+                grooveEnd, grooveLineEnd, 0f, preview,
                 lifeStyle(s.heart()), OrbStyle.SATURATION, grooveColor, OrbStyle.GROOVE_SATURATION);
     }
 
-    private static OrbView rightView(HudState s, long now, float dt, float time, boolean trail) {
+    private static OrbView rightView(HudState s, long now, float dt, float time, double seconds, boolean trail) {
         HudState.Mana mana = s.mana();
         OrbStyle style;
         float lineRows = 0f;
@@ -187,9 +196,21 @@ public final class OrbRenderer {
             RIGHT_GROOVE.update(0f, now, false, "none");
         }
         staminaPulseAmount = fade(staminaPulseAmount, lowStamina, dt);
-        return new OrbView(liquidRows, liquidRows, trailRows, lineRows, time, 0f, flash, 1,
-                grooveEnd, 0f, pulse(staminaPulseAmount, time), mana.present() ? OrbView.Preview.NONE : hungerPreview(s),
+        OrbView.Preview preview = mana.present() ? OrbView.Preview.NONE : hungerPreview(s);
+        liquid(RIGHT_LIQUID, seconds, dt, RIGHT.change(),
+                new Liquid.Levels(liquidRows, liquidRows, trailRows, lineRows, preview.liquidRows(), preview.lineRow()));
+        return new OrbView(RIGHT_LIQUID.columns, RIGHT_LIQUID.bubbles(), RIGHT_LIQUID.spot, 0f, flash, 1,
+                grooveEnd, 0f, pulse(staminaPulseAmount, time), preview,
                 style, OrbStyle.SATURATION, grooveColor, OrbStyle.GROOVE_SATURATION);
+    }
+
+    private static void liquid(Liquid liquid, double seconds, float dt, float change, Liquid.Levels levels) {
+        if (HudscopeConfig.slosh()) {
+            liquid.slosh.update(dt, change, MOTION.lean(), MOTION.push());
+        } else {
+            liquid.slosh.reset();
+        }
+        liquid.update(seconds, dt, levels);
     }
 
     // ------------------------------------------------------------------------------------------------ preview of the held food
@@ -235,12 +256,12 @@ public final class OrbRenderer {
         };
     }
 
-    /** Level 0-1 as rows of the liquid (0-55); any level above 0 shows at least one row. */
+    /** Level 0-1 as rows of the liquid (0-55, not rounded); any level above 0 shows at least one row, only a full one all. */
     static float rows(float level) {
         if (!(level > 0f)) {
             return 0f;
         }
-        return Mth.clamp(Math.round(level * OrbPixels.DIAMETER), 1, (int) OrbPixels.DIAMETER);
+        return level >= 0.995f ? Liquid.ROWS : Mth.clamp(level * Liquid.ROWS, 1f, Liquid.ROWS - 1f);
     }
 
     /** Level 0-1 as end angle of a groove fill (0 = empty). */
@@ -312,18 +333,20 @@ public final class OrbRenderer {
     }
 
     private static void quad(GuiGraphics g, ShaderInstance shader, int x, int y, OrbView v) {
-        shader.safeGetUniform("Levels").set(v.liquidRows(), v.goldRows(), v.trailRows(), v.lineRow());
-        shader.safeGetUniform("Fx").set(v.time(), v.pulse(), v.flash(), (float) v.side());
-        shader.safeGetUniform("Groove").set(v.grooveEnd(), v.grooveLineEnd(), v.groovePulse(), v.preview().strength());
+        shader.safeGetUniform("Columns").set(v.columns());
+        shader.safeGetUniform("Bubbles").set(v.bubbles());
+        shader.safeGetUniform("Spot").set(v.spot());
         OrbView.Preview p = v.preview();
-        shader.safeGetUniform("Preview").set(p.liquidRows(), p.lineRow(), p.grooveEnd(), p.grooveLineEnd());
+        shader.safeGetUniform("Fx").set(v.pulse(), v.flash(), (float) v.side(), p.strength());
+        shader.safeGetUniform("Groove").set(v.grooveEnd(), v.grooveLineEnd(), v.groovePulse(), 0f);
+        shader.safeGetUniform("Preview").set(p.grooveEnd(), p.grooveLineEnd());
         color(shader, "ColorTop", v.style().top());
         color(shader, "ColorBottom", v.style().bottom());
         color(shader, "ColorSurface", v.style().surface());
         color(shader, "ColorTrail", v.style().trail());
         color(shader, "ColorGold", OrbStyle.GOLD);
         color(shader, "ColorLine", v.lineColor());
-        color(shader, "ColorGlass", OrbStyle.GLASS);
+        color(shader, "ColorGlass", v.style().glass());
         color(shader, "GrooveFill", v.grooveFill());
         color(shader, "GrooveLine", v.grooveLine());
         color(shader, "GrooveEmpty", OrbStyle.GROOVE_EMPTY);
@@ -362,7 +385,7 @@ public final class OrbRenderer {
 
     // ------------------------------------------------------------------------------------------------ numbers
 
-    /** current/max in the middle of each orb, "+N" for absorption below (vanilla font for now). */
+    /** current/max in the middle of each orb, "+N" for absorption below, with a dark outline (one batch). */
     private static void numbers(GuiGraphics g, Font font, Layout l, HudState s) {
         String health = Mth.ceil(s.health()) + "/" + Mth.ceil(s.maxHealth());
         if (s.absorption() > 0f) {
@@ -404,6 +427,10 @@ public final class OrbRenderer {
      * the last glyph, so the visible text is one pixel narrower.
      */
     private static void centered(GuiGraphics g, Font font, String text, int x, int y, int color) {
-        g.drawString(font, text, x + 1 - font.width(text) / 2, y, color, true);
+        int left = x + 1 - font.width(text) / 2;
+        for (int i = 0; i < 4; i++) {
+            g.drawString(font, text, left + (i == 0 ? -1 : i == 1 ? 1 : 0), y + (i == 2 ? -1 : i == 3 ? 1 : 0), OrbStyle.TEXT_OUTLINE, false);
+        }
+        g.drawString(font, text, left, y, color, false);
     }
 }

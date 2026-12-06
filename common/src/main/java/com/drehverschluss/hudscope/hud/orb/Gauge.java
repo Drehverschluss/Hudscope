@@ -23,6 +23,7 @@ final class Gauge {
     private float shown;
     private float trail;
     private float lastTarget;
+    private float change;
     private long holdUntil;
     private long lastFrame;
     private Object kind;
@@ -41,6 +42,7 @@ final class Gauge {
             shown = target;
             trail = target;
             lastTarget = target;
+            change = 0f;
             holdUntil = 0;
             lastFrame = now;
             this.kind = kind;
@@ -55,6 +57,7 @@ final class Gauge {
             trail = Math.max(trail, shown);
             holdUntil = now + HOLD_MS;
         }
+        change = target - lastTarget;
         lastTarget = target;
 
         float k = 1f - (float) Math.exp(-dt / TAU_SECONDS);
@@ -74,6 +77,11 @@ final class Gauge {
 
     float shown() {
         return shown;
+    }
+
+    /** Change of the real level since the last frame; 0 when the gauge snapped. */
+    float change() {
+        return change;
     }
 
     float trail() {
