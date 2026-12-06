@@ -2,15 +2,16 @@ pluginManagement {
     repositories {
         gradlePluginPortal()
         mavenCentral()
+        // A fabric module would add the Fabric Maven here (Loom, net.fabricmc), see Stormcaller.
         exclusiveContent {
             forRepository {
                 maven {
-                    name = 'Fabric'
-                    url = uri('https://maven.fabricmc.net')
+                    name = 'Sponge'
+                    url = uri('https://repo.spongepowered.org/repository/maven-public')
                 }
             }
             filter {
-                includeGroupAndSubgroups('net.fabricmc')
+                includeGroupAndSubgroups('org.spongepowered')
             }
         }
     }
@@ -20,9 +21,8 @@ plugins {
     id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
 }
 
-// This should match the folder name of the project, or else IDEA may complain (see https://youtrack.jetbrains.com/issue/IDEA-317606)
-rootProject.name = 'MultiLoader-Template'
-includeBuild('build-logic')
+// MultiLoader layout (jaredlll08/MultiLoader-Template, branch 1.21.1): common code plus one module per loader.
+// For now only NeoForge; a fabric module can be added later.
+rootProject.name = 'Hudscope'
 include('common')
-include('fabric')
 include('neoforge')
