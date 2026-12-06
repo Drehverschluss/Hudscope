@@ -1,8 +1,8 @@
 package com.drehverschluss.hudscope.hud;
 
 /**
- * All measures of the HUD (layout variant A, measurement list {@code Hudscope-Grafik-Massliste.md}, section "Gürtel 1:1
- * aus Entwurf A") in HUD pixels (= GUI pixels unless {@link HudScale} draws the HUD smaller), in one place. Reference
+ * All measures of the HUD (layout variant A, measurement list {@code Hudscope-Grafik-Massliste.md}, belt 67 px high since
+ * phase 7.6) in HUD pixels (= GUI pixels unless {@link HudScale} draws the HUD smaller), in one place. Reference
  * point: {@code cx} = middle of the screen (half the width), {@code h} = bottom edge; "up" values count from the bottom
  * edge. A new {@code Layout} is made every frame, so window size and GUI scale changes apply at once.
  * <p>
@@ -27,70 +27,75 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative) {
 
     // ---- belt graphic with the 18 slots, the offhand slot and the XP groove; the flat one lacks the skill row
     public static final int BELT_WIDTH = 332;
-    public static final int BELT_HEIGHT = 79;
-    public static final int BELT_HEIGHT_FLAT = 52;
+    public static final int BELT_HEIGHT = 67;
+    public static final int BELT_HEIGHT_FLAT = 44;
+    /** Without the skill row everything above the belt, and the medallion, is this much lower. */
+    public static final int FLAT_SHIFT = BELT_HEIGHT - BELT_HEIGHT_FLAT;
 
     /** Skill slots in the belt. */
     public static final int SKILLS = 9;
 
-    // ---- slots in the belt graphic: 24 x 25 every 25 px, skill i above hotbar slot i; inside 18 x 18 at +3/+4
+    // ---- slots in the belt graphic: 24 x 23 every 25 px, skill i above hotbar slot i; inside 18 x 16 at +3/+4, as high as an icon
     public static final int SLOT_X = -112;
     public static final int SLOT_PITCH = 25;
     public static final int SLOT_WIDTH = 24;
-    public static final int SLOT_HEIGHT = 25;
+    public static final int SLOT_HEIGHT = 23;
     public static final int SLOT_INNER_X = 3;
     public static final int SLOT_INNER_Y = 4;
-    public static final int SLOT_INNER_SIZE = 18;
-    public static final int SKILL_UP = 70;
-    public static final int HOTBAR_UP = 33;
+    public static final int SLOT_INNER_WIDTH = 18;
+    public static final int SLOT_INNER_HEIGHT = 16;
+    public static final int SKILL_UP = 59;
+    public static final int HOTBAR_UP = 29;
     /** Items and skill icons (16 x 16) in a slot. */
     public static final int ICON_X = -108;
-    public static final int SKILL_ICON_UP = 65;
-    public static final int HOTBAR_ITEM_UP = 28;
+    public static final int SKILL_ICON_UP = SKILL_UP - SLOT_INNER_Y;
+    public static final int HOTBAR_ITEM_UP = HOTBAR_UP - SLOT_INNER_Y;
     /** Top of the cooldown number in a skill icon; the key is in the lower right corner, like the count of an item. */
     public static final int COOLDOWN_TEXT_Y = 4;
 
-    // ---- selection frame 26 x 27, one pixel around the slot
+    // ---- selection frame 26 x 25, one pixel around the slot
     public static final int SELECTION_X = -113;
-    public static final int SELECTION_UP = 34;
+    public static final int SELECTION_UP = HOTBAR_UP + 1;
     public static final int SELECTION_WIDTH = 26;
-    public static final int SELECTION_HEIGHT = 27;
+    public static final int SELECTION_HEIGHT = 25;
 
-    // ---- offhand slot in the belt graphic: 26 x 26, inside 19 x 19
-    public static final int OFFHAND_X = -147;
-    public static final int OFFHAND_UP = 34;
-    public static final int OFFHAND_SIZE = 26;
+    // ---- offhand slot in the belt graphic: 24 x 24, the item on the line of the hotbar items
+    public static final int OFFHAND_X = -146;
+    public static final int OFFHAND_UP = 30;
+    public static final int OFFHAND_SIZE = 24;
     public static final int OFFHAND_ITEM_X = -141;
-    public static final int OFFHAND_ITEM_UP = 28;
+    public static final int OFFHAND_ITEM_UP = HOTBAR_ITEM_UP;
 
     // ---- fill of the XP groove
     public static final int XP_X = -112;
-    public static final int XP_UP = 40;
+    public static final int XP_UP = 34;
     public static final int XP_WIDTH = 224;
     public static final int XP_HEIGHT = 3;
 
-    // ---- armor shield 32 x 36 above the offhand slot; same place with the flat belt, where it rises above the belt
-    public static final int SHIELD_X = -150;
-    public static final int SHIELD_UP = 71;
-    public static final int SHIELD_WIDTH = 32;
-    public static final int SHIELD_HEIGHT = 36;
+    // ---- armor shield 26 x 29 above the offhand slot; same place with the flat belt, where it rises above the belt
+    public static final int SHIELD_X = -147;
+    public static final int SHIELD_UP = 60;
+    public static final int SHIELD_WIDTH = 26;
+    public static final int SHIELD_HEIGHT = 29;
     /** Top of the digits in the shield. */
-    public static final int SHIELD_TEXT_Y = 10;
+    public static final int SHIELD_TEXT_Y = 9;
 
-    // ---- level medallion 32 x 32 in the right column
-    public static final int MEDALLION_X = 121;
-    public static final int MEDALLION_UP = 71;
-    public static final int MEDALLION_UP_FLAT = 44;
-    public static final int MEDALLION_SIZE = 32;
+    // ---- level medallion 26 x 26 in the right column, its dark middle is 14 wide
+    public static final int MEDALLION_X = 124;
+    public static final int MEDALLION_UP = 61;
+    public static final int MEDALLION_UP_FLAT = MEDALLION_UP - FLAT_SHIFT;
+    public static final int MEDALLION_SIZE = 26;
     /** Top of the digits in the medallion. */
-    public static final int MEDALLION_TEXT_Y = 12;
+    public static final int MEDALLION_TEXT_Y = 9;
+    /** Highest level in Minecraft's font; three digits only fit between the rings in the {@link PixelFont}. */
+    public static final int MEDALLION_MAX_LARGE = 99;
 
     // ---- combat roll charges (Combat Roll's arrows, 15 x 15): nested into each other in the right column below the medallion,
     // at most 4 (39 px, up to cx + 154). Flat belt: the medallion is there, so they sit in the same column above the belt.
     public static final int ROLL_X = 115;
-    public static final int ROLL_UP = 27;
-    public static final int ROLL_UP_FLAT = 68;
+    public static final int ROLL_UP = 24;
     public static final int ROLL_SIZE = 15;
+    public static final int ROLL_UP_FLAT = BELT_HEIGHT_FLAT + 1 + ROLL_SIZE;
     public static final int ROLL_ARROW_SIZE = 13;
     public static final int ROLL_PITCH = 8;
     public static final int ROLLS = 4;
@@ -103,18 +108,17 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative) {
     // ---- attack indicator (vanilla sprites 18 x 18): in the right column, level with the hotbar slots. If the medallion (flat
     // belt) or the roll charges are there: left of the cast bar, between the belt and the item name (third place of the artifacts).
     public static final int ATTACK_X = 128;
-    public static final int ATTACK_UP = 29;
-    public static final int ATTACK_ABOVE_X = -81;
-    public static final int ATTACK_ABOVE_UP = 97;
+    public static final int ATTACK_UP = 26;
     public static final int ATTACK_SIZE = 18;
+    public static final int ATTACK_ABOVE_X = -81;
+    public static final int ATTACK_ABOVE_UP = BELT_HEIGHT + ATTACK_SIZE;
 
-    // ---- above the belt: the cast bar line (h - 91 to h - 83), 3 px above the belt. "Up" values for the belt with the skill
+    // ---- above the belt: the cast bar line (h - 79 to h - 71), 3 px above the belt. "Up" values for the belt with the skill
     // row; without it everything is FLAT_SHIFT lower.
-    public static final int FLAT_SHIFT = BELT_HEIGHT - BELT_HEIGHT_FLAT;
     public static final int CASTBAR_X = -61;
-    public static final int CASTBAR_UP = 91;
     public static final int CASTBAR_WIDTH = 122;
     public static final int CASTBAR_HEIGHT = 9;
+    public static final int CASTBAR_UP = BELT_HEIGHT + 3 + CASTBAR_HEIGHT;
     /** The fill in the frame of the cast bar. */
     public static final int CASTBAR_FILL_X = 3;
     public static final int CASTBAR_FILL_Y = 3;
@@ -124,7 +128,7 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative) {
     // ---- class resources next to the cast bar: effect icon (16 or 18 px), the number of stacks over its lower right corner, the
     // remaining duration to its right. The icons stand 1 px above the belt and reach up to the item name.
     public static final int RESOURCE_X = 71;
-    public static final int RESOURCE_BOTTOM_UP = 80;
+    public static final int RESOURCE_BOTTOM_UP = BELT_HEIGHT + 1;
     public static final int RESOURCE_ICON = 16;
     /** Top of the number of stacks, from the lower edge of the icon. */
     public static final int RESOURCE_STACKS_UP = 8;
@@ -160,6 +164,8 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative) {
     /** Creative: vanilla draws the item name 14 px lower (not the action bar), so the height grows by 14. */
     public static final int CREATIVE_ITEM_NAME_SHIFT = 14;
 
+    /** Vanilla never draws the item name lower than this (reached if the HUD is drawn at half the GUI scale or less). */
+    private static final int MIN_TEXT_HEIGHT = 59;
     /** Vanilla draws the action bar this far above {@link #textHeight}. */
     public static final int ACTION_BAR_ABOVE = 13;
     /** Distance of the lines above the action bar (messages of Spell Engine, name of the target). */
@@ -360,7 +366,7 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative) {
 
     /** Top of the first text line above the action bar in GUI pixels from the bottom edge. */
     public int raisedTextUp(HudScale scale) {
-        return textHeight(scale) + ACTION_BAR_ABOVE + RAISED_TEXT_PITCH;
+        return Math.max(textHeight(scale), MIN_TEXT_HEIGHT) + ACTION_BAR_ABOVE + RAISED_TEXT_PITCH;
     }
 
     /**

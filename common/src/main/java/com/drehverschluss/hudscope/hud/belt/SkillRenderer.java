@@ -44,7 +44,7 @@ public final class SkillRenderer {
                     int x = l.skillX(i) + Layout.SLOT_INNER_X;
                     int y = l.skillY() + Layout.SLOT_INNER_Y;
                     if (skills.casting(i)) {
-                        g.renderOutline(x, y, Layout.SLOT_INNER_SIZE, Layout.SLOT_INNER_SIZE, frameColor(skills, i));
+                        g.renderOutline(x, y, Layout.SLOT_INNER_WIDTH, Layout.SLOT_INNER_HEIGHT, frameColor(skills, i));
                     }
                     veil(g, x, y, source.cooldown(skills, i, partialTick));
                 }
@@ -63,10 +63,10 @@ public final class SkillRenderer {
 
     /** Covers the remaining share of the inside from the bottom, like the cooldown of vanilla items. */
     private static void veil(GuiGraphics g, int x, int y, float cooldown) {
-        int size = Layout.SLOT_INNER_SIZE;
-        int rows = Mth.clamp(Mth.ceil(size * cooldown), 0, size);
+        int height = Layout.SLOT_INNER_HEIGHT;
+        int rows = Mth.clamp(Mth.ceil(height * cooldown), 0, height);
         if (rows > 0) {
-            g.fill(x, y + size - rows, x + size, y + size, BeltStyle.COOLDOWN_VEIL);
+            g.fill(x, y + height - rows, x + Layout.SLOT_INNER_WIDTH, y + height, BeltStyle.COOLDOWN_VEIL);
         }
     }
 

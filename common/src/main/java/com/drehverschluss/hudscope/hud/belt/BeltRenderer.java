@@ -102,12 +102,22 @@ public final class BeltRenderer {
         Texts.outlined(g, font, String.valueOf(s.armor()), l.shieldX() + Layout.SHIELD_WIDTH / 2, l.shieldY() + Layout.SHIELD_TEXT_Y, BeltStyle.ARMOR_TEXT);
         // vanilla hides the level together with the XP bar on a mount that can jump
         if (!s.vehicle().jumpShown()) {
-            Texts.outlined(g, font, String.valueOf(s.xpLevel()), l.medallionX() + Layout.MEDALLION_SIZE / 2, l.medallionY() + Layout.MEDALLION_TEXT_Y,
-                    BeltStyle.LEVEL_TEXT);
+            level(g, font, l, s.xpLevel());
         }
     }
 
-    /** Dark rows of the shield from below: all 36 at {@code full} armor toughness and above. */
+    private static void level(GuiGraphics g, Font font, Layout l, int level) {
+        String text = String.valueOf(level);
+        if (level <= Layout.MEDALLION_MAX_LARGE) {
+            Texts.outlined(g, font, text, l.medallionX() + Layout.MEDALLION_SIZE / 2, l.medallionY() + Layout.MEDALLION_TEXT_Y, BeltStyle.LEVEL_TEXT);
+        } else {
+            int x = l.medallionX() + (Layout.MEDALLION_SIZE - PixelFont.width(text)) / 2;
+            int y = l.medallionY() + (Layout.MEDALLION_SIZE - PixelFont.HEIGHT) / 2;
+            g.drawManaged(() -> PixelFont.draw(g, text, x, y, BeltStyle.LEVEL_TEXT));
+        }
+    }
+
+    /** Dark rows of the shield from below: all of them at {@code full} armor toughness and above. */
     static int toughnessRows(float toughness, int full) {
         return Math.round(Layout.SHIELD_HEIGHT * Mth.clamp(toughness / full, 0f, 1f));
     }
