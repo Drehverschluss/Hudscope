@@ -1,7 +1,9 @@
 package com.drehverschluss.hudscope.state;
 
 import java.util.List;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 
@@ -95,16 +97,58 @@ public record HudState(
 
     /**
      * @param rowVisible the belt has the skill row (Spell Engine installed)
-     * @param slots      filled skill slots in Spell Engine order (data from phase 5)
+     * @param slots      filled skill slots in Spell Engine order, at most 9
+     * @param cast       the spell being cast or channelled, null if none
+     * @param message    Spell Engine's current message (cooldown, missing mana ...), null if none
+     * @param target     name of the target of the spell being cast, empty if it is not to be shown
      */
-    public record Skills(boolean rowVisible, List<Slot> slots) {
+    public record Skills(boolean rowVisible, List<Slot> slots, Cast cast, Message message, String target) {
         public static final Skills ABSENT = new Skills(false, List.of());
         public static final Skills EMPTY_ROW = new Skills(true, List.of());
+
+        /** Slots only. */
+        public Skills(boolean rowVisible, List<Slot> slots) {
+            this(rowVisible, slots, null, null, "");
+        }
+
+        /** The spell of this slot is being cast or channelled. */
+        public boolean casting(int slot) {
+            return cast != null && cast.spell().equals(slots.get(slot).spell());
+        }
 
         /** Where a spell comes from (frame colour): spell book, held weapon, relic, armor or set bonus. */
         public enum Origin { CLASS, WEAPON, RELIC, ARMOR, UNKNOWN }
 
-        /** @param spell spell id; @param origin where the spell comes from; @param cooldown remaining cooldown 0-1 */
-        public record Slot(ResourceLocation spell, Origin origin, float cooldown) {}
+        /**
+         * @param spell         spell id
+         * @param icon          texture of the icon (full path), null: none
+         * @param key           short key name for the pixel font, empty: none
+         * @param origin        where the spell comes from
+         * @param cooldown      remaining share of the cooldown 0-1 at this tick
+         * @param cooldownTicks remaining ticks of the cooldown
+         */
+        public record Slot(ResourceLocation spell, ResourceLocation icon, String key, Origin origin, float cooldown, int cooldownTicks) {}
+    }
+
+    /**
+     * @param spell     spell id
+     * @param ratio     elapsed share of the cast at this tick, 0-1
+     * @param length    length of the cast in ticks
+     * @param color     colour of the spell school (RGB)
+     * @param channeled channelled spell: the bar runs backwards
+     */
+    public record Cast(ResourceLocation spell, float ratio, int length, int color, boolean channeled) {
+        /** Filled share of the cast bar for this frame. */
+        public float progress(float partialTick) {
+            float elapsed = Mth.clamp(length > 0 ? ratio + partialTick / length : ratio, 0f, 1f);
+            return channeled ? 1f - elapsed : elapsed;
+        }
+    }
+
+    /** @param text the message; @param ticksLeft how long it stays; @param fadeOut length of the fade at the end in ticks */
+    public record Message(Component text, int ticksLeft, int fadeOut) {
+        public float opacity(float partialTick) {
+            return fadeOut > 0 ? Mth.clamp((ticksLeft - partialTick) / fadeOut, 0f, 1f) : 1f;
+        }
     }
 }

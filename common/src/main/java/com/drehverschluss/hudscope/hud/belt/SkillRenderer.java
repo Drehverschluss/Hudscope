@@ -1,0 +1,117 @@
+package com.drehverschluss.hudscope.hud.belt;
+
+import com.drehverschluss.hudscope.Constants;
+import com.drehverschluss.hudscope.compat.HudSources;
+import com.drehverschluss.hudscope.compat.SkillSource;
+import com.drehverschluss.hudscope.config.HudscopeConfig;
+import com.drehverschluss.hudscope.hud.Layout;
+import com.drehverschluss.hudscope.hud.PixelFont;
+import com.drehverschluss.hudscope.state.HudState;
+import com.mojang.blaze3d.systems.RenderSystem;
+import java.util.List;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+
+/**
+ * Draws the content of the skill row. Order: icons → bright edge of the spell being cast and cooldown veils → frames
+ * (their rivets reach into the corners of the inside) → cooldown numbers and keys.
+ */
+public final class SkillRenderer {
+    /** Frame and rivets of a skill slot in grey, tinted with the colour of the spell's origin. */
+    public static final ResourceLocation FRAME = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hud/skill_frame");
+    public static final ResourceLocation FRAME_EMPTY = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hud/skill_frame_empty");
+
+    private static final int ICON_SIZE = 16;
+    private static final int TICKS_PER_SECOND = 20;
+
+    private SkillRenderer() {}
+
+    static void render(GuiGraphics g, Layout l, HudState.Skills skills, float partialTick) {
+        List<HudState.Skills.Slot> slots = skills.slots();
+        int count = Math.min(slots.size(), Layout.SKILLS);
+        blend();
+        for (int i = 0; i < count; i++) {
+            ResourceLocation icon = slots.get(i).icon();
+            if (icon != null) {
+                g.blit(icon, l.skillIconX(i), l.skillIconY(), 0f, 0f, ICON_SIZE, ICON_SIZE, ICON_SIZE, ICON_SIZE);
+            }
+        }
+        if (count > 0) {
+            g.drawManaged(() -> {
+                SkillSource source = HudSources.skills();
+                for (int i = 0; i < count; i++) {
+                    int x = l.skillX(i) + Layout.SLOT_INNER_X;
+                    int y = l.skillY() + Layout.SLOT_INNER_Y;
+                    if (skills.casting(i)) {
+                        g.renderOutline(x, y, Layout.SLOT_INNER_SIZE, Layout.SLOT_INNER_SIZE, frameColor(skills, i));
+                    }
+                    veil(g, x, y, source.cooldown(skills, i, partialTick));
+                }
+            });
+            blend();
+        }
+        frames(g, l, skills, count);
+        if (count > 0) {
+            g.drawManaged(() -> {
+                for (int i = 0; i < count; i++) {
+                    texts(g, l, i, slots.get(i));
+                }
+            });
+        }
+    }
+
+    /** Covers the remaining share of the inside from the bottom, like the cooldown of vanilla items. */
+    private static void veil(GuiGraphics g, int x, int y, float cooldown) {
+        int size = Layout.SLOT_INNER_SIZE;
+        int rows = Mth.clamp(Mth.ceil(size * cooldown), 0, size);
+        if (rows > 0) {
+            g.fill(x, y + size - rows, x + size, y + size, BeltStyle.COOLDOWN_VEIL);
+        }
+    }
+
+    /** Colour of the origin, lighter while the spell is being cast. */
+    private static int frameColor(HudState.Skills skills, int slot) {
+        int color = BeltStyle.skillFrame(skills.slots().get(slot).origin());
+        return skills.casting(slot) ? BeltStyle.mix(color, 0xFFFFFF, BeltStyle.CASTING_LIGHT) : color;
+    }
+
+    /** Filled slots get the frame in the colour of the origin, free ones the dashed frame. */
+    private static void frames(GuiGraphics g, Layout l, HudState.Skills skills, int count) {
+        for (int i = 0; i < Layout.SKILLS; i++) {
+            if (i < count) {
+                int color = frameColor(skills, i);
+                g.setColor((color >> 16 & 255) / 255f, (color >> 8 & 255) / 255f, (color & 255) / 255f, 1f);
+                g.blitSprite(FRAME, l.skillX(i), l.skillY(), Layout.SLOT_WIDTH, Layout.SLOT_HEIGHT);
+                g.setColor(1f, 1f, 1f, 1f);
+            } else {
+                g.blitSprite(FRAME_EMPTY, l.skillX(i), l.skillY(), Layout.SLOT_WIDTH, Layout.SLOT_HEIGHT);
+            }
+        }
+    }
+
+    /** Cooldown in the middle, key in the lower right corner; both stay inside the icon with their outline. */
+    private static void texts(GuiGraphics g, Layout l, int i, HudState.Skills.Slot slot) {
+        int x = l.skillIconX(i);
+        int y = l.skillIconY();
+        if (slot.cooldownTicks() > 0 && HudscopeConfig.showCooldownNumbers()) {
+            String text = cooldownText(slot.cooldownTicks());
+            PixelFont.draw(g, text, x + (ICON_SIZE - PixelFont.width(text)) / 2, y + Layout.COOLDOWN_TEXT_Y, BeltStyle.COOLDOWN_TEXT);
+        }
+        if (!slot.key().isEmpty() && HudscopeConfig.showKeys()) {
+            PixelFont.draw(g, slot.key(), x + ICON_SIZE - 1 - PixelFont.width(slot.key()), y + ICON_SIZE - 1 - PixelFont.HEIGHT, BeltStyle.KEY_TEXT);
+        }
+    }
+
+    /** Whole seconds rounded up, from 60 seconds on whole minutes rounded up ("1M" = 60 seconds, "2M" = 61 to 120). */
+    static String cooldownText(int ticks) {
+        int seconds = Mth.positiveCeilDiv(ticks, TICKS_PER_SECOND);
+        return seconds < 60 ? String.valueOf(seconds) : Math.min(99, Mth.positiveCeilDiv(seconds, 60)) + "M";
+    }
+
+    /** Also needed after every {@code drawManaged}, which leaves blending off. */
+    private static void blend() {
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+    }
+}

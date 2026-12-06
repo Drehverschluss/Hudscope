@@ -1,6 +1,7 @@
 package com.drehverschluss.hudscope.compat;
 
 import com.drehverschluss.hudscope.Constants;
+import com.drehverschluss.hudscope.compat.spellengine.SpellEngineSource;
 import com.drehverschluss.hudscope.platform.Services;
 
 /**
@@ -20,9 +21,8 @@ public final class HudSources {
 
     /** Client start: picks the sources for the installed mods. */
     public static void init() {
-        // Phase 2: only whether Spell Engine is installed (skill row yes/no), no data yet
         if (Services.PLATFORM.isModLoaded(SPELL_ENGINE)) {
-            skills = SkillSource.EMPTY_ROW;
+            skills = new SpellEngineSource();
         }
         Constants.LOG.info("Hudscope sources: mana={}, stamina={}, roll={}, skill row={}",
                 mana == ManaSource.NONE ? "none (hunger orb)" : "yes", stamina == StaminaSource.NONE ? "none" : "yes",

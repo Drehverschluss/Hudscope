@@ -10,10 +10,11 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * Draws the HUD of layout variant A. Order: belt with skill frames, XP fill and selection frame ({@link BeltRenderer}) →
+ * Draws the HUD of layout variant A. Order: belt with skills, XP fill and selection frame ({@link BeltRenderer}) →
  * orbs with grooves, frames and numbers ({@link OrbRenderer}; the frames cover the ends of the belt) → armor shield and
- * level medallion with their numbers → items → attack indicator. Skills (phase 5), diamonds, cast bar, class resource
- * (phase 5/6) and effects (phase 7) come later. All positions come from {@link Layout}, in the pixels of {@link HudScale}.
+ * level medallion with their numbers → items → attack indicator → cast bar → messages of Spell Engine ({@link CastRenderer}).
+ * Diamonds and class resource (phase 6) and effects (phase 7) come later. All positions come from {@link Layout}, in the
+ * pixels of {@link HudScale}; only the messages are drawn in GUI pixels.
  */
 public final class HudRenderer {
     private HudRenderer() {}
@@ -37,11 +38,12 @@ public final class HudRenderer {
         } finally {
             g.pose().popPose();
         }
+        CastRenderer.texts(g, l, scale, s.skills(), partialTick);
     }
 
     private static void draw(GuiGraphics g, Layout l, HudState s, float partialTick) {
         Minecraft mc = Minecraft.getInstance();
-        BeltRenderer.belt(g, l, s);
+        BeltRenderer.belt(g, l, s, partialTick);
         if (!l.creative()) {
             OrbRenderer.render(g, mc.font, l, s);
             BeltRenderer.badges(g, mc.font, l, s);
@@ -49,5 +51,6 @@ public final class HudRenderer {
         Player camera = mc.getCameraEntity() instanceof Player p ? p : mc.player;
         BeltRenderer.items(g, mc.font, l, s, camera, partialTick);
         BeltRenderer.attackIndicator(g, l);
+        CastRenderer.bar(g, l, s.skills(), partialTick);
     }
 }

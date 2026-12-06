@@ -6,7 +6,6 @@ import com.drehverschluss.hudscope.hud.Layout;
 import com.drehverschluss.hudscope.hud.Texts;
 import com.drehverschluss.hudscope.state.HudState;
 import com.mojang.blaze3d.systems.RenderSystem;
-import java.util.List;
 import net.minecraft.client.AttackIndicatorStatus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -17,17 +16,14 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Draws the belt. The 18 slots, the offhand slot and the XP groove are part of the belt graphic; on top come the skill
- * frames, the fill of the XP groove and the selection frame ({@link #belt}, below the orb frames), the armor shield and
- * the level medallion ({@link #badges}), the items ({@link #items}) and the attack indicator ({@link #attackIndicator}).
+ * Draws the belt. The 18 slots, the offhand slot and the XP groove are part of the belt graphic; on top come the skills
+ * ({@link SkillRenderer}), the fill of the XP groove and the selection frame ({@link #belt}, below the orb frames), the armor
+ * shield and the level medallion ({@link #badges}), the items ({@link #items}) and the attack indicator ({@link #attackIndicator}).
  * All positions come from {@link Layout}, all colours from {@link BeltStyle}.
  */
 public final class BeltRenderer {
     public static final ResourceLocation BELT = sprite("belt");
     public static final ResourceLocation BELT_FLAT = sprite("belt_flat");
-    /** Frame and rivets of a skill slot in grey, tinted with the colour of the spell's origin. */
-    public static final ResourceLocation SKILL_FRAME = sprite("skill_frame");
-    public static final ResourceLocation SKILL_FRAME_EMPTY = sprite("skill_frame_empty");
     public static final ResourceLocation SELECTION = sprite("hotbar_selection");
     public static final ResourceLocation SHIELD = sprite("armor_shield");
     /** The same shield in dark steel: covers the shield from below, the more the higher the armor toughness. */
@@ -45,31 +41,17 @@ public final class BeltRenderer {
 
     // ------------------------------------------------------------------------------------------------ belt
 
-    /** Belt graphic, skill frames, fill of the XP groove, selection frame. */
-    public static void belt(GuiGraphics g, Layout l, HudState s) {
+    /** Belt graphic, skills, fill of the XP groove, selection frame. */
+    public static void belt(GuiGraphics g, Layout l, HudState s, float partialTick) {
         blend();
         g.blitSprite(l.skillRow() ? BELT : BELT_FLAT, l.beltLeft(), l.beltTop(), Layout.BELT_WIDTH, l.beltHeight());
         if (l.skillRow()) {
-            skillFrames(g, l, s.skills().slots());
+            SkillRenderer.render(g, l, s.skills(), partialTick);
         }
         groove(g, l, s);
         blend();
         g.blitSprite(SELECTION, l.selectionX(Mth.clamp(s.selected(), 0, 8)), l.selectionY(), Layout.SELECTION_WIDTH, Layout.SELECTION_HEIGHT);
         RenderSystem.disableBlend();
-    }
-
-    /** Filled slots get the frame in the colour of the origin, free ones the dashed frame. */
-    private static void skillFrames(GuiGraphics g, Layout l, List<HudState.Skills.Slot> slots) {
-        for (int i = 0; i < 9; i++) {
-            if (i < slots.size()) {
-                int color = BeltStyle.skillFrame(slots.get(i).origin());
-                g.setColor((color >> 16 & 255) / 255f, (color >> 8 & 255) / 255f, (color & 255) / 255f, 1f);
-                g.blitSprite(SKILL_FRAME, l.skillX(i), l.skillY(), Layout.SLOT_WIDTH, Layout.SLOT_HEIGHT);
-                g.setColor(1f, 1f, 1f, 1f);
-            } else {
-                g.blitSprite(SKILL_FRAME_EMPTY, l.skillX(i), l.skillY(), Layout.SLOT_WIDTH, Layout.SLOT_HEIGHT);
-            }
-        }
     }
 
     /** XP, or the jump strength while riding a mount that can jump (also in creative, as vanilla). */

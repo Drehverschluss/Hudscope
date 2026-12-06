@@ -33,6 +33,14 @@ public final class HudscopeConfig {
             "Armor toughness darkens the armor shield from the bottom up. At this armor toughness (and above) the whole",
             "shield is dark (12 = full netherite armor).");
 
+    public static final String SKILLS_SECTION = "skills";
+    public static final ConfigKey.Bool SHOW_KEYS = new ConfigKey.Bool(SKILLS_SECTION, "showKeys", true,
+            "true: the key of every spell in the lower right corner of its slot.",
+            "false: no keys.");
+    public static final ConfigKey.Bool SHOW_COOLDOWN_NUMBERS = new ConfigKey.Bool(SKILLS_SECTION, "showCooldownNumbers", true,
+            "true: the remaining cooldown in seconds on the slot (from 60 seconds on in minutes, 2M = up to 2 minutes).",
+            "false: only the dark veil.");
+
     public static final String LAYERS_SECTION = "layers";
     public static final ConfigKey.IdList HIDDEN_LAYERS = new ConfigKey.IdList(LAYERS_SECTION, "hiddenLayers", List.of(),
             "Further HUD layers of other mods that Hudscope hides while its HUD is shown, as layer ids,",
@@ -47,8 +55,9 @@ public final class HudscopeConfig {
             List.of(new ConfigSpec.Section(HUD_SECTION, "The HUD itself."),
                     new ConfigSpec.Section(ORBS_SECTION, "The health and mana orbs and their grooves."),
                     new ConfigSpec.Section(BELT_SECTION, "The belt between the orbs."),
+                    new ConfigSpec.Section(SKILLS_SECTION, "The skill slots in the belt (only with Spell Engine)."),
                     new ConfigSpec.Section(LAYERS_SECTION, "HUD layers of other mods.")),
-            List.of(ENABLED, SHOW_NUMBERS, LOW_HEALTH_PULSE, DAMAGE_TRAIL, TOUGHNESS_FULL, HIDDEN_LAYERS));
+            List.of(ENABLED, SHOW_NUMBERS, LOW_HEALTH_PULSE, DAMAGE_TRAIL, TOUGHNESS_FULL, SHOW_KEYS, SHOW_COOLDOWN_NUMBERS, HIDDEN_LAYERS));
 
     private static final JsonConfigFile FILE = new JsonConfigFile(SPEC);
     private static final List<Consumer<ConfigValues>> LISTENERS = new ArrayList<>();
@@ -79,6 +88,14 @@ public final class HudscopeConfig {
 
     public static int toughnessFull() {
         return values.get(TOUGHNESS_FULL);
+    }
+
+    public static boolean showKeys() {
+        return values.get(SHOW_KEYS);
+    }
+
+    public static boolean showCooldownNumbers() {
+        return values.get(SHOW_COOLDOWN_NUMBERS);
     }
 
     public static List<ResourceLocation> hiddenLayers() {

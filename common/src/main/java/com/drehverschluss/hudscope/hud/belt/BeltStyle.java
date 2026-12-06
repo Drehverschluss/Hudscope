@@ -1,8 +1,9 @@
 package com.drehverschluss.hudscope.hud.belt;
 
 import com.drehverschluss.hudscope.state.HudState;
+import net.minecraft.util.FastColor;
 
-/** All colours of the belt in one place (ARGB, alpha always 255). */
+/** All colours of the belt in one place (ARGB). */
 public final class BeltStyle {
     // ---- fills of the XP groove: first row light, the two rows below darker
     public static final int XP_LIGHT = 0xFF80FF20;
@@ -18,7 +19,22 @@ public final class BeltStyle {
     public static final int LEVEL_TEXT = 0xFF80FF20;
     public static final int ARMOR_TEXT = 0xFFFFFFFF;
 
+    // ---- skill slots
+    public static final int COOLDOWN_VEIL = 0x98080410;
+    public static final int COOLDOWN_TEXT = 0xFFFFFFFF;
+    public static final int KEY_TEXT = 0xFFE6DCC8;
+    /** Share of white in the frame of the spell being cast. */
+    public static final float CASTING_LIGHT = 0.5f;
+
+    // ---- cast bar: colour of the spell school, first row lighter by this share of white
+    public static final float CASTBAR_LIGHT = 0.35f;
+
     private BeltStyle() {}
+
+    /** Blends two colours to an opaque one: {@code share} 0 = {@code a}, 1 = {@code b}. */
+    public static int mix(int a, int b, float share) {
+        return FastColor.ARGB32.lerp(share, a | 0xFF000000, b | 0xFF000000);
+    }
 
     /** Frame colour of a filled skill slot, by where the spell comes from. */
     public static int skillFrame(HudState.Skills.Origin origin) {
@@ -27,7 +43,7 @@ public final class BeltStyle {
             case WEAPON -> 0xFF6EA5FF;
             case RELIC -> 0xFFF0C864;
             case ARMOR -> 0xFFD7DCE6;
-            case UNKNOWN -> 0xFF8C8C8C;
+            case UNKNOWN -> 0xFFB4AA9C;
         };
     }
 }

@@ -28,6 +28,9 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative) {
     public static final int BELT_HEIGHT = 79;
     public static final int BELT_HEIGHT_FLAT = 52;
 
+    /** Skill slots in the belt. */
+    public static final int SKILLS = 9;
+
     // ---- slots in the belt graphic: 24 x 25 every 25 px, skill i above hotbar slot i; inside 18 x 18 at +3/+4
     public static final int SLOT_X = -112;
     public static final int SLOT_PITCH = 25;
@@ -42,6 +45,8 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative) {
     public static final int ICON_X = -108;
     public static final int SKILL_ICON_UP = 65;
     public static final int HOTBAR_ITEM_UP = 28;
+    /** Top of the cooldown number in a skill icon; the key is in the lower right corner, like the count of an item. */
+    public static final int COOLDOWN_TEXT_Y = 4;
 
     // ---- selection frame 26 x 27, one pixel around the slot
     public static final int SELECTION_X = -113;
@@ -85,19 +90,24 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative) {
     public static final int ATTACK_UP_FLAT = 63;
     public static final int ATTACK_SIZE = 18;
 
-    // ---- above the belt (drawn from phase 5/6): the cast bar line, 3 px above the belt. "Up" values for the belt with the
-    // skill row; without it everything is FLAT_SHIFT lower.
+    // ---- above the belt: the cast bar line (h - 91 to h - 83), 3 px above the belt. "Up" values for the belt with the skill
+    // row; without it everything is FLAT_SHIFT lower. Roll diamonds and class resource (drawn from phase 6) are centred on it.
     public static final int FLAT_SHIFT = BELT_HEIGHT - BELT_HEIGHT_FLAT;
     public static final int ROLL_X = -112;
-    public static final int ROLL_UP = 89;
+    public static final int ROLL_UP = 90;
     public static final int ROLL_SIZE = 7;
     public static final int ROLL_PITCH = 11;
     public static final int CASTBAR_X = -61;
-    public static final int CASTBAR_UP = 89;
+    public static final int CASTBAR_UP = 91;
     public static final int CASTBAR_WIDTH = 122;
-    public static final int CASTBAR_HEIGHT = 7;
+    public static final int CASTBAR_HEIGHT = 9;
+    /** The fill in the frame of the cast bar. */
+    public static final int CASTBAR_FILL_X = 3;
+    public static final int CASTBAR_FILL_Y = 3;
+    public static final int CASTBAR_FILL_WIDTH = 116;
+    public static final int CASTBAR_FILL_HEIGHT = 3;
     public static final int RESOURCE_X = 71;
-    public static final int RESOURCE_UP = 90;
+    public static final int RESOURCE_UP = 91;
     public static final int RESOURCE_WIDTH = 5;
     public static final int RESOURCE_HEIGHT = 8;
     public static final int RESOURCE_PITCH = 6;
@@ -115,6 +125,12 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative) {
     public static final int TEXT_ABOVE_CASTBAR = 14;
     /** Creative: vanilla draws the item name 14 px lower (not the action bar), so the height grows by 14. */
     public static final int CREATIVE_ITEM_NAME_SHIFT = 14;
+
+    /** Vanilla draws the action bar this far above {@link #textHeight}. */
+    public static final int ACTION_BAR_ABOVE = 13;
+    /** Distance of the lines above the action bar (messages of Spell Engine, name of the target). */
+    public static final int RAISED_TEXT_PITCH = 12;
+    private static final int TEXT_HEIGHT = 8;
 
     public static Layout of(int width, int height, boolean skillRow, boolean creative) {
         return new Layout(width / 2, height, skillRow, creative);
@@ -154,6 +170,14 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative) {
 
     public int skillY() {
         return h - SKILL_UP;
+    }
+
+    public int skillIconX(int slot) {
+        return cx + ICON_X + slot * SLOT_PITCH;
+    }
+
+    public int skillIconY() {
+        return h - SKILL_ICON_UP;
     }
 
     public int hotbarItemX(int slot) {
@@ -218,9 +242,28 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative) {
         return skillRow ? CASTBAR_UP : CASTBAR_UP - FLAT_SHIFT;
     }
 
+    public int castbarX() {
+        return cx + CASTBAR_X;
+    }
+
+    public int castbarY() {
+        return h - castbarUp();
+    }
+
+    /** Top of a text on the cast bar line in GUI pixels from the bottom edge: in the middle between belt and item name. */
+    public int messageUp(HudScale scale) {
+        int itemNameBottom = scale.toGui(castbarUp()) + TEXT_ABOVE_CASTBAR - TEXT_HEIGHT;
+        return (scale.toGui(beltHeight()) + itemNameBottom + TEXT_HEIGHT) / 2;
+    }
+
+    /** Top of the first text line above the action bar in GUI pixels from the bottom edge. */
+    public int raisedTextUp(HudScale scale) {
+        return textHeight(scale) + ACTION_BAR_ABOVE + RAISED_TEXT_PITCH;
+    }
+
     /**
      * Value for {@code Gui.leftHeight/rightHeight} in GUI pixels: vanilla draws the item name at {@code h - max(height, 59)}
-     * and the action bar 9 px higher, so both sit above the cast bar line. If the HUD is drawn smaller, its height shrinks,
+     * and the action bar 13 px higher, so both sit above the cast bar line. If the HUD is drawn smaller, its height shrinks,
      * but not the gap: the texts keep the size of the GUI.
      */
     public int textHeight(HudScale scale) {
