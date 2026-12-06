@@ -26,7 +26,7 @@ public final class Interpolation {
                 sameLevel ? lerp(k, from.xpProgress(), to.xpProgress()) : to.xpProgress(), to.xpLevel(), to.xpShown(),
                 to.hotbar(), to.selected(), to.offhand(),
                 vehicle(k, from.vehicle(), to.vehicle()), mana(k, from.mana(), to.mana()), stamina(k, from.stamina(), to.stamina()),
-                roll(k, from.roll(), to.roll()), to.skills(), to.preview(), to.resources());
+                roll(k, from.roll(), to.roll()), to.skills(), to.preview(), to.resources(), to.effects(), to.artifacts());
     }
 
     private static float lerp(float k, float a, float b) {

@@ -20,7 +20,7 @@ public final class ClassResources {
 
     private ClassResources() {}
 
-    /** The effects shown as class resources; they do not belong in the effect rows. Unknown ids of the config are left out. */
+    /** The effects that are class resources. Unknown ids of the config are left out. */
     public static Set<Holder<MobEffect>> effects() {
         return known().keySet();
     }
@@ -42,7 +42,7 @@ public final class ClassResources {
         List<HudState.Resource> active = new ArrayList<>();
         known().forEach((effect, entry) -> {
             MobEffectInstance instance = player.getEffect(effect);
-            if (instance != null) {
+            if (instance != null && !ActiveEffects.hidden(effect)) {
                 active.add(new HudState.Resource(effect, configured.indexOf(entry), instance.getAmplifier() + 1, entry.maxStacks(),
                         entry.showDuration() && !instance.isInfiniteDuration() ? instance.getDuration() : -1));
             }

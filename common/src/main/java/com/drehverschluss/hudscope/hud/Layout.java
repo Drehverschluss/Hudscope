@@ -22,6 +22,8 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative) {
     public static final int ORB_LEFT_X = -195;
     public static final int ORB_RIGHT_X = 194;
     public static final int ORB_CENTER_UP = 41;
+    /** Left end of the left orb without the spikes and claws. */
+    public static final int ORB_RING_LEFT = -232;
 
     // ---- belt graphic with the 18 slots, the offhand slot and the XP groove; the flat one lacks the skill row
     public static final int BELT_WIDTH = 332;
@@ -99,10 +101,10 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative) {
     public static final int RIGHT_COLUMN_END = 154;
 
     // ---- attack indicator (vanilla sprites 18 x 18): in the right column, level with the hotbar slots. If the medallion (flat
-    // belt) or the roll charges are there: above the left end of the hotbar, between the belt and the item name.
+    // belt) or the roll charges are there: left of the cast bar, between the belt and the item name (third place of the artifacts).
     public static final int ATTACK_X = 128;
     public static final int ATTACK_UP = 29;
-    public static final int ATTACK_ABOVE_X = -112;
+    public static final int ATTACK_ABOVE_X = -81;
     public static final int ATTACK_ABOVE_UP = 97;
     public static final int ATTACK_SIZE = 18;
 
@@ -124,7 +126,6 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative) {
     public static final int RESOURCE_X = 71;
     public static final int RESOURCE_BOTTOM_UP = 80;
     public static final int RESOURCE_ICON = 16;
-    public static final int RESOURCE_MAX_ICON = 18;
     /** Top of the number of stacks, from the lower edge of the icon. */
     public static final int RESOURCE_STACKS_UP = 8;
     /** Remaining duration: distance to the number, width kept free for it ("2M"). */
@@ -133,14 +134,26 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative) {
     /** Free pixels between two resources. */
     public static final int RESOURCE_GAP = 2;
 
-    // ---- effects above the orbs (drawn from phase 7): 4 x 18 = 72 px over the middle of each orb, the lowest row above the
-    // spikes of the frame (h - 80)
+    // ---- artifacts on cooldown (items 16 x 16): three places left of the cast bar, over the left end of the skill row and right of
+    // the shield (which rises above the flat belt). Same lower edge as the class resources.
+    public static final int ARTIFACT_X = -116;
+    public static final int ARTIFACT_PITCH = 18;
+    public static final int ARTIFACTS = 3;
+    public static final int ARTIFACT_SIZE = 16;
+
+    // ---- effects above the orbs: 4 x 18 = 72 px over the middle of each orb. A row is 27 high: icon 18, time from 20 to 24 with its
+    // outline to 25. The lowest row ends at h - 83, above the spikes of the frame; same place with the flat belt and in creative.
     public static final int EFFECTS_LEFT_X = -230;
     public static final int EFFECTS_RIGHT_X = 158;
-    public static final int EFFECTS_UP = 83;
+    /** Top of the icons in the lowest row. */
+    public static final int EFFECTS_UP = 108;
+    public static final int EFFECT_ICON = 18;
+    public static final int EFFECT_TIME_Y = 20;
     public static final int EFFECT_PITCH = 18;
     public static final int EFFECT_ROW_PITCH = 27;
     public static final int EFFECTS_PER_ROW = 4;
+    /** Top of the second row: the lifted chat is above it. */
+    public static final int EFFECTS_CHAT_UP = EFFECTS_UP + EFFECT_ROW_PITCH;
 
     /** The item name starts this far above the top of the cast bar line (text 8 px high, so 6 px stay free). */
     public static final int TEXT_ABOVE_CASTBAR = 14;
@@ -287,6 +300,24 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative) {
 
     public int attackY(boolean rolls) {
         return h - (attackAbove(rolls) ? ATTACK_ABOVE_UP - (skillRow ? 0 : FLAT_SHIFT) : ATTACK_UP);
+    }
+
+    /** @param row 0 is the lowest */
+    public int effectY(int row) {
+        return h - EFFECTS_UP - row * EFFECT_ROW_PITCH;
+    }
+
+    public int artifactX(int place) {
+        return cx + ARTIFACT_X + place * ARTIFACT_PITCH;
+    }
+
+    public int artifactY() {
+        return resourceBottom() - ARTIFACT_SIZE;
+    }
+
+    /** Places for artifacts. @param attackIndicator the attack indicator of the hotbar is in use; @param rolls the belt shows roll charges */
+    public int artifactPlaces(boolean attackIndicator, boolean rolls) {
+        return attackIndicator && attackAbove(rolls) ? ARTIFACTS - 1 : ARTIFACTS;
     }
 
     public int resourceX() {

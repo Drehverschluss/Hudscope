@@ -100,7 +100,9 @@ public final class StateCollector {
                 read("roll", camera, p -> HudSources.roll().read(p), HudState.Roll.ABSENT),
                 read("skills", camera, p -> HudSources.skills().read(p), HudState.Skills.ABSENT),
                 read("food preview", camera, p -> HudSources.food().read(p), HudState.FoodPreview.NONE),
-                ClassResources.read(local));
+                ClassResources.read(local),
+                ActiveEffects.read(local),
+                read("artifacts", camera, p -> HudSources.artifacts().read(p), List.of()));
     }
 
     /** Vanilla {@code Gui.HeartType.forPlayer} (package-private there): poison, then wither, then frozen. */

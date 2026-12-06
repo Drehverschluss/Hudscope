@@ -4,10 +4,14 @@ import com.drehverschluss.hudscope.Constants;
 import com.drehverschluss.hudscope.client.RunelessEvents;
 import com.drehverschluss.hudscope.platform.services.IHudPlatform;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.RegisterShadersEvent;
+import net.neoforged.neoforge.client.extensions.common.IClientMobEffectExtensions;
 import net.neoforged.neoforge.common.NeoForge;
 
 /**
@@ -17,6 +21,8 @@ import net.neoforged.neoforge.common.NeoForge;
  */
 public class NeoForgeHudPlatform implements IHudPlatform {
     public static final ResourceLocation ORB_SHADER_ID = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, ORB_SHADER);
+
+    private static final int EFFECT_BOX_INSET = 3;
 
     private static volatile ShaderInstance orbShader;
     private static volatile String orbShaderProblem = "the shaders were not loaded yet";
@@ -53,6 +59,17 @@ public class NeoForgeHudPlatform implements IHudPlatform {
     @Override
     public void onManaInsufficient(Runnable listener) {
         RunelessEvents.onManaInsufficient(listener);
+    }
+
+    @Override
+    public boolean isEffectVisible(MobEffectInstance effect) {
+        return IClientMobEffectExtensions.of(effect).isVisibleInGui(effect);
+    }
+
+    @Override
+    public boolean drawEffectIcon(MobEffectInstance effect, GuiGraphics g, int x, int y, float alpha) {
+        // mods get the corner of the 24 x 24 vanilla box
+        return IClientMobEffectExtensions.of(effect).renderGuiIcon(effect, Minecraft.getInstance().gui, g, x - EFFECT_BOX_INSET, y - EFFECT_BOX_INSET, 0f, alpha);
     }
 
     @Override

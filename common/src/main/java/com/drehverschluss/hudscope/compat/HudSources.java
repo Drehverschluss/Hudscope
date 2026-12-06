@@ -2,6 +2,7 @@ package com.drehverschluss.hudscope.compat;
 
 import com.drehverschluss.hudscope.Constants;
 import com.drehverschluss.hudscope.compat.appleskin.AppleSkinSource;
+import com.drehverschluss.hudscope.compat.artifacts.ArtifactsSource;
 import com.drehverschluss.hudscope.compat.combatroll.CombatRollSource;
 import com.drehverschluss.hudscope.compat.icarus.IcarusSource;
 import com.drehverschluss.hudscope.compat.paraglider.ParagliderSource;
@@ -27,12 +28,17 @@ public final class HudSources {
     public static final String PARAGLIDER = "paraglider";
     public static final String ICARUS = "icarus";
     public static final String APPLESKIN = "appleskin";
+    public static final String ARTIFACTS = "artifacts";
+    public static final String FARMERS_DELIGHT = "farmersdelight";
+    public static final String INVENTORY_HUD = "inventoryhud";
+    public static final String MIKIS_HUD = "mikis_hud";
 
     private static volatile ManaSource mana = ManaSource.NONE;
     private static volatile StaminaSource stamina = StaminaSource.NONE;
     private static volatile RollSource roll = RollSource.NONE;
     private static volatile SkillSource skills = SkillSource.NONE;
     private static volatile FoodSource food = FoodSource.NONE;
+    private static volatile ArtifactSource artifacts = ArtifactSource.NONE;
 
     /** HUD layers of other mods whose content Hudscope draws, with the condition for hiding them. */
     private static final Map<ResourceLocation, BooleanSupplier> REPLACED_LAYERS = new HashMap<>();
@@ -74,6 +80,23 @@ public final class HudSources {
         if (loaded(APPLESKIN, found)) {
             food = new AppleSkinSource();
             replace(APPLESKIN, () -> true, "health_offset", "health_restored", "food_offset", "hunger_restored", "saturation_level", "exhaustion_level");
+        }
+        if (loaded(ARTIFACTS, found)) {
+            ArtifactsSource source = new ArtifactsSource();
+            artifacts = source;
+            replace(ARTIFACTS, source.link()::works, "artifact_cooldowns");
+        }
+        // displays at places the Hudscope HUD covers, or that show the same
+        if (loaded(FARMERS_DELIGHT, found)) {
+            replace(FARMERS_DELIGHT, () -> true, "nourishment", "comfort");
+        }
+        if (loaded(INVENTORY_HUD, found)) {
+            replace(INVENTORY_HUD, () -> true, "potion");
+        }
+        if (loaded(MIKIS_HUD, found)) {
+            replace(MIKIS_HUD, () -> true, "stats");
+            Constants.LOG.warn("Hudscope: Miki's Fantasy HUD is installed too. Both replace the same HUD, so Miki's HUD is hidden while the "
+                    + "Hudscope HUD is on. Remove one of the two mods, or set hud.enabled to false in config/hudscope/client.json.");
         }
         Constants.LOG.info("Hudscope integrations: {}; right orb: {}, belt: {}", found.isEmpty() ? "none" : String.join(", ", found),
                 mana == ManaSource.NONE ? "hunger" : "mana", skills == SkillSource.NONE ? "flat" : "with skill row");
@@ -133,6 +156,10 @@ public final class HudSources {
 
     public static FoodSource food() {
         return food;
+    }
+
+    public static ArtifactSource artifacts() {
+        return artifacts;
     }
 
     public static void setMana(ManaSource source) {

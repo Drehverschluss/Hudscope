@@ -5,13 +5,16 @@ import com.drehverschluss.hudscope.compat.HudSources;
 import com.drehverschluss.hudscope.compat.RollSource;
 import com.drehverschluss.hudscope.config.HudscopeConfig;
 import com.drehverschluss.hudscope.hud.Layout;
+import com.drehverschluss.hudscope.hud.PixelFont;
 import com.drehverschluss.hudscope.hud.Texts;
 import com.drehverschluss.hudscope.state.HudState;
 import com.mojang.blaze3d.systems.RenderSystem;
+import java.util.List;
 import net.minecraft.client.AttackIndicatorStatus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
@@ -147,9 +150,9 @@ public final class BeltRenderer {
      * always above the belt, so it does not jump when the charges come and go.
      */
     public static void attackIndicator(GuiGraphics g, Layout l) {
-        boolean rolls = HudSources.roll() != RollSource.NONE;
+        boolean rolls = hasRolls();
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.options.attackIndicator().get() != AttackIndicatorStatus.HOTBAR) {
+        if (mc.player == null || !hotbarAttackIndicator()) {
             return;
         }
         float strength = mc.player.getAttackStrengthScale(0f);
@@ -166,6 +169,38 @@ public final class BeltRenderer {
             g.blitSprite(ATTACK_PROGRESS, size, size, 0, size - rows, x, y + size - rows, size, rows);
         }
         RenderSystem.disableBlend();
+    }
+
+    private static boolean hasRolls() {
+        return HudSources.roll() != RollSource.NONE;
+    }
+
+    private static boolean hotbarAttackIndicator() {
+        return Minecraft.getInstance().options.attackIndicator().get() == AttackIndicatorStatus.HOTBAR;
+    }
+
+    // ------------------------------------------------------------------------------------------------ artifacts
+
+    /**
+     * Worn artifacts on cooldown as items with the dark veil of the skills (the white one of vanilla hides them without a slot behind).
+     * More than there are places: the last place counts the others.
+     */
+    public static void artifacts(GuiGraphics g, Layout l, List<ItemStack> artifacts, Player player, float partialTick) {
+        int places = l.artifactPlaces(hotbarAttackIndicator(), hasRolls());
+        int shown = artifacts.size() > places ? places - 1 : artifacts.size();
+        for (int i = 0; i < shown; i++) {
+            int x = l.artifactX(i);
+            int bottom = l.artifactY() + Layout.ARTIFACT_SIZE;
+            g.renderItem(player, artifacts.get(i), x, l.artifactY(), i + 1);
+            int veil = Mth.ceil(Layout.ARTIFACT_SIZE * player.getCooldowns().getCooldownPercent(artifacts.get(i).getItem(), partialTick));
+            g.fill(RenderType.guiOverlay(), x, bottom - veil, x + Layout.ARTIFACT_SIZE, bottom, BeltStyle.COOLDOWN_VEIL);
+        }
+        if (shown < artifacts.size()) {
+            String more = "+" + (artifacts.size() - shown);
+            int x = l.artifactX(shown) + (Layout.ARTIFACT_SIZE - PixelFont.width(more)) / 2;
+            int y = l.artifactY() + (Layout.ARTIFACT_SIZE - PixelFont.HEIGHT) / 2;
+            g.drawManaged(() -> PixelFont.draw(g, more, x, y, BeltStyle.SMALL_TEXT));
+        }
     }
 
     private static void blend() {

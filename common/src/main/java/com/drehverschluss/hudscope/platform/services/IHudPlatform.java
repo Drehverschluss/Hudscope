@@ -1,6 +1,8 @@
 package com.drehverschluss.hudscope.platform.services;
 
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.world.effect.MobEffectInstance;
 
 /**
  * Client-side loader parts the HUD needs. Loaded only on the client ({@code ClientServices}), never on a dedicated
@@ -22,6 +24,16 @@ public interface IHudPlatform {
 
     /** RunelessRPG: calls the listener on every "not enough mana". Only if RunelessRPG is installed. */
     void onManaInsufficient(Runnable listener);
+
+    /** False if the mod of the effect does not want it shown in the HUD. */
+    boolean isEffectVisible(MobEffectInstance effect);
+
+    /**
+     * Lets the mod of the effect draw its own HUD icon, 18 x 18 at (x, y).
+     *
+     * @return false: the mod has no own drawing, nothing was drawn
+     */
+    boolean drawEffectIcon(MobEffectInstance effect, GuiGraphics g, int x, int y, float alpha);
 
     /** Registers a class with static event listeners of another mod on the game event bus, or unregisters it. */
     void setEventListener(Class<?> listeners, boolean registered);

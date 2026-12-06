@@ -13,6 +13,10 @@ description='''${mod_description}'''
 # Client-side only: servers do not need Hudscope, and it never marks a server as incompatible
 displayTest="IGNORE_ALL_VERSION"
 
+# Optional (required = false): lifts the chat above the left orb
+[[mixins]]
+config="${mod_id}.mixins.json"
+
 [[dependencies.${mod_id}]]
     modId="neoforge"
     type="required"
@@ -64,6 +68,14 @@ displayTest="IGNORE_ALL_VERSION"
     modId="combat_roll"
     type="optional"
     versionRange="[${combat_roll_version},)"
+    ordering="NONE"
+    side="CLIENT"
+
+# Optional: artifacts on cooldown
+[[dependencies.${mod_id}]]
+    modId="artifacts"
+    type="optional"
+    versionRange="[${artifacts_version},)"
     ordering="NONE"
     side="CLIENT"
 

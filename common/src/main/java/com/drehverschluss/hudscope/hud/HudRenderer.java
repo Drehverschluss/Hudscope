@@ -2,9 +2,12 @@ package com.drehverschluss.hudscope.hud;
 
 import com.drehverschluss.hudscope.hud.belt.BeltRenderer;
 import com.drehverschluss.hudscope.hud.belt.RollRenderer;
+import com.drehverschluss.hudscope.hud.effect.EffectRenderer;
 import com.drehverschluss.hudscope.hud.orb.OrbRenderer;
 import com.drehverschluss.hudscope.state.HudState;
 import com.drehverschluss.hudscope.state.StateCollector;
+import java.util.List;
+import java.util.stream.Collectors;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -13,8 +16,8 @@ import net.minecraft.world.entity.player.Player;
 /**
  * Draws the HUD of layout variant A. Order: belt with skills, XP fill and selection frame ({@link BeltRenderer}) →
  * orbs with grooves, frames and numbers ({@link OrbRenderer}; the frames cover the ends of the belt) → armor shield and
- * level medallion with their numbers → roll charges ({@link RollRenderer}) → items → attack indicator → cast bar → class resources
- * ({@link ResourceRenderer}) → messages of Spell Engine ({@link CastRenderer}). Effects (phase 7) come later.
+ * level medallion with their numbers → roll charges ({@link RollRenderer}) → items → attack indicator → artifacts on cooldown → cast
+ * bar → class resources ({@link ResourceRenderer}) → effects ({@link EffectRenderer}) → messages of Spell Engine ({@link CastRenderer}).
  * All positions come from {@link Layout}, in the pixels of {@link HudScale}; only the messages are drawn in GUI pixels.
  */
 public final class HudRenderer {
@@ -35,14 +38,14 @@ public final class HudRenderer {
         g.pose().pushPose();
         try {
             scale.apply(g);
-            draw(g, l, s, partialTick);
+            draw(g, l, scale, s, partialTick);
         } finally {
             g.pose().popPose();
         }
         CastRenderer.texts(g, l, scale, s.skills(), partialTick);
     }
 
-    private static void draw(GuiGraphics g, Layout l, HudState s, float partialTick) {
+    private static void draw(GuiGraphics g, Layout l, HudScale scale, HudState s, float partialTick) {
         Minecraft mc = Minecraft.getInstance();
         BeltRenderer.belt(g, l, s, partialTick);
         if (!l.creative()) {
@@ -53,7 +56,10 @@ public final class HudRenderer {
         Player camera = mc.getCameraEntity() instanceof Player p ? p : mc.player;
         BeltRenderer.items(g, mc.font, l, s, camera, partialTick);
         BeltRenderer.attackIndicator(g, l);
+        BeltRenderer.artifacts(g, l, s.artifacts(), camera, partialTick);
         CastRenderer.bar(g, l, s.skills(), partialTick);
-        ResourceRenderer.render(g, l, s);
+        List<HudState.Resource> resources = ResourceRenderer.fitting(l, s);
+        ResourceRenderer.render(g, l, s, resources);
+        EffectRenderer.render(g, l, scale, s, resources.stream().map(HudState.Resource::effect).collect(Collectors.toSet()));
     }
 }

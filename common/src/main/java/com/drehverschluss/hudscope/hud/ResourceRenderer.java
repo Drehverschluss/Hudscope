@@ -2,6 +2,7 @@ package com.drehverschluss.hudscope.hud;
 
 import com.drehverschluss.hudscope.hud.belt.BeltStyle;
 import com.drehverschluss.hudscope.hud.belt.RollRenderer;
+import com.drehverschluss.hudscope.hud.effect.EffectRenderer;
 import com.drehverschluss.hudscope.state.HudState;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.ArrayList;
@@ -18,8 +19,8 @@ import net.minecraft.world.effect.MobEffect;
 
 /**
  * The class resources next to the cast bar: the icon of the effect with the number of stacks (gold at the maximum), optionally
- * the remaining seconds. Several stand side by side in the order of the config; one that does not fit any more is left out. They
- * fade like the cast bar.
+ * the remaining seconds. Several stand side by side in the order of the config; one that does not fit any more is shown above the
+ * orbs with the other effects ({@link #fitting}). They fade like the cast bar.
  */
 public final class ResourceRenderer {
     /** Minecraft's font draws a text with almost no alpha opaque. */
@@ -38,14 +39,31 @@ public final class ResourceRenderer {
         private boolean active;
     }
 
-    public static void render(GuiGraphics g, Layout l, HudState s) {
-        update(s.resources());
+    /** The resources the player has that fit next to the cast bar. */
+    public static List<HudState.Resource> fitting(Layout l, HudState s) {
+        List<HudState.Resource> fitting = new ArrayList<>();
         int x = l.resourceX();
-        int end = l.resourceEnd(s.roll().present(), RollRenderer.keyWidth(s.roll()));
+        int end = end(l, s);
+        for (HudState.Resource resource : s.resources()) {
+            int width = width(resource, EffectRenderer.iconSize(icon(resource)));
+            if (x + width <= end) {
+                fitting.add(resource);
+                x += width + Layout.RESOURCE_GAP;
+            }
+        }
+        return fitting;
+    }
+
+    /** @param resources the ones that fit ({@link #fitting}) */
+    public static void render(GuiGraphics g, Layout l, HudState s, List<HudState.Resource> resources) {
+        update(resources);
+        int x = l.resourceX();
+        int end = end(l, s);
         for (Shown shown : SHOWN) {
-            TextureAtlasSprite icon = Minecraft.getInstance().getMobEffectTextures().get(shown.resource.effect());
-            int size = iconSize(icon);
-            int width = size + 1 + (shown.resource.ticksLeft() >= 0 ? Layout.RESOURCE_TEXT_GAP + Layout.RESOURCE_TEXT_WIDTH : 0);
+            TextureAtlasSprite icon = icon(shown.resource);
+            int size = EffectRenderer.iconSize(icon);
+            int width = width(shown.resource, size);
+            // one that fades out can still take the room
             if (x + width <= end) {
                 draw(g, shown, icon, x, l.resourceBottom(), size);
                 x += width + Layout.RESOURCE_GAP;
@@ -53,10 +71,16 @@ public final class ResourceRenderer {
         }
     }
 
-    /** One texture pixel is one HUD pixel (vanilla icons are 18 x 18, those of many mods 16 x 16); larger ones are shrunk. */
-    private static int iconSize(TextureAtlasSprite icon) {
-        int width = icon.contents().width();
-        return width <= Layout.RESOURCE_MAX_ICON ? width : Layout.RESOURCE_ICON;
+    private static int end(Layout l, HudState s) {
+        return l.resourceEnd(s.roll().present(), RollRenderer.keyWidth(s.roll()));
+    }
+
+    private static TextureAtlasSprite icon(HudState.Resource resource) {
+        return Minecraft.getInstance().getMobEffectTextures().get(resource.effect());
+    }
+
+    private static int width(HudState.Resource resource, int iconSize) {
+        return iconSize + 1 + (resource.ticksLeft() >= 0 ? Layout.RESOURCE_TEXT_GAP + Layout.RESOURCE_TEXT_WIDTH : 0);
     }
 
     private static void update(List<HudState.Resource> active) {

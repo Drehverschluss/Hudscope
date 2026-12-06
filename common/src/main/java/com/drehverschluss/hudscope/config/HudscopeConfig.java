@@ -41,10 +41,28 @@ public final class HudscopeConfig {
             "true: the remaining cooldown in seconds on the slot (from 60 seconds on in minutes, 2M = up to 2 minutes).",
             "false: only the dark veil.");
 
+    public static final String EFFECTS_SECTION = "effects";
+    public static final ConfigKey.Int MAX_EFFECT_ROWS = new ConfigKey.Int(EFFECTS_SECTION, "maxRows", 3, 1, 8,
+            "Rows of status effects above each orb, 4 effects per row. If there are more effects, the last place shows how many",
+            "more (+N). From GUI scale 4 on there are at most 2 rows.");
+    public static final ConfigKey.Choice<Side> NEUTRAL_EFFECTS_SIDE = new ConfigKey.Choice<>(EFFECTS_SECTION, "neutralEffectsSide", Side.RIGHT,
+            "Where neutral effects are shown. RIGHT: with the harmful ones above the mana orb (like vanilla),",
+            "LEFT: with the good ones above the health orb.");
+    public static final ConfigKey.Bool SHOW_HIDDEN_EFFECTS = new ConfigKey.Bool(EFFECTS_SECTION, "showHiddenEffects", true,
+            "true: also shows effects without an icon in the vanilla HUD (showIcon = false, for example from many worn items).",
+            "Effects a mod hides from the HUD with its own code stay hidden.");
+    public static final ConfigKey.IdList HIDDEN_EFFECTS = new ConfigKey.IdList(EFFECTS_SECTION, "hiddenEffects", List.of(),
+            "Effects that are never shown in the HUD, as effect ids, e.g. [\"minecraft:night_vision\"]. Also applies to class resources.");
+
+    public static final String CHAT_SECTION = "chat";
+    public static final ConfigKey.Choice<ChatLiftMode> CHAT_LIFT = new ConfigKey.Choice<>(CHAT_SECTION, "lift", ChatLiftMode.AUTO,
+            "Draws the chat above the left orb and two rows of effects. AUTO: only if the chat is so wide that it would cover",
+            "them, and never with ChatDeck. ALWAYS: at every width. NEVER: the chat stays at its vanilla place.");
+
     public static final String LAYERS_SECTION = "layers";
     public static final ConfigKey.IdList HIDDEN_LAYERS = new ConfigKey.IdList(LAYERS_SECTION, "hiddenLayers", List.of(),
             "Further HUD layers of other mods that Hudscope hides while its HUD is shown, as layer ids,",
-            "e.g. [\"farmersdelight:nourishment\"]. Hudscope lists the ids of all HUD layers",
+            "e.g. [\"examplemod:stamina_bar\"]. Hudscope lists the ids of all HUD layers",
             "once in the log when the first world is shown; an id that no installed mod registers is reported once.");
 
     public static final ConfigSpec SPEC = new ConfigSpec("client",
@@ -56,8 +74,11 @@ public final class HudscopeConfig {
                     new ConfigSpec.Section(ORBS_SECTION, "The health and mana orbs and their grooves."),
                     new ConfigSpec.Section(BELT_SECTION, "The belt between the orbs."),
                     new ConfigSpec.Section(SKILLS_SECTION, "The skill slots in the belt (only with Spell Engine)."),
+                    new ConfigSpec.Section(EFFECTS_SECTION, "The status effects above the orbs: good ones left, harmful ones right."),
+                    new ConfigSpec.Section(CHAT_SECTION, "The chat."),
                     new ConfigSpec.Section(LAYERS_SECTION, "HUD layers of other mods.")),
-            List.of(ENABLED, SHOW_NUMBERS, LOW_HEALTH_PULSE, DAMAGE_TRAIL, TOUGHNESS_FULL, SHOW_KEYS, SHOW_COOLDOWN_NUMBERS, HIDDEN_LAYERS));
+            List.of(ENABLED, SHOW_NUMBERS, LOW_HEALTH_PULSE, DAMAGE_TRAIL, TOUGHNESS_FULL, SHOW_KEYS, SHOW_COOLDOWN_NUMBERS, MAX_EFFECT_ROWS,
+                    NEUTRAL_EFFECTS_SIDE, SHOW_HIDDEN_EFFECTS, HIDDEN_EFFECTS, CHAT_LIFT, HIDDEN_LAYERS));
 
     private static final JsonConfigFile FILE = new JsonConfigFile(SPEC);
     private static final List<Consumer<ConfigValues>> LISTENERS = new ArrayList<>();
@@ -96,6 +117,26 @@ public final class HudscopeConfig {
 
     public static boolean showCooldownNumbers() {
         return values.get(SHOW_COOLDOWN_NUMBERS);
+    }
+
+    public static int maxEffectRows() {
+        return values.get(MAX_EFFECT_ROWS);
+    }
+
+    public static Side neutralEffectsSide() {
+        return values.get(NEUTRAL_EFFECTS_SIDE);
+    }
+
+    public static boolean showHiddenEffects() {
+        return values.get(SHOW_HIDDEN_EFFECTS);
+    }
+
+    public static List<ResourceLocation> hiddenEffects() {
+        return values.get(HIDDEN_EFFECTS);
+    }
+
+    public static ChatLiftMode chatLift() {
+        return values.get(CHAT_LIFT);
     }
 
     public static List<ResourceLocation> hiddenLayers() {

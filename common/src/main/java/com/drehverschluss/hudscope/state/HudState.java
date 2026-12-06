@@ -6,6 +6,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 
@@ -43,6 +44,8 @@ import net.minecraft.world.level.GameType;
  * @param skills         skill row
  * @param preview        what the held food would restore
  * @param resources      class resources the player has, in the order of the config
+ * @param effects        status effects that may be shown above the orbs, class resources included
+ * @param artifacts      worn artifacts on cooldown (copies)
  */
 public record HudState(
         GameType gameMode, boolean creativeLayout,
@@ -52,7 +55,8 @@ public record HudState(
         int armor, float toughness,
         float xpProgress, int xpLevel, boolean xpShown,
         List<ItemStack> hotbar, int selected, ItemStack offhand,
-        Vehicle vehicle, Mana mana, Stamina stamina, Roll roll, Skills skills, FoodPreview preview, List<Resource> resources) {
+        Vehicle vehicle, Mana mana, Stamina stamina, Roll roll, Skills skills, FoodPreview preview, List<Resource> resources,
+        List<Effect> effects, List<ItemStack> artifacts) {
 
     /** Heart kinds as in vanilla {@code Gui.HeartType.forPlayer} (poison before wither before frozen). */
     public enum HeartKind { NORMAL, POISONED, WITHERED, FROZEN }
@@ -160,6 +164,21 @@ public record HudState(
      * @param ticksLeft remaining duration, -1: not shown
      */
     public record Resource(Holder<MobEffect> effect, int order, int stacks, int maxStacks, int ticksLeft) {}
+
+    /**
+     * A status effect.
+     *
+     * @param instance  the effect itself, for mods that draw their icon
+     * @param left      shown above the health orb (good), else above the mana orb
+     * @param level     amplifier + 1
+     * @param ticksLeft remaining duration, -1: infinite
+     * @param ambient   from a beacon or conduit
+     */
+    public record Effect(MobEffectInstance instance, boolean left, int level, int ticksLeft, boolean ambient) {
+        public Holder<MobEffect> effect() {
+            return instance.getEffect();
+        }
+    }
 
     /**
      * @param rowVisible the belt has the skill row (Spell Engine installed)

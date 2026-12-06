@@ -20,6 +20,7 @@ public final class BeltStyle {
     public static final int ARMOR_TEXT = 0xFFFFFFFF;
 
     // ---- skill slots
+    /** Also over artifacts on cooldown. */
     public static final int COOLDOWN_VEIL = 0x98080410;
     public static final int COOLDOWN_TEXT = 0xFFFFFFFF;
     public static final int KEY_TEXT = 0xFFE6DCC8;
@@ -33,6 +34,11 @@ public final class BeltStyle {
     public static final int SMALL_TEXT = 0xFFFFFFFF;
     /** Stacks of a class resource at its maximum. */
     public static final int STACKS_FULL_TEXT = 0xFFFFD84A;
+
+    // ---- effects above the orbs
+    public static final int EFFECT_LEVEL_TEXT = 0xFFFFE08A;
+    /** A time with two-digit minutes next to another one. */
+    public static final int EFFECT_TIME_DARK_TEXT = 0xFFBEB29C;
 
     private BeltStyle() {}
 
