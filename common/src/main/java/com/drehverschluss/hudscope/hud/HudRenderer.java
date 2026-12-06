@@ -1,42 +1,21 @@
 package com.drehverschluss.hudscope.hud;
 
+import com.drehverschluss.hudscope.hud.belt.BeltRenderer;
 import com.drehverschluss.hudscope.hud.orb.OrbRenderer;
 import com.drehverschluss.hudscope.state.HudState;
 import com.drehverschluss.hudscope.state.StateCollector;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
 
 /**
- * Draws the HUD of layout variant A. Order: belt (placeholder) → orbs with grooves, frames and numbers
- * ({@link OrbRenderer}, phase 3) → shield, toughness plate and level medallion (placeholders, drawn over the orb frames
- * like fittings) → items → numbers of the badges. Belt, slots and badges are still placeholder shapes from
- * {@link GuiGraphics#fill} (graphics in phase 4); skills (phase 5), diamonds, cast bar, class resource (phase 5/6) and
- * effects (phase 7) come later. All positions come from {@link Layout}.
+ * Draws the HUD of layout variant A. Order: belt with skill frames, XP fill and selection frame ({@link BeltRenderer}) →
+ * orbs with grooves, frames and numbers ({@link OrbRenderer}; the frames cover the ends of the belt) → armor shield and
+ * level medallion with their numbers → items → attack indicator. Skills (phase 5), diamonds, cast bar, class resource
+ * (phase 5/6) and effects (phase 7) come later. All positions come from {@link Layout}, in the pixels of {@link HudScale}.
  */
 public final class HudRenderer {
-    // placeholder colours (ARGB)
-    static final int BELT = 0xFF1D1A22;
-    static final int BELT_EDGE = 0xFF8A6A3A;
-    static final int SLOT_BG = 0xFF15121B;
-    static final int SLOT_EDGE = 0xFF3D3646;
-    static final int SELECTION = 0xFFE8D9A0;
-    static final int SKILL_EMPTY = 0xFF5A5263;
-    static final int XP_BG = 0xFF10200F;
-    static final int XP = 0xFF7BC96F;
-    static final int LEVEL_TEXT = 0xFF80FF20;
-    static final int SHIELD = 0xFFA8B0BC;
-    static final int SHIELD_TEXT = 0xFF1A1D22;
-    static final int PLATE = 0xFF3A3D44;
-    static final int PLATE_EDGE = 0xFF6B6F78;
-    static final int ANVIL = 0xFF8E939C;
-    static final int MEDALLION = 0xFF8A6A3A;
-    static final int TEXT = 0xFFFFFFFF;
-
     private HudRenderer() {}
 
     /** The own GUI layer. Checks F1, spectator, a missing player and the config itself (vanilla conditions do not apply). */
@@ -49,119 +28,26 @@ public final class HudRenderer {
         if (s == null) {
             return;
         }
-        Minecraft mc = Minecraft.getInstance();
-        Layout l = Layout.of(g.guiWidth(), g.guiHeight(), s.skills().rowVisible(), s.creativeLayout());
-        g.drawManaged(() -> belt(g, l, s));
-        if (!l.creative()) {
-            OrbRenderer.render(g, mc.font, l, s);
-            // after the orb frames: the shield (cx - 126) overlaps the left frame by a few pixels (phase 2/3 report)
-            g.drawManaged(() -> badges(g, l));
-        }
-        Player camera = mc.getCameraEntity() instanceof Player p ? p : mc.player;
-        items(g, mc.font, l, s, camera, partialTick);
-        texts(g, mc.font, l, s);
-    }
-
-    // ------------------------------------------------------------------------------------------------ shapes
-
-    private static void belt(GuiGraphics g, Layout l, HudState s) {
-        int x = l.beltLeft();
-        int y = l.beltTop();
-        g.fill(x, y, x + Layout.BELT_WIDTH, l.h(), BELT);
-        g.fill(x, y, x + Layout.BELT_WIDTH, y + 1, BELT_EDGE);
-        g.fill(x, y + 1, x + 1, l.h(), BELT_EDGE);
-        g.fill(x + Layout.BELT_WIDTH - 1, y + 1, x + Layout.BELT_WIDTH, l.h(), BELT_EDGE);
-
-        // skill row: 9 empty dashed frames (data in phase 5)
-        if (l.skillRow()) {
-            for (int i = 0; i < 9; i++) {
-                int sx = l.skillX(i);
-                g.fill(sx, l.skillY(), sx + Layout.SKILL_SIZE, l.skillY() + Layout.SKILL_SIZE, SLOT_BG);
-                Shapes.dashed(g, sx, l.skillY(), Layout.SKILL_SIZE, Layout.SKILL_SIZE, SKILL_EMPTY);
-            }
-        }
-
-        // XP bar (not in creative)
-        if (!l.creative()) {
-            g.fill(l.xpX(), l.xpY(), l.xpX() + Layout.XP_WIDTH, l.xpY() + Layout.XP_HEIGHT, XP_BG);
-            if (s.xpShown()) {
-                int width = Math.round((Layout.XP_WIDTH - 2) * Mth.clamp(s.xpProgress(), 0f, 1f));
-                g.fill(l.xpX() + 1, l.xpY() + 1, l.xpX() + 1 + width, l.xpY() + Layout.XP_HEIGHT - 1, XP);
-            }
-        }
-
-        // hotbar with slot frames and the selection frame
-        g.fill(l.hotbarX(), l.hotbarY(), l.hotbarX() + Layout.HOTBAR_WIDTH, l.hotbarY() + Layout.HOTBAR_HEIGHT, SLOT_BG);
-        Shapes.outline(g, l.hotbarX(), l.hotbarY(), Layout.HOTBAR_WIDTH, Layout.HOTBAR_HEIGHT, SLOT_EDGE);
-        for (int i = 0; i < 9; i++) {
-            Shapes.outline(g, l.hotbarItemX(i) - 2, l.hotbarItemY() - 2, 20, 20, SLOT_EDGE);
-        }
-        int sel = Mth.clamp(s.selected(), 0, 8);
-        Shapes.outline(g, l.selectionX(sel), l.selectionY(), Layout.SELECTION_SIZE, Layout.SELECTION_SIZE, SELECTION);
-        Shapes.outline(g, l.selectionX(sel) + 1, l.selectionY() + 1, Layout.SELECTION_SIZE - 2, Layout.SELECTION_SIZE - 2, SELECTION);
-
-        // offhand slot (always shown)
-        g.fill(l.offhandX(), l.offhandY(), l.offhandX() + Layout.OFFHAND_SIZE, l.offhandY() + Layout.OFFHAND_SIZE, SLOT_BG);
-        Shapes.outline(g, l.offhandX(), l.offhandY(), Layout.OFFHAND_SIZE, Layout.OFFHAND_SIZE, SLOT_EDGE);
-    }
-
-    /** Armor shield, toughness plate with an anvil block, level medallion (not in creative). */
-    private static void badges(GuiGraphics g, Layout l) {
-        g.fill(l.shieldX(), l.shieldY(), l.shieldX() + Layout.SHIELD_WIDTH, l.shieldY() + Layout.SHIELD_HEIGHT - 3, SHIELD);
-        g.fill(l.shieldX() + 2, l.shieldY() + Layout.SHIELD_HEIGHT - 3, l.shieldX() + Layout.SHIELD_WIDTH - 2, l.shieldY() + Layout.SHIELD_HEIGHT - 1, SHIELD);
-        g.fill(l.shieldX() + 5, l.shieldY() + Layout.SHIELD_HEIGHT - 1, l.shieldX() + Layout.SHIELD_WIDTH - 5, l.shieldY() + Layout.SHIELD_HEIGHT, SHIELD);
-        g.fill(l.toughnessX(), l.toughnessY(), l.toughnessX() + Layout.TOUGHNESS_WIDTH, l.toughnessY() + Layout.TOUGHNESS_HEIGHT, PLATE);
-        Shapes.outline(g, l.toughnessX(), l.toughnessY(), Layout.TOUGHNESS_WIDTH, Layout.TOUGHNESS_HEIGHT, PLATE_EDGE);
-        g.fill(l.toughnessX() + 2, l.toughnessY() + 3, l.toughnessX() + 8, l.toughnessY() + 5, ANVIL);
-        g.fill(l.toughnessX() + 4, l.toughnessY() + 5, l.toughnessX() + 6, l.toughnessY() + 7, ANVIL);
-        g.fill(l.toughnessX() + 3, l.toughnessY() + 7, l.toughnessX() + 7, l.toughnessY() + 8, ANVIL);
-        int mx = l.medallionX() + Layout.MEDALLION_SIZE / 2;
-        int my = l.medallionY() + Layout.MEDALLION_SIZE / 2;
-        Shapes.disc(g, mx, my, Layout.MEDALLION_SIZE / 2, MEDALLION);
-        Shapes.disc(g, mx, my, Layout.MEDALLION_SIZE / 2 - 2, SLOT_BG);
-    }
-
-    // ------------------------------------------------------------------------------------------------ items
-
-    /** Hotbar and offhand with vanilla items, count, durability, cooldown veil and the pop animation (as vanilla). */
-    private static void items(GuiGraphics g, Font font, Layout l, HudState s, Player player, float partialTick) {
-        int seed = 1;
-        for (int i = 0; i < 9 && i < s.hotbar().size(); i++) {
-            slot(g, font, l.hotbarItemX(i), l.hotbarItemY(), player, s.hotbar().get(i), seed++, partialTick);
-        }
-        slot(g, font, l.offhandItemX(), l.offhandItemY(), player, s.offhand(), seed, partialTick);
-    }
-
-    /** Vanilla {@code Gui.renderSlot} (private there). */
-    private static void slot(GuiGraphics g, Font font, int x, int y, Player player, ItemStack stack, int seed, float partialTick) {
-        if (stack.isEmpty()) {
-            return;
-        }
-        float pop = stack.getPopTime() - partialTick;
-        if (pop > 0f) {
-            float scale = 1f + pop / 5f;
-            g.pose().pushPose();
-            g.pose().translate(x + 8, y + 12, 0f);
-            g.pose().scale(1f / scale, (scale + 1f) / 2f, 1f);
-            g.pose().translate(-(x + 8), -(y + 12), 0f);
-        }
-        g.renderItem(player, stack, x, y, seed);
-        if (pop > 0f) {
+        HudScale scale = HudScale.current();
+        Layout l = Layout.of(scale.width(), scale.height(), s.skills().rowVisible(), s.creativeLayout());
+        g.pose().pushPose();
+        try {
+            scale.apply(g);
+            draw(g, l, s, partialTick);
+        } finally {
             g.pose().popPose();
         }
-        g.renderItemDecorations(font, stack, x, y);
     }
 
-    // ------------------------------------------------------------------------------------------------ texts
-
-    /** Numbers of the badges with the vanilla font for now (pixel digits in a later phase); orb numbers: OrbRenderer. */
-    private static void texts(GuiGraphics g, Font font, Layout l, HudState s) {
-        if (l.creative()) {
-            return;
+    private static void draw(GuiGraphics g, Layout l, HudState s, float partialTick) {
+        Minecraft mc = Minecraft.getInstance();
+        BeltRenderer.belt(g, l, s);
+        if (!l.creative()) {
+            OrbRenderer.render(g, mc.font, l, s);
+            BeltRenderer.badges(g, mc.font, l, s);
         }
-        Shapes.centered(g, font, String.valueOf(s.armor()), l.shieldX() + (Layout.SHIELD_WIDTH + 1) / 2, l.shieldY() + 4, SHIELD_TEXT);
-        String toughness = String.valueOf(Mth.floor(s.toughness()));
-        g.drawString(font, toughness, l.toughnessX() + Layout.TOUGHNESS_WIDTH - 1 - font.width(toughness), l.toughnessY() + 2, TEXT, true);
-        Shapes.centered(g, font, String.valueOf(s.xpLevel()), l.medallionX() + Layout.MEDALLION_SIZE / 2, l.medallionY() + 6, LEVEL_TEXT);
+        Player camera = mc.getCameraEntity() instanceof Player p ? p : mc.player;
+        BeltRenderer.items(g, mc.font, l, s, camera, partialTick);
+        BeltRenderer.attackIndicator(g, l);
     }
 }

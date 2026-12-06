@@ -58,6 +58,6 @@ public final class Hud {
         HudState state = StateCollector.latest();
         boolean skillRow = state != null ? state.skills().rowVisible() : HudSources.skills() != SkillSource.NONE;
         boolean creative = mc.gameMode != null && !mc.gameMode.canHurtPlayer();
-        return Layout.of(0, 0, skillRow, creative).textHeight();
+        return Layout.of(0, 0, skillRow, creative).textHeight(HudScale.current());
     }
 }

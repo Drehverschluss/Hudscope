@@ -32,7 +32,7 @@ import net.minecraft.world.level.GameType;
  * @param hotbar         the 9 hotbar stacks (copies)
  * @param selected       selected hotbar slot 0-8
  * @param offhand        offhand stack (copy)
- * @param vehicle        mount health and jump strength (shown from phase 4)
+ * @param vehicle        mount health and jump strength
  * @param mana           mana orb source
  * @param stamina        stamina ring source
  * @param roll           combat roll charges
@@ -101,7 +101,10 @@ public record HudState(
         public static final Skills ABSENT = new Skills(false, List.of());
         public static final Skills EMPTY_ROW = new Skills(true, List.of());
 
-        /** @param spell spell id; @param cooldown remaining cooldown 0-1 */
-        public record Slot(ResourceLocation spell, float cooldown) {}
+        /** Where a spell comes from (frame colour): spell book, held weapon, relic, armor or set bonus. */
+        public enum Origin { CLASS, WEAPON, RELIC, ARMOR, UNKNOWN }
+
+        /** @param spell spell id; @param origin where the spell comes from; @param cooldown remaining cooldown 0-1 */
+        public record Slot(ResourceLocation spell, Origin origin, float cooldown) {}
     }
 }

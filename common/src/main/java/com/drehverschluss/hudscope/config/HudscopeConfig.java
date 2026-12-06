@@ -28,6 +28,11 @@ public final class HudscopeConfig {
             "true: after damage (or spent mana) the lost part of an orb stays bright for a moment and then drains away.",
             "false: the orbs only sink smoothly.");
 
+    public static final String BELT_SECTION = "belt";
+    public static final ConfigKey.Int TOUGHNESS_FULL = new ConfigKey.Int(BELT_SECTION, "toughnessFull", 12, 1, 1000,
+            "Armor toughness darkens the armor shield from the bottom up. At this armor toughness (and above) the whole",
+            "shield is dark (12 = full netherite armor).");
+
     public static final String LAYERS_SECTION = "layers";
     public static final ConfigKey.IdList HIDDEN_LAYERS = new ConfigKey.IdList(LAYERS_SECTION, "hiddenLayers", List.of(),
             "Further HUD layers of other mods that Hudscope hides while its HUD is shown, as layer ids,",
@@ -41,8 +46,9 @@ public final class HudscopeConfig {
                     "as client.json.bak. Read again on /hudscope reload and when the resources are reloaded (F3+T)."),
             List.of(new ConfigSpec.Section(HUD_SECTION, "The HUD itself."),
                     new ConfigSpec.Section(ORBS_SECTION, "The health and mana orbs and their grooves."),
+                    new ConfigSpec.Section(BELT_SECTION, "The belt between the orbs."),
                     new ConfigSpec.Section(LAYERS_SECTION, "HUD layers of other mods.")),
-            List.of(ENABLED, SHOW_NUMBERS, LOW_HEALTH_PULSE, DAMAGE_TRAIL, HIDDEN_LAYERS));
+            List.of(ENABLED, SHOW_NUMBERS, LOW_HEALTH_PULSE, DAMAGE_TRAIL, TOUGHNESS_FULL, HIDDEN_LAYERS));
 
     private static final JsonConfigFile FILE = new JsonConfigFile(SPEC);
     private static final List<Consumer<ConfigValues>> LISTENERS = new ArrayList<>();
@@ -69,6 +75,10 @@ public final class HudscopeConfig {
 
     public static boolean damageTrail() {
         return values.get(DAMAGE_TRAIL);
+    }
+
+    public static int toughnessFull() {
+        return values.get(TOUGHNESS_FULL);
     }
 
     public static List<ResourceLocation> hiddenLayers() {

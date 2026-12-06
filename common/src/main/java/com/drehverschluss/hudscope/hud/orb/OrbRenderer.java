@@ -30,7 +30,8 @@ import org.joml.Matrix4f;
  * What the orbs show (concept §3, §4, §7):
  * <ul>
  *     <li>left orb: health with absorption on top (gold), colour by heart kind, pulse below {@code orbs.lowHealthPulse};
- *     left groove: hunger with saturation when a mana mod fills the right orb, else empty;</li>
+ *     left groove: health of the mount while riding, else hunger with saturation when a mana mod fills the right orb,
+ *     else empty;</li>
  *     <li>right orb: mana (red while in debt, blinks on "not enough mana"), or hunger with a saturation line without a
  *     mana mod; right groove: air while vanilla would show it, else stamina (red while exhausted, pulse when low), else
  *     empty.</li>
@@ -118,7 +119,12 @@ public final class OrbRenderer {
         float grooveEnd = 0f;
         float grooveLineEnd = 0f;
         int grooveColor = OrbStyle.GROOVE_HUNGER;
-        if (s.mana().present()) {
+        if (s.vehicle().healthShown()) {
+            LEFT_GROOVE.update(s.vehicle().health() / Math.max(1f, s.vehicle().maxHealth()), now, false, "mount");
+            LEFT_GROOVE_LINE.update(0f, now, false, "mount");
+            grooveEnd = grooveAngle(LEFT_GROOVE.shown());
+            grooveColor = OrbStyle.GROOVE_MOUNT;
+        } else if (s.mana().present()) {
             LEFT_GROOVE.update(s.food() / 20f, now, false, "hunger");
             LEFT_GROOVE_LINE.update(s.saturation() / 20f, now, false, "hunger");
             grooveEnd = grooveAngle(LEFT_GROOVE.shown());

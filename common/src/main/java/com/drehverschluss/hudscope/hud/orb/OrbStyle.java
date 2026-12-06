@@ -34,6 +34,8 @@ public record OrbStyle(int top, int bottom, int surface, int trail) {
     public static final int GROOVE_EMPTY = 0xFF221915;
     public static final int GROOVE_HUNGER = 0xFFE07A26;
     public static final int GROOVE_HUNGER_EFFECT = 0xFF8C9A3A;
+    /** Health of the mount while riding; not the orange of the vanilla mount hearts, which is too close to hunger. */
+    public static final int GROOVE_MOUNT = 0xFFE8506E;
     /** Saturation as a 1 px line at the inner edge of the hunger groove. */
     public static final int GROOVE_SATURATION = 0xFFF2D25C;
     public static final int GROOVE_AIR = 0xFFD8F0FF;
