@@ -20,7 +20,7 @@ import net.minecraft.world.level.GameType;
  * @param health         health points
  * @param maxHealth      maximum health, at least {@code health} (like vanilla)
  * @param absorption     absorption points
- * @param heart          heart kind like the vanilla hearts (poison, wither, frozen)
+ * @param heart          heart kind (fatal poison, poison, wither, frozen)
  * @param hardcore       hardcore world
  * @param food           food level 0-20
  * @param saturation     saturation 0-20
@@ -58,8 +58,8 @@ public record HudState(
         Vehicle vehicle, Mana mana, Stamina stamina, Roll roll, Skills skills, FoodPreview preview, List<Resource> resources,
         List<Effect> effects, List<ItemStack> artifacts) {
 
-    /** Heart kinds as in vanilla {@code Gui.HeartType.forPlayer} (poison before wither before frozen). */
-    public enum HeartKind { NORMAL, POISONED, WITHERED, FROZEN }
+    /** Fatal Poison of More RPG Library, then the heart kinds of vanilla {@code Gui.HeartType.forPlayer} (poison before wither before frozen). */
+    public enum HeartKind { NORMAL, FATALLY_POISONED, POISONED, WITHERED, FROZEN }
 
     /**
      * @param healthShown  the mount has health vanilla shows (living mount)
@@ -173,8 +173,9 @@ public record HudState(
      * @param level     amplifier + 1
      * @param ticksLeft remaining duration, -1: infinite
      * @param ambient   from a beacon or conduit
+     * @param fullTicks whole duration if it is known, else 0
      */
-    public record Effect(MobEffectInstance instance, boolean left, int level, int ticksLeft, boolean ambient) {
+    public record Effect(MobEffectInstance instance, boolean left, int level, int ticksLeft, boolean ambient, int fullTicks) {
         public Holder<MobEffect> effect() {
             return instance.getEffect();
         }

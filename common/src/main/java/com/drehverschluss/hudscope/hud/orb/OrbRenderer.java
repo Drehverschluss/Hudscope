@@ -249,6 +249,7 @@ public final class OrbRenderer {
 
     static OrbStyle lifeStyle(HudState.HeartKind heart) {
         return switch (heart) {
+            case FATALLY_POISONED -> OrbStyle.FATAL_POISON;
             case POISONED -> OrbStyle.POISON;
             case WITHERED -> OrbStyle.WITHER;
             case FROZEN -> OrbStyle.FROST;

@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.function.Function;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
@@ -22,6 +24,9 @@ import net.minecraft.world.level.GameType;
  * for the frame ({@link #frame}). Runs on the render thread only.
  */
 public final class StateCollector {
+    /** Effect of More RPG Library. */
+    private static final ResourceLocation FATAL_POISON = ResourceLocation.fromNamespaceAndPath("mrpg_lib", "fatal_poison");
+
     private static HudState previous;
     private static HudState current;
 
@@ -48,6 +53,12 @@ public final class StateCollector {
             return null;
         }
         return Interpolation.between(previous, current, partialTick);
+    }
+
+    /** Collects at once, without blending from the state before. */
+    public static void refresh() {
+        current = collect();
+        previous = current;
     }
 
     /** The state of the last tick, unblended (null without a player). */
@@ -105,8 +116,14 @@ public final class StateCollector {
                 read("artifacts", camera, p -> HudSources.artifacts().read(p), List.of()));
     }
 
-    /** Vanilla {@code Gui.HeartType.forPlayer} (package-private there): poison, then wither, then frozen. */
+    /**
+     * Fatal poison first, because unlike poison it does not stop at half a heart. Then like vanilla {@code Gui.HeartType.forPlayer}
+     * (package-private there): poison, wither, frozen.
+     */
     static HudState.HeartKind heart(Player player) {
+        if (BuiltInRegistries.MOB_EFFECT.getHolder(FATAL_POISON).filter(player::hasEffect).isPresent()) {
+            return HudState.HeartKind.FATALLY_POISONED;
+        }
         if (player.hasEffect(MobEffects.POISON)) {
             return HudState.HeartKind.POISONED;
         }

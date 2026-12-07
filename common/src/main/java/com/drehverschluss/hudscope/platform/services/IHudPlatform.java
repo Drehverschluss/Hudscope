@@ -1,7 +1,9 @@
 package com.drehverschluss.hudscope.platform.services;
 
+import java.util.Set;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffectInstance;
 
 /**
@@ -34,6 +36,9 @@ public interface IHudPlatform {
      * @return false: the mod has no own drawing, nothing was drawn
      */
     boolean drawEffectIcon(MobEffectInstance effect, GuiGraphics g, int x, int y, float alpha);
+
+    /** Ids of all HUD layers of the game and the mods; empty until a world was shown. */
+    Set<ResourceLocation> hudLayers();
 
     /** Registers a class with static event listeners of another mod on the game event bus, or unregisters it. */
     void setEventListener(Class<?> listeners, boolean registered);

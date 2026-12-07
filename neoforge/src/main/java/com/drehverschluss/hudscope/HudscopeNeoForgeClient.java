@@ -3,7 +3,7 @@ package com.drehverschluss.hudscope;
 import com.drehverschluss.hudscope.client.ClientCommands;
 import com.drehverschluss.hudscope.client.LayerControl;
 import com.drehverschluss.hudscope.platform.NeoForgeHudPlatform;
-import com.drehverschluss.hudscope.state.StateCollector;
+import com.drehverschluss.hudscope.screen.ConfigScreen;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
@@ -11,6 +11,8 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.common.NeoForge;
 
 /** NeoForge client entry point. This class is never loaded on a dedicated server. */
@@ -23,6 +25,8 @@ public class HudscopeNeoForgeClient {
         ClientCommands.register();
         modEventBus.addListener(RegisterClientReloadListenersEvent.class, event -> event.registerReloadListener(
                 (ResourceManagerReloadListener) manager -> HudscopeClient.onResourcesReloaded()));
-        NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> StateCollector.tick());
+        NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> HudscopeClient.tick());
+        modEventBus.addListener(RegisterKeyMappingsEvent.class, event -> event.register(HudscopeClient.CONFIG_KEY));
+        modContainer.registerExtensionPoint(IConfigScreenFactory.class, (container, parent) -> new ConfigScreen(parent));
     }
 }

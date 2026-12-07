@@ -9,6 +9,7 @@ import com.drehverschluss.hudscope.hud.PixelFont;
 import com.drehverschluss.hudscope.hud.belt.BeltStyle;
 import com.drehverschluss.hudscope.platform.ClientServices;
 import com.drehverschluss.hudscope.state.HudState;
+import com.drehverschluss.hudscope.state.SampleEffects;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
@@ -52,6 +53,9 @@ public final class EffectRenderer {
 
     private static final EffectPlaces LEFT = new EffectPlaces();
     private static final EffectPlaces RIGHT = new EffectPlaces();
+    /** Places of the example effects, so the ones of the player keep theirs. */
+    private static final EffectPlaces SAMPLE_LEFT = new EffectPlaces();
+    private static final EffectPlaces SAMPLE_RIGHT = new EffectPlaces();
     private static Object connection;
 
     private EffectRenderer() {}
@@ -73,11 +77,16 @@ public final class EffectRenderer {
             LEFT.clear();
             RIGHT.clear();
         }
+        boolean samples = SampleEffects.on();
+        if (!samples) {
+            SAMPLE_LEFT.clear();
+            SAMPLE_RIGHT.clear();
+        }
         long now = Util.getMillis();
         List<Shown> shown = new ArrayList<>();
         List<Text> texts = new ArrayList<>();
-        side(EffectBlock.of(true, scale), LEFT, effects(s, true, elsewhere), now, shown, texts);
-        side(EffectBlock.of(false, scale), RIGHT, effects(s, false, elsewhere), now, shown, texts);
+        side(EffectBlock.of(true, scale), samples ? SAMPLE_LEFT : LEFT, effects(s, true, elsewhere), now, shown, texts);
+        side(EffectBlock.of(false, scale), samples ? SAMPLE_RIGHT : RIGHT, effects(s, false, elsewhere), now, shown, texts);
         if (shown.isEmpty()) {
             return;
         }

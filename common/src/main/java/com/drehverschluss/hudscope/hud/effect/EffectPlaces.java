@@ -38,7 +38,11 @@ final class EffectPlaces {
 
         private Entry(HudState.Effect effect) {
             this.effect = effect;
-            this.longest = effect.ticksLeft();
+            this.longest = full(effect);
+        }
+
+        private static int full(HudState.Effect effect) {
+            return Math.max(effect.ticksLeft(), effect.fullTicks());
         }
 
         /**
@@ -49,7 +53,7 @@ final class EffectPlaces {
             int before = effect.ticksLeft();
             int tolerance = Math.max(MIN_EXTENSION, before / 10);
             if (!active() || before < 0 || next.level() != effect.level() || next.ticksLeft() > longest || next.ticksLeft() > before + tolerance) {
-                longest = next.ticksLeft();
+                longest = full(next);
             }
             effect = next;
         }

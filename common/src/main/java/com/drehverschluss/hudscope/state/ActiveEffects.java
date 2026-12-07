@@ -15,13 +15,21 @@ import net.minecraft.world.entity.player.Player;
 final class ActiveEffects {
     private ActiveEffects() {}
 
+    /** @param fullTicks whole duration, 0: unknown */
+    record Source(MobEffectInstance instance, int fullTicks) {}
+
+    private static List<Source> sources(Player player) {
+        return SampleEffects.on() ? SampleEffects.read() : player.getActiveEffects().stream().map(instance -> new Source(instance, 0)).toList();
+    }
+
     static List<HudState.Effect> read(Player player) {
         List<HudState.Effect> effects = new ArrayList<>();
-        for (MobEffectInstance instance : player.getActiveEffects()) {
+        for (Source source : sources(player)) {
+            MobEffectInstance instance = source.instance;
             if (!hidden(instance.getEffect()) && (instance.showIcon() || HudscopeConfig.showHiddenEffects())
                     && ClientServices.HUD.isEffectVisible(instance)) {
                 effects.add(new HudState.Effect(instance, left(instance.getEffect().value().getCategory()), instance.getAmplifier() + 1,
-                        instance.isInfiniteDuration() ? -1 : instance.getDuration(), instance.isAmbient()));
+                        instance.isInfiniteDuration() ? -1 : instance.getDuration(), instance.isAmbient(), source.fullTicks));
             }
         }
         return List.copyOf(effects);

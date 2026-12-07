@@ -1,6 +1,7 @@
 package com.drehverschluss.hudscope.config;
 
 import com.drehverschluss.hudscope.Constants;
+import java.nio.file.Path;
 import java.util.List;
 
 /**
@@ -38,6 +39,10 @@ public final class ClassResourcesConfig {
     /** The entries of the file; a new list after every change. */
     public static List<ClassResource> entries() {
         return entries;
+    }
+
+    public static Path path() {
+        return FILE.path();
     }
 
     static synchronized JsonConfigFile.Result load() {

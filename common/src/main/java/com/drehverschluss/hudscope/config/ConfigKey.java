@@ -132,14 +132,36 @@ public abstract class ConfigKey<T> {
         }
     }
 
+    /**
+     * How the config screen shows a number.
+     *
+     * @param min     left end of the slider
+     * @param max     right end; a larger value of the file is kept until the slider is moved
+     * @param step    distance of the values
+     * @param percent 0.25 is shown as 25 %
+     */
+    public record Slider(double min, double max, double step, boolean percent) {}
+
     public static final class Int extends ConfigKey<Integer> {
         private final int min;
         private final int max;
+        private Slider slider;
 
         public Int(String section, String name, int defaultValue, int min, int max, String... comment) {
             super(section, name, defaultValue, comment);
             this.min = min;
             this.max = max;
+            this.slider = new Slider(min, max, 1, false);
+        }
+
+        /** The useful part of a large range for the slider of the config screen. */
+        public Int slider(int from, int to) {
+            slider = new Slider(from, to, 1, false);
+            return this;
+        }
+
+        public Slider slider() {
+            return slider;
         }
 
         @Override
@@ -179,11 +201,23 @@ public abstract class ConfigKey<T> {
     public static final class Num extends ConfigKey<Double> {
         private final double min;
         private final double max;
+        private Slider slider;
 
         public Num(String section, String name, double defaultValue, double min, double max, String... comment) {
             super(section, name, defaultValue, comment);
             this.min = min;
             this.max = max;
+            this.slider = new Slider(min, max, (max - min) / 100, false);
+        }
+
+        /** Range and steps of the slider in the config screen. */
+        public Num slider(double from, double to, double step, boolean percent) {
+            slider = new Slider(from, to, step, percent);
+            return this;
+        }
+
+        public Slider slider() {
+            return slider;
         }
 
         @Override
@@ -226,6 +260,10 @@ public abstract class ConfigKey<T> {
         public Choice(String section, String name, E defaultValue, String... comment) {
             super(section, name, defaultValue, comment);
             this.allowed = Arrays.asList(defaultValue.getDeclaringClass().getEnumConstants());
+        }
+
+        public List<E> allowed() {
+            return allowed;
         }
 
         private String names() {

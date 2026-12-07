@@ -26,6 +26,13 @@ public final class ConfigValues {
         return new ConfigValues(spec, Map.of());
     }
 
+    /** A copy with another value for one key. */
+    public <T> ConfigValues with(ConfigKey<T> key, T value) {
+        Map<ConfigKey<?>, Object> changed = new IdentityHashMap<>(values);
+        changed.put(key, value);
+        return new ConfigValues(spec, changed);
+    }
+
     public ConfigSpec spec() {
         return spec;
     }

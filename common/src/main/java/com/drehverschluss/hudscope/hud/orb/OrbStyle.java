@@ -15,6 +15,8 @@ public record OrbStyle(int top, int bottom, int surface, int trail, int glass) {
     // ---- liquids
     public static final OrbStyle LIFE = new OrbStyle(0xFFC41E3A, 0xFF8A1230, 0xFFE8495E, 0xFFF0B8BE, 0xFF4E2030);
     public static final OrbStyle POISON = new OrbStyle(0xFF5DA02E, 0xFF2F6A1E, 0xFF93D25A, 0xFFD6F0C0, 0xFF2A3C24);
+    /** Fatal Poison of More RPG Library, which can kill: a much darker green. */
+    public static final OrbStyle FATAL_POISON = new OrbStyle(0xFF1F6A2C, 0xFF0E3D1C, 0xFF3F9A4A, 0xFFA8D8AC, 0xFF13241A);
     /** Dark, but still clearly apart from the empty glass. */
     public static final OrbStyle WITHER = new OrbStyle(0xFF4E4656, 0xFF332C3A, 0xFF7E7488, 0xFFB8B0C0, 0xFF1D1922);
     public static final OrbStyle FROST = new OrbStyle(0xFF8CCDE8, 0xFF4B8DB0, 0xFFDDF6FF, 0xFFF4FCFF, 0xFF2C4654);

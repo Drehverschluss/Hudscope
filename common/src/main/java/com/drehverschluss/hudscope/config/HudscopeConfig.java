@@ -3,7 +3,6 @@ package com.drehverschluss.hudscope.config;
 import com.drehverschluss.hudscope.Constants;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Consumer;
 import net.minecraft.resources.ResourceLocation;
 
 /**
@@ -23,7 +22,7 @@ public final class HudscopeConfig {
             "false: no numbers on the orbs.");
     public static final ConfigKey.Num LOW_HEALTH_PULSE = new ConfigKey.Num(ORBS_SECTION, "lowHealthPulse", 0.25, 0.0, 1.0,
             "The health orb pulses calmly while the health is at or below this share of the maximum health",
-            "(0.25 = a quarter). 0 turns the pulse off.");
+            "(0.25 = a quarter). 0 turns the pulse off.").slider(0, 1, 0.05, true);
     public static final ConfigKey.Bool DAMAGE_TRAIL = new ConfigKey.Bool(ORBS_SECTION, "damageTrail", true,
             "true: after damage (or spent mana) the lost part of an orb stays bright for a moment and then drains away.",
             "false: the orbs only sink smoothly.");
@@ -34,7 +33,7 @@ public final class HudscopeConfig {
     public static final String BELT_SECTION = "belt";
     public static final ConfigKey.Int TOUGHNESS_FULL = new ConfigKey.Int(BELT_SECTION, "toughnessFull", 12, 1, 1000,
             "Armor toughness darkens the armor shield from the bottom up. At this armor toughness (and above) the whole",
-            "shield is dark (12 = full netherite armor).");
+            "shield is dark (12 = full netherite armor).").slider(1, 40);
 
     public static final String XP_SECTION = "xp";
     public static final ConfigKey.Choice<XpStyle> XP_STYLE = new ConfigKey.Choice<>(XP_SECTION, "style", XpStyle.MEDALLION,
@@ -110,9 +109,12 @@ public final class HudscopeConfig {
                     HIDDEN_EFFECTS, CHAT_LIFT, HIDDEN_LAYERS));
 
     private static final JsonConfigFile FILE = new JsonConfigFile(SPEC);
-    private static final List<Consumer<ConfigValues>> LISTENERS = new ArrayList<>();
+    private static final List<Runnable> CHANGE_LISTENERS = new ArrayList<>();
+    private static final List<Runnable> FILE_LISTENERS = new ArrayList<>();
     private static volatile ConfigValues values = ConfigValues.defaults(SPEC);
-    private static boolean loadedOnce;
+    /** What the file contains. Differs from the values in effect only while the config screen is open. */
+    private static ConfigValues inFile = values;
+    private static int loads;
 
     private HudscopeConfig() {}
 
@@ -204,9 +206,49 @@ public final class HudscopeConfig {
         return values.get(HIDDEN_LAYERS);
     }
 
-    /** Called after every load with the new values (also the first). */
-    public static synchronized void onLoad(Consumer<ConfigValues> listener) {
-        LISTENERS.add(listener);
+    /** All values in effect. */
+    public static ConfigValues values() {
+        return values;
+    }
+
+    /** How often the file was read. */
+    public static int loads() {
+        return loads;
+    }
+
+    /** Called whenever the values in effect may have changed, also for changes in the config screen that are not saved yet. */
+    public static synchronized void onChange(Runnable listener) {
+        CHANGE_LISTENERS.add(listener);
+    }
+
+    /** Called after every load and after the config screen saved changes. */
+    public static synchronized void onLoad(Runnable listener) {
+        FILE_LISTENERS.add(listener);
+    }
+
+    /** Config screen: uses these values at once, without writing the file. */
+    public static synchronized void preview(ConfigValues next) {
+        values = next;
+        CHANGE_LISTENERS.forEach(Runnable::run);
+    }
+
+    /**
+     * Config screen: writes the values in effect, if they differ from the file.
+     *
+     * @return false: the file could not be written, the values stay in effect until the game is closed
+     */
+    public static synchronized boolean save() {
+        List<String> changes = values.changesFrom(inFile);
+        if (changes.isEmpty()) {
+            return true;
+        }
+        if (!FILE.save(values)) {
+            return false;
+        }
+        inFile = values;
+        Constants.LOG.info("Hudscope config {}: saved, changed: {}", SPEC.displayPath(), String.join(", ", changes));
+        FILE_LISTENERS.forEach(Runnable::run);
+        return true;
     }
 
     /**
@@ -218,7 +260,8 @@ public final class HudscopeConfig {
         ConfigValues before = values;
         JsonConfigFile.Result result = FILE.load();
         values = result.values();
-        if (loadedOnce) {
+        inFile = values;
+        if (loads > 0) {
             List<String> changes = values.changesFrom(before);
             if (!changes.isEmpty()) {
                 Constants.LOG.info("Hudscope config {}: reloaded, changed: {}", SPEC.displayPath(), String.join(", ", changes));
@@ -226,10 +269,9 @@ public final class HudscopeConfig {
         } else {
             Constants.LOG.info("Hudscope config {}: loaded, HUD {}", SPEC.displayPath(), enabled() ? "on" : "off (vanilla HUD)");
         }
-        loadedOnce = true;
-        for (Consumer<ConfigValues> listener : LISTENERS) {
-            listener.accept(values);
-        }
+        loads++;
+        CHANGE_LISTENERS.forEach(Runnable::run);
+        FILE_LISTENERS.forEach(Runnable::run);
         return result;
     }
 }

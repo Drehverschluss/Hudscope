@@ -55,10 +55,13 @@ public final class LayerControl {
         // receiveCanceled: see every layer id, also those another mod cancels before us
         NeoForge.EVENT_BUS.addListener(EventPriority.NORMAL, true, RenderGuiLayerEvent.Pre.class, LayerControl::onLayerPre);
         NeoForge.EVENT_BUS.addListener(RenderGuiEvent.Post.class, LayerControl::onGuiPost);
-        HudscopeConfig.onLoad(values -> {
-            hidden = Set.copyOf(HudscopeConfig.hiddenLayers());
-            checkUnknownLayers();
-        });
+        HudscopeConfig.onChange(() -> hidden = Set.copyOf(HudscopeConfig.hiddenLayers()));
+        HudscopeConfig.onLoad(LayerControl::checkUnknownLayers);
+    }
+
+    /** Ids of all HUD layers; empty before the first frame in a world. */
+    public static Set<ResourceLocation> knownLayers() {
+        return firstFrameDone ? Set.copyOf(SEEN) : Set.of();
     }
 
     private static void registerLayers(RegisterGuiLayersEvent event) {

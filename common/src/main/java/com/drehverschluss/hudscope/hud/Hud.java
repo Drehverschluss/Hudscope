@@ -57,12 +57,16 @@ public final class Hud {
         failed = false;
     }
 
+    /** The belt has the skill slots. */
+    public static boolean skillRow() {
+        HudState state = StateCollector.latest();
+        return state != null ? state.skills().rowVisible() : HudSources.skills() != SkillSource.NONE;
+    }
+
     /** Value for {@code Gui.leftHeight/rightHeight} while active, so the item name and the action bar sit above the HUD. */
     public static int textHeight() {
         Minecraft mc = Minecraft.getInstance();
-        HudState state = StateCollector.latest();
-        boolean skillRow = state != null ? state.skills().rowVisible() : HudSources.skills() != SkillSource.NONE;
         boolean creative = mc.gameMode != null && !mc.gameMode.canHurtPlayer();
-        return Layout.of(0, 0, skillRow, creative).textHeight(HudScale.current());
+        return Layout.of(0, 0, skillRow(), creative).textHeight(HudScale.current());
     }
 }

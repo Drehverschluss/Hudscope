@@ -1,9 +1,11 @@
 package com.drehverschluss.hudscope.platform;
 
 import com.drehverschluss.hudscope.Constants;
+import com.drehverschluss.hudscope.client.LayerControl;
 import com.drehverschluss.hudscope.client.RunelessEvents;
 import com.drehverschluss.hudscope.platform.services.IHudPlatform;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.ShaderInstance;
@@ -70,6 +72,11 @@ public class NeoForgeHudPlatform implements IHudPlatform {
     public boolean drawEffectIcon(MobEffectInstance effect, GuiGraphics g, int x, int y, float alpha) {
         // mods get the corner of the 24 x 24 vanilla box
         return IClientMobEffectExtensions.of(effect).renderGuiIcon(effect, Minecraft.getInstance().gui, g, x - EFFECT_BOX_INSET, y - EFFECT_BOX_INSET, 0f, alpha);
+    }
+
+    @Override
+    public Set<ResourceLocation> hudLayers() {
+        return LayerControl.knownLayers();
     }
 
     @Override

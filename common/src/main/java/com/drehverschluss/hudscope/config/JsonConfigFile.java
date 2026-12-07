@@ -106,6 +106,18 @@ public final class JsonConfigFile {
         return new Result(result.values(), result.warnings().size(), broken, backup);
     }
 
+    /** Writes these values in the same form as {@link #load}. @return false: not possible (logged) */
+    public synchronized boolean save(ConfigValues values) {
+        Path path = path();
+        try {
+            write(path, WRITER.toJson(ConfigReader.toJson(values)));
+            return true;
+        } catch (IOException e) {
+            Constants.LOG.error("Hudscope config: cannot write {}", path, e);
+            return false;
+        }
+    }
+
     /** First line of the innermost message ("Unterminated object at line 3 column 5 path $.hud"). */
     static String detail(Throwable error) {
         String message = null;

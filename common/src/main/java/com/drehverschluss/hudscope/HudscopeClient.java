@@ -6,13 +6,21 @@ import com.drehverschluss.hudscope.config.HudscopeConfigs;
 import com.drehverschluss.hudscope.config.JsonConfigFile;
 import com.drehverschluss.hudscope.hud.Hud;
 import com.drehverschluss.hudscope.hud.belt.XpRenderer;
+import com.drehverschluss.hudscope.screen.ConfigScreen;
+import com.drehverschluss.hudscope.state.StateCollector;
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
 /** Client start and reload of Hudscope, called by the loader module. */
 public final class HudscopeClient {
+    /** Opens the config screen; not bound by default. */
+    public static final KeyMapping CONFIG_KEY = new KeyMapping("key.hudscope.config", InputConstants.UNKNOWN.getValue(), "key.categories.hudscope");
+
     private HudscopeClient() {}
 
     /** Client start: config and sources. */
@@ -31,6 +39,24 @@ public final class HudscopeClient {
     public static List<HudscopeConfigs.Loaded> reload() {
         Hud.clearFailure();
         return HudscopeConfigs.load();
+    }
+
+    /** End of a client tick. */
+    public static void tick() {
+        StateCollector.tick();
+        while (CONFIG_KEY.consumeClick()) {
+            openConfig();
+        }
+    }
+
+    /** In a world. Opens the screen a moment later, because the chat closes the current screen after a command. */
+    public static void openConfig() {
+        Minecraft mc = Minecraft.getInstance();
+        mc.tell(() -> {
+            if (mc.screen == null) {
+                mc.setScreen(new ConfigScreen(null));
+            }
+        });
     }
 
     /** {@code /hudscope reload}: reloads and returns the chat lines for the player. */
