@@ -20,7 +20,7 @@ The layout with a health orb, a mana orb and a belt between them is inspired by 
 
 ## Mods Hudscope works with (not bundled)
 
-All of them are optional. Hudscope is compiled against some of them (`compileOnly`, from public Maven repositories) and only touches them when they are installed; Combat Roll and JourneyMap are read by reflection. No code of these mods is copied or bundled, and Hudscope is not made by or affiliated with their authors.
+All of them are optional. Hudscope is compiled against some of them (`compileOnly`, from public Maven repositories) and only touches them when they are installed; Combat Roll, JourneyMap and RarityCore are used by reflection. No code of these mods is copied or bundled, and Hudscope is not made by or affiliated with their authors.
 
 | Mod | Author | License (from the jar) | What Hudscope reads |
 |---|---|---|---|
@@ -33,6 +33,7 @@ All of them are optional. Hudscope is compiled against some of them (`compileOnl
 | AppleSkin | squeek | The Unlicense | food values and health of the food in your hand, its display switches |
 | Artifacts | ochotonida | MIT | worn artifacts on cooldown |
 | JourneyMap | Techbrew, Mysticdrew | All Rights Reserved | position of the minimap |
+| RarityCore | Yanbwe | GPL-3.0 | nothing; its own code draws the rarity backgrounds in the size of the hotbar slots |
 | Farmer's Delight | vectorwing | MIT | nothing; its overlays are hidden (layer ids) |
 | More RPG Library | Fichte | MIT | the effect Fatal Poison (effect id) |
 | Wizards, Rogues & Warriors, Paladins & Priests | Daedelus | All Rights Reserved | class resources (effect ids) |

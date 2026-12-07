@@ -2,6 +2,7 @@ package com.drehverschluss.hudscope.hud.belt;
 
 import com.drehverschluss.hudscope.Constants;
 import com.drehverschluss.hudscope.compat.HudSources;
+import com.drehverschluss.hudscope.compat.RaritySource;
 import com.drehverschluss.hudscope.compat.RollSource;
 import com.drehverschluss.hudscope.config.HudscopeConfig;
 import com.drehverschluss.hudscope.hud.Layout;
@@ -30,6 +31,8 @@ public final class BeltRenderer {
     public static final ResourceLocation BELT = sprite("belt");
     public static final ResourceLocation BELT_FLAT = sprite("belt_flat");
     public static final ResourceLocation SELECTION = sprite("hotbar_selection");
+    /** The bronze corners inside a socket, drawn over a rarity background. */
+    public static final ResourceLocation SOCKET_CORNERS = sprite("hotbar_socket_corners");
     public static final ResourceLocation SHIELD = sprite("armor_shield");
     /** The same shield in dark steel: covers the shield from below, the more the higher the armor toughness. */
     public static final ResourceLocation SHIELD_TOUGH = sprite("armor_shield_tough");
@@ -132,20 +135,44 @@ public final class BeltRenderer {
 
     // ------------------------------------------------------------------------------------------------ items
 
-    /** Hotbar and offhand with vanilla items, count, durability, cooldown veil and the pop animation (as vanilla). */
+    /**
+     * Hotbar and offhand with vanilla items, count, durability, cooldown veil and the pop animation (as vanilla). With RarityCore the
+     * rarity backgrounds fill the inside of the sockets, below the bronze corners.
+     */
     public static void items(GuiGraphics g, Font font, Layout l, HudState s, Player player, float partialTick) {
-        int seed = 1;
-        for (int i = 0; i < 9 && i < s.hotbar().size(); i++) {
-            slot(g, font, l.hotbarItemX(i), l.hotbarItemY(), player, s.hotbar().get(i), seed++, partialTick);
+        RaritySource rarity = HudSources.rarity();
+        if (rarity.active()) {
+            int inner = Layout.SOCKET_INNER_MARGIN;
+            forEachItem(l, s, (stack, x, y, seed) -> rarity.background(g, stack, x - inner, y - inner, Layout.SOCKET_INNER));
+            // ImmediatelyFast would draw the corners together with the belt, below the backgrounds
+            g.flush();
+            blend();
+            forEachItem(l, s, (stack, x, y, seed) ->
+                    g.blitSprite(SOCKET_CORNERS, x - Layout.SOCKET_MARGIN, y - Layout.SOCKET_MARGIN, Layout.SOCKET_SIZE, Layout.SOCKET_SIZE));
+            RenderSystem.disableBlend();
         }
-        slot(g, font, l.offhandItemX(), l.offhandItemY(), player, s.offhand(), seed, partialTick);
+        rarity.withoutOwn(() -> forEachItem(l, s, (stack, x, y, seed) -> item(g, font, x, y, player, stack, seed, partialTick)));
+    }
+
+    @FunctionalInterface
+    private interface ItemDrawer {
+        void draw(ItemStack stack, int x, int y, int seed);
+    }
+
+    /** The filled sockets: hotbar from left to right, then the offhand. */
+    private static void forEachItem(Layout l, HudState s, ItemDrawer drawer) {
+        for (int i = 0; i < 9 && i < s.hotbar().size(); i++) {
+            if (!s.hotbar().get(i).isEmpty()) {
+                drawer.draw(s.hotbar().get(i), l.hotbarItemX(i), l.hotbarItemY(), i + 1);
+            }
+        }
+        if (!s.offhand().isEmpty()) {
+            drawer.draw(s.offhand(), l.offhandItemX(), l.offhandItemY(), 10);
+        }
     }
 
     /** Vanilla {@code Gui.renderSlot} (private there). */
-    private static void slot(GuiGraphics g, Font font, int x, int y, Player player, ItemStack stack, int seed, float partialTick) {
-        if (stack.isEmpty()) {
-            return;
-        }
+    private static void item(GuiGraphics g, Font font, int x, int y, Player player, ItemStack stack, int seed, float partialTick) {
         float pop = stack.getPopTime() - partialTick;
         if (pop > 0f) {
             float scale = 1f + pop / 5f;

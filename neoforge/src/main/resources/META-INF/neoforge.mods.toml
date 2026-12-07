@@ -90,6 +90,14 @@ config="${mod_id}.mixins.json"
     ordering="NONE"
     side="CLIENT"
 
+# Optional: rarity backgrounds that fill the hotbar slots
+[[dependencies.${mod_id}]]
+    modId="raritycore"
+    type="optional"
+    versionRange="[${raritycore_version},)"
+    ordering="NONE"
+    side="CLIENT"
+
 # Optional: preview of the held food
 [[dependencies.${mod_id}]]
     modId="appleskin"

@@ -7,6 +7,7 @@ import com.drehverschluss.hudscope.compat.combatroll.CombatRollSource;
 import com.drehverschluss.hudscope.compat.icarus.IcarusSource;
 import com.drehverschluss.hudscope.compat.journeymap.JourneyMapSource;
 import com.drehverschluss.hudscope.compat.paraglider.ParagliderSource;
+import com.drehverschluss.hudscope.compat.raritycore.RarityCoreSource;
 import com.drehverschluss.hudscope.compat.runelessrpg.RunelessSource;
 import com.drehverschluss.hudscope.compat.spellengine.SpellEngineSource;
 import com.drehverschluss.hudscope.hud.Hud;
@@ -44,6 +45,7 @@ public final class HudSources {
     private static volatile FoodSource food = FoodSource.NONE;
     private static volatile ArtifactSource artifacts = ArtifactSource.NONE;
     private static volatile MinimapSource minimap = MinimapSource.NONE;
+    private static volatile RaritySource rarity = RaritySource.NONE;
 
     /** HUD layers of other mods whose content Hudscope draws, with the condition for hiding them. */
     private static final Map<ResourceLocation, BooleanSupplier> REPLACED_LAYERS = new HashMap<>();
@@ -93,6 +95,9 @@ public final class HudSources {
         }
         if (loaded(JourneyMapSource.MOD_ID, found)) {
             minimap = new JourneyMapSource();
+        }
+        if (loaded(RarityCoreSource.MOD_ID, found)) {
+            rarity = new RarityCoreSource();
         }
         // displays at places the Hudscope HUD covers, or that show the same
         if (loaded(FARMERS_DELIGHT, found)) {
@@ -178,6 +183,10 @@ public final class HudSources {
 
     public static MinimapSource minimap() {
         return minimap;
+    }
+
+    public static RaritySource rarity() {
+        return rarity;
     }
 
     public static void setMana(ManaSource source) {

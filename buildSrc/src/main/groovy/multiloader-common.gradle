@@ -115,6 +115,7 @@ processResources {
             'icarus_version'         : icarus_version,
             'combat_roll_version'    : combat_roll_version,
             'journeymap_version'     : journeymap_version,
+            'raritycore_version'     : raritycore_version,
             'appleskin_version'      : appleskin_version,
             'artifacts_version'      : artifacts_version,
     ]

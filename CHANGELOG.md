@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1 – Hotbar slots and RarityCore
+
+- The hotbar and offhand slots are now 18 x 18 on the inside, so every item sits exactly in the middle with one pixel of space around it. The offhand slot looks like the hotbar slots, and the selection frame fits the new size.
+- RarityCore: its rarity backgrounds now fill the whole hotbar and offhand slots, behind the bronze corners, instead of leaving an uneven dark edge. Colors, textures and switches still follow RarityCore's config. Needs RarityCore 1211.14.9 or newer if it is installed.
+
 ## 0.1.0 – First release
 
 - One fixed HUD inspired by Diablo replaces the vanilla bars: health orb on the left, mana orb on the right, and a belt between them with hotbar, offhand, skill slots, armor and level.

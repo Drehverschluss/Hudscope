@@ -66,7 +66,7 @@ Optional mods are only touched from Hudscope's own `compat` classes, which are l
 ## Installation
 
 1. Install NeoForge `21.1.265` or newer for Minecraft `1.21.1`.
-2. Put `hudscope-neoforge-0.1.0+1.21.1.jar` into the `mods` folder of your **client**. A server does not need it.
+2. Put `hudscope-neoforge-0.1.1+1.21.1.jar` into the `mods` folder of your **client**. A server does not need it.
 3. Optional: any of the mods below; Hudscope picks them up automatically.
 
 | Mod | Lowest version | What it adds |
@@ -79,6 +79,7 @@ Optional mods are only touched from Hudscope's own `compat` classes, which are l
 | AppleSkin | `3.0.9` | preview of the food in your hand |
 | Artifacts | `13.2.5` | artifacts on cooldown |
 | JourneyMap | `1.21.1-6.0.10` | effects in the corner make room for the minimap |
+| RarityCore | `1211.14.9` | rarity backgrounds that fill the hotbar slots |
 
 These are the versions I tested. NeoForge does not start the game with an older version of one of these mods; update the mod in that case.
 
@@ -180,6 +181,7 @@ Both files are in `config/hudscope/`, so a modpack can ship them as its defaults
 - **Artifacts:** its cooldown display is replaced, with Curios or Accessories.
 - **Farmer's Delight:** its overlays on the vanilla bars are hidden, the effects are shown with the others.
 - **JourneyMap:** effects in the upper corner move beside or below the minimap.
+- **RarityCore:** its rarity backgrounds fill the hotbar and offhand slots, behind the bronze corners, and follow RarityCore's config. Inventories and tooltips stay as they are.
 - **Inventory HUD+:** its effect display is hidden, because Hudscope shows the same.
 - **Miki's Fantasy HUD:** replaces the same HUD. If both are installed, Hudscope's is shown and the log has a warning; remove one of them.
 - **ChatDeck:** the automatic chat lift stays off.
@@ -211,7 +213,7 @@ The project uses the MultiLoader layout: shared code in `common`, loader-specifi
 
 Requires Java 21.
 
-- The optional mods are compiled against from the Modrinth Maven and CurseMaven (compile-only). Combat Roll and JourneyMap are read by reflection. No local jars are needed to build.
+- The optional mods are compiled against from the Modrinth Maven and CurseMaven (compile-only). Combat Roll, JourneyMap and RarityCore are used by reflection. No local jars are needed to build.
 - For the dev runs, every jar in `libs/test/` (git-ignored) is added via `localRuntime`. Put the mods you want to test with there.
 
 ```

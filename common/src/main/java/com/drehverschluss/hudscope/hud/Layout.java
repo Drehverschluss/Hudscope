@@ -37,7 +37,7 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative) {
     /** Skill slots in the belt. */
     public static final int SKILLS = 9;
 
-    // ---- slots in the belt graphic: 24 x 23 every 25 px, skill i above hotbar slot i; inside 18 x 16 at +3/+4, as high as an icon
+    // ---- skill slots in the belt graphic: 24 x 23 every 25 px, skill i above hotbar slot i; inside 18 x 16 at +3/+4, as high as an icon
     public static final int SLOT_X = -112;
     public static final int SLOT_PITCH = 25;
     public static final int SLOT_WIDTH = 24;
@@ -47,25 +47,30 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative) {
     public static final int SLOT_INNER_WIDTH = 18;
     public static final int SLOT_INNER_HEIGHT = 16;
     public static final int SKILL_UP = 59;
-    public static final int HOTBAR_UP = 29;
     /** Items and skill icons (16 x 16) in a slot. */
     public static final int ICON_X = -108;
     public static final int SKILL_ICON_UP = SKILL_UP - SLOT_INNER_Y;
-    public static final int HOTBAR_ITEM_UP = HOTBAR_UP - SLOT_INNER_Y;
     /** Top of the cooldown number in a skill icon; the key is in the lower right corner, like the count of an item. */
     public static final int COOLDOWN_TEXT_Y = 4;
 
-    // ---- selection frame 26 x 25, one pixel around the slot
+    // ---- sockets of the hotbar and the offhand in the belt graphic: 24 x 24, inside 18 x 18 at +3/+3, the item in its middle at +4/+4
+    public static final int SOCKET_SIZE = 24;
+    public static final int SOCKET_INNER = 18;
+    /** From the outline of a socket to its item, and from its inside to its item. */
+    public static final int SOCKET_MARGIN = 4;
+    public static final int SOCKET_INNER_MARGIN = 1;
+    public static final int HOTBAR_UP = 29;
+    public static final int HOTBAR_ITEM_UP = HOTBAR_UP - SOCKET_MARGIN;
+
+    // ---- selection frame 26 x 26, one pixel around the socket
     public static final int SELECTION_X = -113;
     public static final int SELECTION_UP = HOTBAR_UP + 1;
     public static final int SELECTION_WIDTH = 26;
-    public static final int SELECTION_HEIGHT = 25;
+    public static final int SELECTION_HEIGHT = 26;
 
-    // ---- offhand slot in the belt graphic: 24 x 24, the item on the line of the hotbar items
-    public static final int OFFHAND_X = -146;
-    public static final int OFFHAND_UP = 30;
-    public static final int OFFHAND_SIZE = 24;
-    public static final int OFFHAND_ITEM_X = -141;
+    // ---- offhand socket in the belt graphic, level with the hotbar
+    public static final int OFFHAND_X = -145;
+    public static final int OFFHAND_ITEM_X = OFFHAND_X + SOCKET_MARGIN;
     public static final int OFFHAND_ITEM_UP = HOTBAR_ITEM_UP;
 
     // ---- fill of the XP groove
