@@ -8,7 +8,10 @@ modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
 displayURL="https://github.com/Drehverschluss/Hudscope"
+logoFile="${mod_id}.png"
+logoBlur=false
 authors="${mod_authors}"
+credits="Optional support for Spell Engine, RunelessRPG, Combat Roll, Paraglider, Icarus, AppleSkin, Artifacts and others reads their data only; no code or textures of these mods are copied or bundled. The look is inspired by Diablo and not affiliated with it. See CREDITS.md in the source repository."
 description='''${mod_description}'''
 # Client-side only: servers do not need Hudscope, and it never marks a server as incompatible
 displayTest="IGNORE_ALL_VERSION"

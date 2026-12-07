@@ -1,0 +1,22 @@
+# Changelog
+
+## 0.1.0 – First release
+
+- One fixed HUD inspired by Diablo replaces the vanilla bars: health orb on the left, mana orb on the right, and a belt between them with hotbar, offhand, skill slots, armor and level.
+- The orbs look like glass filled with liquid: waves, rising bubbles, sloshing when values change or you turn, jump and land. Lost health and spent mana stay bright for a moment and then drain away.
+- Health orb with a golden layer for absorption, its own colors for poison, Fatal Poison (More RPG Library), wither and freezing, and a pulse at low health. Hunger and saturation in the groove of its frame, or the health of your mount while riding.
+- Mana orb for RunelessRPG with mana debt in red and blinking when you do not have enough mana. Without a mana mod the orb shows hunger.
+- The ring of the right orb shows air under water, the stamina of Icarus wings while flying and Paraglider's stamina otherwise.
+- Nine skill slots for Spell Engine above the hotbar, with key, cooldown and a frame color for the source of the spell (weapon, spell book, relic, armor). Cast bar in the color of the spell school, messages of Spell Engine included. Without Spell Engine the belt is lower.
+- Level medallion with the XP progress as a fill or a ring, or an XP bar. Armor shield that gets darker with armor toughness.
+- Combat Roll charges as arrows with the key for rolling.
+- Class resources such as Arcane Charge, Rage or Slice & Dice as an icon with stacks next to the cast bar, from a list you can extend with any status effect.
+- Status effects beside the orbs, above them or in the upper corners, with or without a colored frame, with the remaining time as a bar, a number or not at all. Effects in the corner make room for JourneyMap's minimap.
+- AppleSkin's food preview in the hunger groove and the health orb, artifacts on cooldown next to the cast bar.
+- The displays of Spell Engine, RunelessRPG, Combat Roll, Paraglider, Icarus, AppleSkin, Artifacts, Farmer's Delight and the effects of Inventory HUD+ are hidden while the Hudscope HUD is on.
+- The chat moves above the left orb when it would cover it; clicking and scrolling work there too.
+- Config screen for all settings with the real HUD as a preview and example effects: from the mod list, with `/hudscope config` or with a key.
+- For modpacks: JSON files in `config/hudscope/`, a list of further HUD layers to hide and a list of effects that are never shown.
+- The HUD stays sharp at every GUI scale and is drawn one step smaller when the GUI is too narrow.
+- If an integration fails after an update of the other mod, only that integration is switched off.
+- Client only, every integration is optional, English and German.

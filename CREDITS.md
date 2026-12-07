@@ -1,0 +1,56 @@
+# Credits
+
+## Hudscope
+
+Hudscope by Drehverschluss, licensed under the [MIT License](LICENSE). The license text is also in the root of the mod jar.
+
+## Assets
+
+- The textures of the HUD (orb frame, belt, slots, shield, medallion, cast bar, effect frame) and the mod logo were made for Hudscope. The frame and magnifying glass of the logo are the same as in the logos of my mods Perilscope, Gearscope, Packscope and Statscope, so they belong together.
+- The small numbers and key names are drawn with a pixel font in Hudscope's own code.
+- Hudscope ships no textures, fonts, sounds or other files of other mods, resource packs or games. Icons of spells, effects and items come from the game and the installed mods at runtime.
+
+## Combat Roll textures
+
+The roll arrows and the key cap above them are drawn at runtime from the textures of the installed [Combat Roll](https://www.curseforge.com/minecraft/mc-mods/combat-roll) by Daedelus (GPL-3.0). These textures are not in the Hudscope jar; without Combat Roll there are no arrows.
+
+## Inspiration
+
+The layout with a health orb, a mana orb and a belt between them is inspired by the HUD of the Diablo games (Blizzard Entertainment). Only the idea of the layout is used: no logos, fonts or graphics of these games. Hudscope is not made by or affiliated with Blizzard Entertainment. Diablo is a trademark of Blizzard Entertainment, Inc.; all trademarks belong to their owners.
+
+## Mods Hudscope works with (not bundled)
+
+All of them are optional. Hudscope is compiled against some of them (`compileOnly`, from public Maven repositories) and only touches them when they are installed; Combat Roll and JourneyMap are read by reflection. No code of these mods is copied or bundled, and Hudscope is not made by or affiliated with their authors.
+
+| Mod | Author | License (from the jar) | What Hudscope reads |
+|---|---|---|---|
+| Spell Engine | Daedelus | GPL-3.0 | spell hotbar, keys, cooldowns, cast progress, messages |
+| Spell Power | Daedelus | GPL-3.0 | color of the spell schools |
+| RunelessRPG | Drehverschluss | MIT | mana, mana debt, "not enough mana" |
+| Combat Roll | Daedelus | GPL-3.0 | roll charges, key, display settings; arrow and key cap textures at runtime |
+| Paraglider | Tictim | GPL-3.0 | stamina |
+| Icarus | Cammie, Up | Icarus license (`LICENSE_icarus.md` in its jar) | stamina of the wings |
+| AppleSkin | squeek | The Unlicense | food values and health of the food in your hand, its display switches |
+| Artifacts | ochotonida | MIT | worn artifacts on cooldown |
+| JourneyMap | Techbrew, Mysticdrew | All Rights Reserved | position of the minimap |
+| Farmer's Delight | vectorwing | MIT | nothing; its overlays are hidden (layer ids) |
+| More RPG Library | Fichte | MIT | the effect Fatal Poison (effect id) |
+| Wizards, Rogues & Warriors, Paladins & Priests | Daedelus | All Rights Reserved | class resources (effect ids) |
+| Berserker, Forcemaster | Fichte | All Rights Reserved | class resources (effect ids) |
+| Stormcaller | Drehverschluss | MIT | class resource (effect id) |
+| Curios API | C4 | LGPL-3.0-or-later | nothing directly; Spell Engine and Artifacts use its slots |
+
+## Mods Hudscope can replace
+
+- **Miki's Fantasy HUD** by Miki (All Rights Reserved): another HUD for the same bars. If both are installed, its HUD is hidden while Hudscope's is on (layer id).
+- **Inventory HUD+** by DmitryLovin (All Rights Reserved): its effect display is hidden while Hudscope's HUD is on (layer id).
+
+Nothing of these mods is used in Hudscope: no code, no textures and no layouts.
+
+## Project template
+
+The project is based on the [MultiLoader Template](https://github.com/jaredlll08/MultiLoader-Template) by Jared (CC0-1.0).
+
+## License
+
+Hudscope is licensed under the [MIT License](LICENSE).

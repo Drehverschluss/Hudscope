@@ -1,8 +1,6 @@
-<!-- Logo will be added later:
 <p align="center">
-  <img src="common/src/main/resources/hudscope_logo.png" alt="Hudscope" width="160">
+  <img src="common/src/main/resources/hudscope.png" alt="Hudscope" width="160">
 </p>
--->
 
 <h1 align="center">Hudscope - Combined RPG HUD</h1>
 
@@ -13,100 +11,230 @@
   <img alt="Client-side" src="https://img.shields.io/badge/Side-Client-8a5cc2">
 </p>
 
-> **Work in progress.** Hudscope is in early development. The current version is only the project base and does not change the HUD yet. Everything marked as *planned* below describes where it is going, not what it does today.
+🔮 **One HUD instead of ten.** Hudscope is a client-side NeoForge mod for Minecraft 1.21.1 (Java 21) that replaces the vanilla HUD with one fixed layout inspired by Diablo: a health orb on the left, a mana orb on the right and a belt between them with the hotbar, nine skill slots, armor and level. Mana, spells, cooldowns, roll charges, stamina, class resources and status effects all have their place in that one HUD instead of being spread across the screen by different mods.
 
-Hudscope is a client-side NeoForge mod for Minecraft 1.21.1 (Java 21) that replaces the vanilla HUD with one fixed, Diablo-style layout for RPG modpacks: a health orb on the left, a mana orb on the right and a belt between them that holds the hotbar, nine skill slots and the XP bar. Mana, skills, combat roll charges, stamina, class resources and status effects all live in that one HUD instead of being spread across the screen by different mods.
+I built Hudscope mainly for my modpack [ImmersiveRPG & MineColonies](https://www.curseforge.com/minecraft/modpacks/immersiverpg-minecolonies), but it works in any pack and on its own.
 
-> **Client-side only.** Servers do not need Hudscope, and a server with or without it never shows up as incompatible. Every integration is optional: without the other mods, Hudscope simply leaves their part out.
+> **Client only.** Hudscope is not needed on a server. If it is installed there, it does nothing.
+>
+> **Every integration is optional.** The only requirement is NeoForge. If one of the other mods is missing, its part of the HUD is simply not there.
+>
+> **Read only.** Hudscope shows values the game and the other mods already send to the client. It changes nothing in your world and sends nothing to the server.
+
+- Wiki: [github.com/Drehverschluss/Hudscope/wiki](https://github.com/Drehverschluss/Hudscope/wiki)
+- CurseForge: [curseforge.com/minecraft/mc-mods/hudscope](https://www.curseforge.com/minecraft/mc-mods/hudscope)
+- Bug reports and suggestions: [issue tracker](https://github.com/Drehverschluss/Hudscope/issues)
 
 ## Screenshots
 
-<!-- Screenshots will be added later. -->
+![The whole HUD while casting a fireball](docs/images/hudscope-title.png)
+
+The same scene without and with Hudscope, with the same mods installed:
+
+![Without and with Hudscope](docs/images/before-after.png)
+
+The liquid in the orbs moves, and lost health and spent mana stay bright for a moment:
+
+![Liquid in motion](docs/images/liquid.gif)
+
+| Health orb | Right orb |
+|---|---|
+| ![Health orb: normal, low, absorption, freezing, poison, fatal poison, wither, riding](docs/images/orbs-health.png) | ![Right orb: mana, mana debt, hunger without a mana mod, stamina, exhausted, air](docs/images/orbs-mana.png) |
+
+| Status effects: frame and remaining time | Experience |
+|---|---|
+| ![Six looks of the status effects](docs/images/effects-looks.png) | ![Fill, ring and bar](docs/images/xp-styles.png) |
+
+| Effects beside the orbs (default) | Above the orbs | In the corners |
+|---|---|---|
+| ![Beside the orbs](docs/images/effects-beside-orbs.png) | ![Above the orbs](docs/images/effects-above-orbs.png) | ![In the corners](docs/images/effects-corners.png) |
+
+The config screen shows every change on the real HUD at once:
+
+![Config screen](docs/images/config-screen.png)
 
 ## How it works
 
-Hudscope only reads values that the game and the other mods already send to the client (health, food, armor, effects, mana, spell cooldowns and so on) and draws them in its own layout. It adds no items, blocks or server logic and sends nothing to the server.
+Once per client tick, Hudscope collects the values of the player and of the installed mods into one state; every frame it draws that state in its own HUD layer. The vanilla layers it replaces (hotbar, health, armor, food, air, XP, effects and so on) are wrapped, not removed: with the HUD switched off or in spectator mode, the originals are drawn again. HUD parts of other mods that Hudscope replaces are hidden only while its HUD is on.
 
-The layout is fixed on purpose: the orbs, the belt and the slots are drawn as one piece, sized for a 1080p screen up to GUI scale 4. The orb frames and glass come from textures, while the fill levels, waves and bubbles are drawn in code.
+The liquid in the orbs is drawn by a small shader in whole GUI pixels. If the shader cannot be loaded, the same picture is drawn without it. The belt, frames and slots are textures at their real size, one texture pixel per GUI pixel.
 
-<!-- Details (rendering, which vanilla and mod HUD parts are hidden) will be added later. -->
+Hudscope raises Minecraft's `leftHeight` and `rightHeight`, so the item name, the action bar and displays of other mods that follow these values move above the HUD by themselves. One small optional mixin lifts the chat above the left orb.
+
+Optional mods are only touched from Hudscope's own `compat` classes, which are loaded only when the mod is there. If an integration throws, for example after an update of the other mod, only that integration is switched off; the log has the details, one chat line tells you, and the game goes on.
 
 ## Installation
 
-1. Install NeoForge `21.1` for Minecraft `1.21.1`.
-2. Put `hudscope-neoforge-<version>+1.21.1.jar` into the `mods` folder of the **client**. It is not needed on the server.
-3. Optional: install any of the mods listed under [Mod compatibility](#mod-compatibility); Hudscope picks them up automatically.
+1. Install NeoForge `21.1.265` or newer for Minecraft `1.21.1`.
+2. Put `hudscope-neoforge-0.1.0+1.21.1.jar` into the `mods` folder of your **client**. A server does not need it.
+3. Optional: any of the mods below; Hudscope picks them up automatically.
 
-<!-- Table with tested versions will be added later. -->
+| Mod | Lowest version | What it adds |
+|---|---|---|
+| Spell Engine | `1.10.9` | skill slots, cooldowns, cast bar |
+| RunelessRPG | `0.4.2` | mana orb |
+| Combat Roll | `2.0.6` | roll charges |
+| Paraglider | `21.1.5` | stamina ring |
+| Icarus | `4.8.1` | stamina ring while flying with wings |
+| AppleSkin | `3.0.9` | preview of the food in your hand |
+| Artifacts | `13.2.5` | artifacts on cooldown |
+| JourneyMap | `1.21.1-6.0.10` | effects in the corner make room for the minimap |
+
+These are the versions I tested. NeoForge does not start the game with an older version of one of these mods; update the mod in that case.
 
 ## What it does
 
-Planned building blocks (none of this is in the current version yet):
+### Orbs
 
-- **Health orb** (left, *planned*): fill by health, a golden layer for absorption, the value in the middle. Hunger as a ring in a groove of the orb frame, saturation as a thin inner ring.
-- **Mana orb** (right, *planned*): mana from a mana mod. The ring on its frame shows air under water and stamina otherwise; it turns red while exhausted.
-- **Orb effects** (*planned*): a wave on the surface, rising bubbles, a smooth slosh to the new level, a short trail after damage or spending mana, color changes for poison, wither and freezing, and a pulse at low health.
-- **Belt** (*planned*): nine skill slots above the nine hotbar slots (the skill above slot N uses key N), the XP bar between them, the offhand slot, armor and armor toughness on the upper left, the level medallion on the upper right.
-- **Above the belt** (*planned*): combat roll charges on the left, a cast bar in the middle while casting, and the current class resource on the right while it has stacks.
-- **Status effects** (*planned*): beneficial effects above the health orb, harmful ones above the mana orb, four per row and up to three rows, each with a remaining time bar. The vanilla effect box in the top right corner is hidden.
-- **Without the other mods** (*planned*): without a mana mod the right orb becomes a hunger orb; without Spell Engine there is no skill row and the belt gets lower.
+- **Health orb** (left): health as a moving liquid with the number in the middle, absorption as a golden layer on top. Green with poison, dark green with Fatal Poison (More RPG Library), dark grey with wither, icy while freezing. It pulses at low health.
+- **Hunger** in the groove on the outside of the health orb, with saturation as a yellow line. On a mount it shows the mount's health.
+- **Mana orb** (right): mana from RunelessRPG, red while you are in mana debt, blinking when a spell needs more mana than you have.
+- **Ring of the right orb:** air under water, the stamina of your Icarus wings while flying, otherwise Paraglider's stamina. Red while exhausted, pulsing when it runs low.
+- **Without a mana mod** the right orb shows hunger and saturation.
+
+### Belt
+
+- **Nine skill slots** right above the nine hotbar slots, in Spell Engine's order, with key, cooldown and the spell you are casting highlighted. The frame color tells where a spell comes from: blue = weapon, purple = spell book, gold = relic, silver = armor or set bonus, grey = anything else.
+- **Hotbar and offhand**, both always visible.
+- **Armor** as a shield with its value; armor toughness darkens the shield from below.
+- **Level medallion** with the progress to the next level as a fill or a ring, or a classic XP bar between skills and hotbar.
+- **Combat Roll charges** as arrows with the key for rolling; with more than four charges, a number counts the others.
+- **Without Spell Engine** there is no skill row and the belt is lower.
+
+### Above the belt
+
+![Artifacts, cast bar and class resources above the belt](docs/images/above-the-belt.png)
+
+- **Cast bar** in the color of the spell school, only while casting. Spell Engine's messages ("On Cooldown", "Missing Mana") appear in the same place.
+- **Class resources** to its right: the effect icon with its stacks, gold when full, for example Arcane Charge or Rage.
+- **Artifacts** on cooldown to its left.
+
+### Status effects
+
+Good effects on the left, harmful and neutral ones on the right, each with icon, level and remaining time. They keep their place while they last and blink during their last 10 seconds; "+N" counts the ones that do not fit, and a new effect always gets a place. Choose the position for each side (beside the orb, above it, or in the upper corner), a colored frame, and the time as a bar, a number or not at all.
+
+### Special cases
+
+- **Riding:** the jump bar appears between skills and hotbar.
+- **Creative:** only the belt, without orbs, armor and level.
+- **Spectator:** the vanilla HUD.
+- **Narrow GUI** (less than 474 GUI pixels wide): the whole HUD is drawn one GUI scale smaller, so it always fits and stays sharp.
 
 ## Configuration
 
-<!-- Will be added later. -->
+Open the config screen from the mod list, with `/hudscope config` or with the key *Open settings* (*Options → Controls → Hudscope*, not bound by default). In a world, every change shows on the HUD at once. The file is `config/hudscope/client.json`; `/hudscope reload` or F3+T reads it again.
 
-There is no config yet.
+| Section | Option | Meaning |
+|---|---|---|
+| `hud` | `enabled` | Hudscope replaces the vanilla HUD (default `true`) |
+| `orbs` | `showNumbers` | Numbers on the orbs (default `true`) |
+| `orbs` | `lowHealthPulse` | The health orb pulses at or below this share of your health (default `0.25`, `0` = off) |
+| `orbs` | `damageTrail` | Lost health and spent mana stay bright for a moment (default `true`) |
+| `orbs` | `slosh` | The liquid sloshes when values change, when you turn quickly, jump or land (default `true`) |
+| `belt` | `toughnessFull` | Armor toughness at which the shield is completely dark (default `12`) |
+| `xp` | `style` | `MEDALLION` (default) or `BAR` |
+| `xp` | `medallion` | `FILL` (default) or `RING` |
+| `xp` | `divider` | `ENGRAVED` (default) or `BRONZE` |
+| `skills` | `showKeys` | Key on every skill slot (default `true`) |
+| `skills` | `showCooldownNumbers` | Cooldown as a number (default `true`) |
+| `effects` | `goodPosition`, `badPosition` | `BESIDE_ORB` (default), `ABOVE_ORB` or `SCREEN_CORNER`, for the left and the right side |
+| `effects` | `frame` | `COLORED` (default) or `NONE` |
+| `effects` | `time` | `BAR` (default), `TEXT` or `NONE` |
+| `effects` | `maxRows` | Rows per side (default `3`) |
+| `effects` | `neutralEffectsSide` | `RIGHT` (default) or `LEFT` |
+| `effects` | `showHiddenEffects` | Also show effects without an icon in the vanilla HUD (default `true`) |
+| `effects` | `hiddenEffects` | Effect ids that are never shown |
+| `chat` | `lift` | Lift the chat above the left orb: `AUTO` (default), `ALWAYS` or `NEVER` |
+| `layers` | `hiddenLayers` | Ids of further HUD layers of other mods to hide |
 
 ## Data-driven customization
 
-<!-- Will be added later (planned: the list of class resources, i.e. effect id, max stacks and color, is editable in the config). -->
+Both files are in `config/hudscope/`, so a modpack can ship them as its defaults.
 
-Nothing yet.
+**Class resources:** `class_resources.json` lists the status effects that are shown as class resources. Any effect that stacks through its level works:
+
+```json
+{
+  "classResources": {
+    "entries": [
+      { "effect": "wizards:arcane_charge", "maxStacks": 3, "showDuration": false },
+      { "effect": "berserker_rpg:rage", "maxStacks": 10, "showDuration": true }
+    ]
+  }
+}
+```
+
+`maxStacks` is the number of stacks from which the number is gold, `showDuration` adds the remaining seconds. Effects of mods that are not installed are skipped. The default list covers Wizards, Berserker, Forcemaster, Rogues, Stormcaller and Paladins.
+
+**Hiding other HUD parts:** Hudscope writes the ids of all HUD layers to the log once you have been in a world. Add the ones that are in the way to `layers.hiddenLayers`; they are hidden only while the Hudscope HUD is on.
+
+**Hiding effects:** `effects.hiddenEffects`, for example `["minecraft:night_vision"]`.
 
 ## Mod compatibility
 
-All integrations are planned and optional. Hudscope is built against them as compile-only dependencies and never ships any of them.
+- **Spell Engine:** its spell hotbar and cast bar are replaced. Keys and order stay Spell Engine's own. The row turns dark while the keys go to the hotbar (bypass key or sneaking option).
+- **RunelessRPG:** its mana bar is handed over to Hudscope (from 0.4.3 on through its API).
+- **Combat Roll:** its display is replaced; color, opacity and visibility still follow Combat Roll's config.
+- **Paraglider, Icarus:** the stamina wheel and the stamina bar are replaced by the ring.
+- **AppleSkin:** its overlays are replaced; the preview follows AppleSkin's switches.
+- **Artifacts:** its cooldown display is replaced, with Curios or Accessories.
+- **Farmer's Delight:** its overlays on the vanilla bars are hidden, the effects are shown with the others.
+- **JourneyMap:** effects in the upper corner move beside or below the minimap.
+- **Inventory HUD+:** its effect display is hidden, because Hudscope shows the same.
+- **Miki's Fantasy HUD:** replaces the same HUD. If both are installed, Hudscope's is shown and the log has a warning; remove one of them.
+- **ChatDeck:** the automatic chat lift stays off.
+- **ImmediatelyFast, Iris** (tested with Complementary Unbound + Euphoria Patches): the orbs look the same.
 
-| Mod | What Hudscope takes over (planned) |
-|---|---|
-| Spell Engine | Skill slots, cooldowns and the cast bar; hides Spell Engine's own spell hotbar and cast bar |
-| RunelessRPG | Mana orb, mana debt, blinking when mana runs short; RunelessRPG hands its mana bar over to Hudscope |
-| AppleSkin | Saturation ring and the preview while eating |
-| Combat Roll | Roll charges; hides Combat Roll's own HUD |
-| Paraglider | Stamina in the right ring; hides the stamina wheel at the crosshair |
-| Class mods (Wizards, Berserker, Forcemaster, Rogues, Stormcaller) | Class resources such as Arcane Charge or Rage, read from their status effects |
+### Known limitations
 
-<!-- Tested versions, more integrations and notes on other HUD mods will be added later. -->
+- The layout is fixed: there is no editor to move or resize parts.
+- The HUD follows Minecraft's GUI scale and has no scale of its own.
+- Shader packs and multiplayer servers have only been tested a little.
+- HUD parts of other mods that are drawn at fixed places may overlap; hide them with `hiddenLayers` or move them in their own config.
 
 ## Project layout
 
-The project uses the MultiLoader layout: shared code in `common`, loader-specific code in one module per loader. For now there is only a NeoForge module; a Fabric module can be added later.
+The project uses the MultiLoader layout: shared code in `common`, loader-specific code in one module per loader. There is only a NeoForge module.
 
-| Module | Content |
+| Module / package | Content |
 |---|---|
-| `common` | Shared code and all resources (assets, language files). Compiles against vanilla Minecraft only, no loader classes. `platform/` holds the service interfaces for everything that differs between loaders |
-| `neoforge` | The `@Mod` entry points (`HudscopeNeoForge`, `HudscopeNeoForgeClient`), the NeoForge implementations of the services and `neoforge.mods.toml` |
-| `buildSrc` | Shared Gradle setup of the modules (`multiloader-common`, `multiloader-loader`) |
+| `common` | Shared code and all resources; compiles against vanilla Minecraft only |
+| `common` → `state` | Collects the values once per tick (`HudState`, `StateCollector`) |
+| `common` → `hud` | Layout, scaling and drawing: `orb` (liquid, shader and fallback), `belt`, `effect` |
+| `common` → `compat` | Optional integrations, one package per mod, only used when the mod is installed |
+| `common` → `config`, `screen` | JSON config and config screen |
+| `common` → `mixin` | The optional chat mixin |
+| `neoforge` | Entry points, HUD layers, commands, the NeoForge side of the platform services |
+| `buildSrc` | Shared Gradle setup of the modules |
 
 ## Development
 
-Requires Java 21. Gradle 9.2.1 (wrapper), ModDevGradle, NeoForge 21.1.
+Requires Java 21.
 
-- Optional mods will be compiled against from the Modrinth Maven (`maven.modrinth:*`), so no local jars are needed to build.
-- For the dev runs, every jar in `libs/test/` (git-ignored) is added via `localRuntime`. Put the mod jars you want to test with there.
+- The optional mods are compiled against from the Modrinth Maven and CurseMaven (compile-only). Combat Roll and JourneyMap are read by reflection. No local jars are needed to build.
+- For the dev runs, every jar in `libs/test/` (git-ignored) is added via `localRuntime`. Put the mods you want to test with there.
 
 ```
 ./gradlew build                  # jar in neoforge/build/libs (hudscope-neoforge-<version>+1.21.1.jar)
 ./gradlew :neoforge:runClient    # dev client (game directory run/)
-./gradlew :neoforge:runServer    # dev dedicated server (game directory run/, accept the EULA in run/eula.txt)
+./gradlew :neoforge:runServer    # dev dedicated server (accept the EULA in run/eula.txt on first start)
 ```
 
-<!-- Testing steps will be added later. -->
+### Testing
+
+1. `runClient` without jars in `libs/test/`: flat belt, health orb and hunger orb.
+2. With Spell Engine and Wizards: hold a staff, cast, watch the slots, cooldowns and the cast bar.
+3. With RunelessRPG, Combat Roll and Paraglider: mana orb, roll arrows and stamina ring; their own displays are gone.
+4. `/hudscope config`: switch on the example effects and try positions, frame and time.
+5. GUI scale 2, 3 and 4, a small window, riding, creative and spectator mode.
+6. Turn the HUD off in the config: the vanilla HUD and the displays of the other mods are back.
+7. `runServer`: the server starts, Hudscope does nothing there.
 
 ## License and credits
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). Details on all mods Hudscope works with are in [CREDITS.md](CREDITS.md).
 
+- The look is inspired by the HUD of the Diablo games. Hudscope is not affiliated with Blizzard Entertainment, uses no graphics, fonts or logos of these games, and all trademarks belong to their owners.
+- The roll arrows and the key cap are drawn at runtime from the textures of the installed [Combat Roll](https://www.curseforge.com/minecraft/mc-mods/combat-roll) by Daedelus (GPL-3.0). They are not part of Hudscope.
 - The project is based on the [MultiLoader Template](https://github.com/jaredlll08/MultiLoader-Template) by Jared (CC0-1.0).
-- Hudscope is not affiliated with any of the mods it integrates with.
 - Bug reports and suggestions: [issue tracker](https://github.com/Drehverschluss/Hudscope/issues).

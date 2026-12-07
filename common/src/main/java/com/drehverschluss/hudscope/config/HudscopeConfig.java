@@ -55,20 +55,20 @@ public final class HudscopeConfig {
 
     public static final String EFFECTS_SECTION = "effects";
     public static final ConfigKey.Int MAX_EFFECT_ROWS = new ConfigKey.Int(EFFECTS_SECTION, "maxRows", 3, 1, 8,
-            "Rows of status effects per side, 4 effects per row. If there are more effects, the last place shows how many more (+N).",
+            "Rows of status effects per side: 3 effects per row with frames, 4 without. If there are more effects, the last place shows how many more (+N).",
             "Above the orbs there are only as many rows as fit below the subtitle of the game (but at least 2), beside the orbs at",
-            "most 3. With frames: 3 effects per row and at most 3 rows.");
+            "most 3. With frames at most 3 rows everywhere.");
     public static final ConfigKey.Choice<EffectPosition> GOOD_EFFECTS_POSITION = new ConfigKey.Choice<>(EFFECTS_SECTION, "goodPosition",
-            EffectPosition.ABOVE_ORB,
+            EffectPosition.BESIDE_ORB,
             "Where the effects of the left side (good ones) are. ABOVE_ORB: above the health orb. BESIDE_ORB: to the left of it; if the",
             "screen is too narrow, above it. SCREEN_CORNER: in the upper left corner of the screen.");
     public static final ConfigKey.Choice<EffectPosition> BAD_EFFECTS_POSITION = new ConfigKey.Choice<>(EFFECTS_SECTION, "badPosition",
-            EffectPosition.ABOVE_ORB,
+            EffectPosition.BESIDE_ORB,
             "The same for the effects of the right side (harmful ones): above the mana orb, to the right of it, or in the upper right",
             "corner of the screen (beside or below the minimap of JourneyMap if it is there).");
-    public static final ConfigKey.Choice<EffectFrame> EFFECT_FRAME = new ConfigKey.Choice<>(EFFECTS_SECTION, "frame", EffectFrame.NONE,
+    public static final ConfigKey.Choice<EffectFrame> EFFECT_FRAME = new ConfigKey.Choice<>(EFFECTS_SECTION, "frame", EffectFrame.COLORED,
             "NONE: only the icons. COLORED: a frame around every effect, green for good, red for harmful and grey for neutral ones.");
-    public static final ConfigKey.Choice<EffectTime> EFFECT_TIME = new ConfigKey.Choice<>(EFFECTS_SECTION, "time", EffectTime.TEXT,
+    public static final ConfigKey.Choice<EffectTime> EFFECT_TIME = new ConfigKey.Choice<>(EFFECTS_SECTION, "time", EffectTime.BAR,
             "Remaining time. TEXT: as minutes and seconds below the icon. BAR: a small bar that gets shorter. NONE: not shown.",
             "Effects always blink during their last 10 seconds.");
     public static final ConfigKey.Choice<Side> NEUTRAL_EFFECTS_SIDE = new ConfigKey.Choice<>(EFFECTS_SECTION, "neutralEffectsSide", Side.RIGHT,
