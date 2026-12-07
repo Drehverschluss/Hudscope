@@ -36,6 +36,16 @@ public final class HudscopeConfig {
             "Armor toughness darkens the armor shield from the bottom up. At this armor toughness (and above) the whole",
             "shield is dark (12 = full netherite armor).");
 
+    public static final String XP_SECTION = "xp";
+    public static final ConfigKey.Choice<XpStyle> XP_STYLE = new ConfigKey.Choice<>(XP_SECTION, "style", XpStyle.MEDALLION,
+            "MEDALLION: the level medallion shows the progress to the next level, with a thin divider between the skill slots and the hotbar.",
+            "BAR: a bar between the skill slots and the hotbar, the medallion only shows the level.");
+    public static final ConfigKey.Choice<XpMedallion> XP_MEDALLION = new ConfigKey.Choice<>(XP_SECTION, "medallion", XpMedallion.FILL,
+            "Only with style MEDALLION. RING: a ring that closes clockwise from the top. FILL: the middle of the medallion fills from below.");
+    public static final ConfigKey.Choice<XpDivider> XP_DIVIDER = new ConfigKey.Choice<>(XP_SECTION, "divider", XpDivider.ENGRAVED,
+            "Only with style MEDALLION: the line of the divider. BRONZE: a bright bronze line. ENGRAVED: a dark line cut into the stone.",
+            "Without the skill slots there is no line.");
+
     public static final String SKILLS_SECTION = "skills";
     public static final ConfigKey.Bool SHOW_KEYS = new ConfigKey.Bool(SKILLS_SECTION, "showKeys", true,
             "true: the key of every spell in the lower right corner of its slot.",
@@ -89,11 +99,13 @@ public final class HudscopeConfig {
             List.of(new ConfigSpec.Section(HUD_SECTION, "The HUD itself."),
                     new ConfigSpec.Section(ORBS_SECTION, "The health and mana orbs and their grooves."),
                     new ConfigSpec.Section(BELT_SECTION, "The belt between the orbs."),
+                    new ConfigSpec.Section(XP_SECTION, "The experience: progress to the next level."),
                     new ConfigSpec.Section(SKILLS_SECTION, "The skill slots in the belt (only with Spell Engine)."),
                     new ConfigSpec.Section(EFFECTS_SECTION, "The status effects: good ones left, harmful ones right."),
                     new ConfigSpec.Section(CHAT_SECTION, "The chat."),
                     new ConfigSpec.Section(LAYERS_SECTION, "HUD layers of other mods.")),
-            List.of(ENABLED, SHOW_NUMBERS, LOW_HEALTH_PULSE, DAMAGE_TRAIL, SLOSH, TOUGHNESS_FULL, SHOW_KEYS, SHOW_COOLDOWN_NUMBERS,
+            List.of(ENABLED, SHOW_NUMBERS, LOW_HEALTH_PULSE, DAMAGE_TRAIL, SLOSH, TOUGHNESS_FULL, XP_STYLE, XP_MEDALLION, XP_DIVIDER,
+                    SHOW_KEYS, SHOW_COOLDOWN_NUMBERS,
                     GOOD_EFFECTS_POSITION, BAD_EFFECTS_POSITION, EFFECT_FRAME, EFFECT_TIME, MAX_EFFECT_ROWS, NEUTRAL_EFFECTS_SIDE, SHOW_HIDDEN_EFFECTS,
                     HIDDEN_EFFECTS, CHAT_LIFT, HIDDEN_LAYERS));
 
@@ -130,6 +142,18 @@ public final class HudscopeConfig {
 
     public static int toughnessFull() {
         return values.get(TOUGHNESS_FULL);
+    }
+
+    public static XpStyle xpStyle() {
+        return values.get(XP_STYLE);
+    }
+
+    public static XpMedallion xpMedallion() {
+        return values.get(XP_MEDALLION);
+    }
+
+    public static XpDivider xpDivider() {
+        return values.get(XP_DIVIDER);
     }
 
     public static boolean showKeys() {

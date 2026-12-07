@@ -5,6 +5,7 @@ import com.drehverschluss.hudscope.config.HudscopeConfig;
 import com.drehverschluss.hudscope.config.HudscopeConfigs;
 import com.drehverschluss.hudscope.config.JsonConfigFile;
 import com.drehverschluss.hudscope.hud.Hud;
+import com.drehverschluss.hudscope.hud.belt.XpRenderer;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.ChatFormatting;
@@ -20,8 +21,9 @@ public final class HudscopeClient {
         HudSources.init();
     }
 
-    /** Resources reloaded (F3+T, also once during startup): read the config again. */
+    /** Resources reloaded (F3+T, also once during startup): read the config and the graphics of the medallion again. */
     public static void onResourcesReloaded() {
+        XpRenderer.clearGraphics();
         reload();
     }
 

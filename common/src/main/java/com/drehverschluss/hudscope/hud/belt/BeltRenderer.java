@@ -22,8 +22,8 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * Draws the belt. The 18 slots, the offhand slot and the XP groove are part of the belt graphic; on top come the skills
- * ({@link SkillRenderer}), the fill of the XP groove and the selection frame ({@link #belt}, below the orb frames), the armor
- * shield and the level medallion ({@link #badges}), the items ({@link #items}) and the attack indicator ({@link #attackIndicator}).
+ * ({@link SkillRenderer}), the divider over the XP groove ({@link XpRenderer}) or its fill and the selection frame ({@link #belt}, below
+ * the orb frames), the armor shield and the level medallion ({@link #badges}), the items ({@link #items}) and the attack indicator ({@link #attackIndicator}).
  * All positions come from {@link Layout}, all colours from {@link BeltStyle}.
  */
 public final class BeltRenderer {
@@ -40,16 +40,19 @@ public final class BeltRenderer {
 
     private BeltRenderer() {}
 
-    private static ResourceLocation sprite(String name) {
+    static ResourceLocation sprite(String name) {
         return ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hud/" + name);
     }
 
     // ------------------------------------------------------------------------------------------------ belt
 
-    /** Belt graphic, skills, fill of the XP groove, selection frame. */
+    /** Belt graphic, divider or fill of the XP groove, skills, selection frame. */
     public static void belt(GuiGraphics g, Layout l, HudState s, float partialTick) {
         blend();
         g.blitSprite(l.skillRow() ? BELT : BELT_FLAT, l.beltLeft(), l.beltTop(), Layout.BELT_WIDTH, l.beltHeight());
+        if (XpRenderer.inMedallion() && !s.vehicle().jumpShown()) {
+            XpRenderer.divider(g, l);
+        }
         if (l.skillRow()) {
             SkillRenderer.render(g, l, s.skills(), partialTick);
         }
@@ -59,7 +62,7 @@ public final class BeltRenderer {
         RenderSystem.disableBlend();
     }
 
-    /** XP, or the jump strength while riding a mount that can jump (also in creative, as vanilla). */
+    /** XP ({@code xp.style = BAR}), or the jump strength while riding a mount that can jump (also in creative, as vanilla). */
     private static void groove(GuiGraphics g, Layout l, HudState s) {
         HudState.Vehicle vehicle = s.vehicle();
         if (vehicle.jumpShown()) {
@@ -68,7 +71,7 @@ public final class BeltRenderer {
             } else {
                 grooveFill(g, l, vehicle.jumpScale(), BeltStyle.JUMP_LIGHT, BeltStyle.JUMP);
             }
-        } else if (s.xpShown() && !l.creative()) {
+        } else if (s.xpShown() && !l.creative() && !XpRenderer.inMedallion()) {
             grooveFill(g, l, s.xpProgress(), BeltStyle.XP_LIGHT, BeltStyle.XP);
         }
     }
@@ -98,22 +101,27 @@ public final class BeltRenderer {
         }
         g.blitSprite(MEDALLION, l.medallionX(), l.medallionY(), Layout.MEDALLION_SIZE, Layout.MEDALLION_SIZE);
         RenderSystem.disableBlend();
+        if (XpRenderer.inMedallion()) {
+            XpRenderer.medallion(g, l, s);
+        }
 
         Texts.outlined(g, font, String.valueOf(s.armor()), l.shieldX() + Layout.SHIELD_WIDTH / 2, l.shieldY() + Layout.SHIELD_TEXT_Y, BeltStyle.ARMOR_TEXT);
-        // vanilla hides the level together with the XP bar on a mount that can jump
-        if (!s.vehicle().jumpShown()) {
+        // vanilla hides the level together with the XP bar on a mount that can jump; the medallion keeps both
+        if (XpRenderer.inMedallion() || !s.vehicle().jumpShown()) {
             level(g, font, l, s.xpLevel());
         }
     }
 
     private static void level(GuiGraphics g, Font font, Layout l, int level) {
         String text = String.valueOf(level);
+        int color = XpRenderer.filled() ? BeltStyle.LEVEL_TEXT_FILLED : BeltStyle.LEVEL_TEXT;
+        int outline = XpRenderer.filled() ? BeltStyle.LEVEL_OUTLINE_FILLED : Texts.OUTLINE;
         if (level <= Layout.MEDALLION_MAX_LARGE) {
-            Texts.outlined(g, font, text, l.medallionX() + Layout.MEDALLION_SIZE / 2, l.medallionY() + Layout.MEDALLION_TEXT_Y, BeltStyle.LEVEL_TEXT);
+            Texts.outlined(g, font, text, l.medallionX() + Layout.MEDALLION_SIZE / 2, l.medallionY() + Layout.MEDALLION_TEXT_Y, color, outline);
         } else {
             int x = l.medallionX() + (Layout.MEDALLION_SIZE - PixelFont.width(text)) / 2;
             int y = l.medallionY() + (Layout.MEDALLION_SIZE - PixelFont.HEIGHT) / 2;
-            g.drawManaged(() -> PixelFont.draw(g, text, x, y, BeltStyle.LEVEL_TEXT));
+            g.drawManaged(() -> PixelFont.draw(g, text, x, y, color, outline));
         }
     }
 

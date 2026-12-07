@@ -74,6 +74,12 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative) {
     public static final int XP_WIDTH = 224;
     public static final int XP_HEIGHT = 3;
 
+    // ---- divider over the whole XP groove with its frame (xp.style = MEDALLION)
+    public static final int DIVIDER_X = -115;
+    public static final int DIVIDER_UP = 36;
+    public static final int DIVIDER_WIDTH = 230;
+    public static final int DIVIDER_HEIGHT = 7;
+
     // ---- armor shield 26 x 29 above the offhand slot; same place with the flat belt, where it rises above the belt
     public static final int SHIELD_X = -147;
     public static final int SHIELD_UP = 60;
@@ -91,6 +97,9 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative) {
     public static final int MEDALLION_TEXT_Y = 9;
     /** Highest level in Minecraft's font; three digits only fit between the rings in the {@link PixelFont}. */
     public static final int MEDALLION_MAX_LARGE = 99;
+    /** Fill of the dark middle: 16 rows from y 5 to 20. */
+    public static final int MEDALLION_FILL_ROWS = 16;
+    public static final int MEDALLION_FILL_END = 21;
 
     // ---- combat roll charges (Combat Roll's arrows, 15 x 15): nested into each other in the right column below the medallion,
     // at most 4 (39 px, up to cx + 154). Flat belt: the medallion is there, so they sit in the same column above the belt.
@@ -268,6 +277,14 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative) {
 
     public int xpY() {
         return h - XP_UP;
+    }
+
+    public int dividerX() {
+        return cx + DIVIDER_X;
+    }
+
+    public int dividerY() {
+        return h - DIVIDER_UP;
     }
 
     public int shieldX() {

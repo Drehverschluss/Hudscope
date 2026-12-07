@@ -15,8 +15,13 @@ public final class Texts {
      * out in one draw call. The alpha of the colour also applies to the outline.
      */
     public static void outlined(GuiGraphics g, Font font, String text, int x, int y, int color) {
+        outlined(g, font, text, x, y, color, OUTLINE);
+    }
+
+    /** @param outlineColor its alpha is ignored */
+    public static void outlined(GuiGraphics g, Font font, String text, int x, int y, int color, int outlineColor) {
         int left = x - font.width(text) / 2;
-        int outline = color & 0xFF000000 | OUTLINE & 0xFFFFFF;
+        int outline = color & 0xFF000000 | outlineColor & 0xFFFFFF;
         g.drawManaged(() -> {
             for (int dy = -1; dy <= 1; dy++) {
                 for (int dx = -1; dx <= 1; dx++) {

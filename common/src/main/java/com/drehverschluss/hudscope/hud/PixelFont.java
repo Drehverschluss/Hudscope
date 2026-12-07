@@ -20,7 +20,6 @@ public final class PixelFont {
     public static final char MOUSE_MIDDLE = '';
 
     private static final int MAX_HEIGHT = 7;
-    private static final int OUTLINE = Texts.OUTLINE & 0xFFFFFF;
     /** Pressed button of the mouse symbols. */
     private static final int ACCENT = 0xFF6420;
     private static final char UNKNOWN = '?';
@@ -127,9 +126,14 @@ public final class PixelFont {
      * @param color ARGB, the alpha also applies to the outline and the accent colour
      */
     public static void draw(GuiGraphics g, String text, int x, int y, int color) {
+        draw(g, text, x, y, color, Texts.OUTLINE);
+    }
+
+    /** @param outline its alpha is ignored */
+    public static void draw(GuiGraphics g, String text, int x, int y, int color, int outline) {
         int alpha = color & 0xFF000000;
         for (Run r : shape(text).runs) {
-            int c = r.kind == FILL ? color : alpha | (r.kind == MARK ? ACCENT : OUTLINE);
+            int c = r.kind == FILL ? color : alpha | (r.kind == MARK ? ACCENT : outline & 0xFFFFFF);
             g.fill(x + r.x, y + r.y, x + r.x + r.length, y + r.y + 1, c);
         }
     }

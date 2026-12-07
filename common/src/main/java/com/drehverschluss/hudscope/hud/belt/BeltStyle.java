@@ -16,8 +16,14 @@ public final class BeltStyle {
     public static final int JUMP_COOLDOWN_LIGHT = 0xFF8A2A72;
     public static final int JUMP_COOLDOWN = 0xFF5E1450;
 
+    /** Mixed into the XP in the medallion when XP come in. */
+    public static final int XP_FLASH = 0xFFFFFFFF;
+
     // ---- numbers
     public static final int LEVEL_TEXT = 0xFF80FF20;
+    /** The level on the green fill of the medallion ({@code xp.medallion = FILL}). */
+    public static final int LEVEL_TEXT_FILLED = 0xFFFFFFFF;
+    public static final int LEVEL_OUTLINE_FILLED = 0xFF0C080A;
     public static final int ARMOR_TEXT = 0xFFFFFFFF;
 
     // ---- skill slots
