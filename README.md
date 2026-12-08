@@ -66,7 +66,7 @@ Optional mods are only touched from Hudscope's own `compat` classes, which are l
 ## Installation
 
 1. Install NeoForge `21.1.265` or newer for Minecraft `1.21.1`.
-2. Put `hudscope-neoforge-0.1.1+1.21.1.jar` into the `mods` folder of your **client**. A server does not need it.
+2. Put `hudscope-neoforge-0.1.2+1.21.1.jar` into the `mods` folder of your **client**. A server does not need it.
 3. Optional: any of the mods below; Hudscope picks them up automatically.
 
 | Mod | Lowest version | What it adds |

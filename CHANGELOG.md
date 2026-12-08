@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2 – Whole numbers for mana
+
+- The mana orb now shows whole numbers only. Current and maximum mana are both rounded down, so a full orb with 112.5 maximum mana reads 112/112 instead of 112/112.5.
+
 ## 0.1.1 – Hotbar slots and RarityCore
 
 - The hotbar and offhand slots are now 18 x 18 on the inside, so every item sits exactly in the middle with one pixel of space around it. The offhand slot looks like the hotbar slots, and the selection frame fits the new size.

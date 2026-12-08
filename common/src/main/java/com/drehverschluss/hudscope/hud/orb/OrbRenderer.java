@@ -11,8 +11,6 @@ import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -400,15 +398,23 @@ public final class OrbRenderer {
         centered(g, font, right, l.rightOrbX(), l.orbY() - 3, OrbStyle.TEXT);
     }
 
-    /** The number like RunelessRPG writes it at its own bar: rounded down, from 1000 on shortened ("1.2k", "15k"). */
+    /**
+     * Whole numbers only: current and maximum are both rounded down, so a full orb shows "112/112" with 112.5 maximum mana.
+     * From 1000 on they are shortened ("1.2k", "15k"). The current mana reads like at RunelessRPG's own bar; that bar shows
+     * the maximum with decimals. In debt (red orb) the number is never above -1.
+     */
     static String manaText(HudState.Mana mana) {
-        double current = mana.current() * mana.displayFactor();
-        double max = mana.max() * mana.displayFactor();
-        return shortNumber(current) + "/" + (max < 1000 ? twoDecimals(max) : shortNumber(max));
+        long current = wholeMana(mana.current() * mana.displayFactor());
+        long max = wholeMana(mana.max() * mana.displayFactor());
+        return shortNumber(mana.current() < 0f ? Math.min(current, -1) : current) + "/" + shortNumber(max);
     }
 
-    private static String shortNumber(double value) {
-        long n = (long) Math.floor(value);
+    /** Rounded down; the tolerance keeps 111.99999 (floating point error) at 112. */
+    private static long wholeMana(double value) {
+        return (long) Math.floor(value + 0.001);
+    }
+
+    private static String shortNumber(long n) {
         long amount = Math.abs(n);
         String sign = n < 0 ? "-" : "";
         if (amount < 1000) {
@@ -416,11 +422,6 @@ public final class OrbRenderer {
         }
         long tenths = amount / 100;
         return sign + amount / 1000 + (amount < 10_000 && tenths % 10 != 0 ? "." + tenths % 10 : "") + "k";
-    }
-
-    /** At most two decimals, none if they are 0. */
-    private static String twoDecimals(double value) {
-        return BigDecimal.valueOf(value).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
     }
 
     /**
