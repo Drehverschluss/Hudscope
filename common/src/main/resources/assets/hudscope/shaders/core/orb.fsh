@@ -13,7 +13,7 @@
 in vec2 texCoord0;
 
 uniform float Columns[165]; // edges of the layers per column, four rows packed in each value (Liquid.columns)
-uniform float Bubbles[9];   // column + 64 * row + 4096 * kind (Bubbles.packed), 0 = none
+uniform float Bubbles[16];  // column + 64 * row + 4096 * kind (Bubbles.packed), 0 = none
 uniform vec4 Spot;          // bright spot: x column, y row, z half width, w half height
 uniform vec4 Fx;            // x pulse 0-1, y flash 0-1, z side (-1 left orb, +1 right orb), w preview 0-1
 uniform vec4 Groove;        // x end angle of the fill in degrees (0 = empty), y end angle of the inner line, z pulse 0-1
@@ -32,6 +32,12 @@ uniform vec4 Cold;         // body temperature (Cold Sweat): x rime 0-1, y ice c
 uniform vec4 Flash;        // flash when the temperature hurts: rgb colour, a strength 0-1
 uniform vec4 ColorFrost;   // rime, crystals, lower edge of the ice lid
 uniform vec4 ColorIce;     // ice lid, tips of the crystals, cracks (darker)
+uniform vec4 Heat;         // body temperature: x glowing rim 0-1, y soot and embers 0-1, z whole glass sooted 0-1, w glow pulse 0-1
+uniform vec2 Boil;         // x steam in the empty glass (0-120, a whole number), y step of the flicker (0-4095, a whole number)
+uniform vec4 ColorSoot;
+uniform vec4 ColorEmber;
+uniform vec4 ColorEmberHot;
+uniform vec4 ColorSteam;
 
 out vec4 fragColor;
 
@@ -67,6 +73,9 @@ vec3 body(int cx, int row, int front, int ring) {
 vec3 bubble(vec3 col, int dx, int dy, int kind, bool inLiquid, bool inGold, vec3 gloss) {
     int ax = abs(dx);
     if (ax > 3 || abs(dy) > 3) return col;
+    if (kind >= 9) { // a splash above the boiling surface: one drop, with a second pixel above it while it falls
+        return dx == 0 && (dy == 0 || (kind == 10 && dy == 1)) ? mix(col, gloss, 0.8) : col;
+    }
     if (kind >= 7) {
         bool drop = kind == 7 ? (ax == 2 && dy == 0) || (ax == 1 && dy == 2) : (ax == 3 && dy == 0) || (ax == 2 && dy == 2) || (ax == 0 && dy == 3);
         return drop ? mix(col, gloss, 0.75) : col;
@@ -120,8 +129,13 @@ int band(float d2) {
     return 8;
 }
 
-// Cold: ice lid at the top (frozen health), rime and crystals from the glass inwards, frost over the whole glass. Then the flash.
-vec3 cold(vec3 col, int cx, int cy, int row, float d2, bool filled) {
+// Seed of the patterns in the glass: the right orb gets other ones, not mirrored. 0 on the left orb (its patterns of phase 13).
+ivec2 seedOf() {
+    return Fx.z > 0.0 ? ivec2(41, 23) : ivec2(0, 0);
+}
+
+// Cold: ice lid at the top (frozen health), rime and crystals from the glass inwards, frost over the whole glass.
+vec3 cold(vec3 col, int cx, int cy, int row, int e, bool filled, ivec2 s) {
     if (Cold.w >= 0.0 && row >= int(Cold.w)) {
         col = mix(col, ColorIce.rgb, filled ? 0.55 : 0.38);
         if (row == int(Cold.w)) {
@@ -130,23 +144,60 @@ vec3 cold(vec3 col, int cx, int cy, int row, float d2, bool filled) {
             col = mix(col, ColorIce.rgb * 0.55, 0.6);
         }
     }
-    int e = band(d2);
     if (Cold.y > 0.0) {
-        float reach = Cold.y * float(1 + hash8((cx + 64) >> 1, (cy + 64) >> 1) % 7);
+        float reach = Cold.y * float(1 + hash8((cx + s.x + 64) >> 1, (cy + s.y + 64) >> 1) % 7);
         if (float(e) < reach) {
             col = float(e) >= reach - 1.0 ? mix(col, ColorIce.rgb, 0.6) : mix(col, ColorFrost.rgb, 0.75);
         }
     }
-    if (e == 0 && Cold.x > 0.0 && float(hash8(cx, cy)) < 255.0 * Cold.x) {
+    if (e == 0 && Cold.x > 0.0 && float(hash8(cx + s.x, cy + s.y)) < 255.0 * Cold.x) {
         col = mix(col, ColorFrost.rgb, 0.8);
     }
     if (Cold.z > 0.0) {
         col = mix(col, ColorFrost.rgb, 0.15 * Cold.z);
-        if (float(hash8(cx + 17, cy + 5)) < 16.0 * Cold.z) {
+        if (float(hash8(cx + 17 + s.x, cy + 5 + s.y)) < 16.0 * Cold.z) {
             col = mix(col, ColorFrost.rgb, 0.7);
         }
     }
-    return mix(col, Flash.rgb, 0.55 * Flash.a);
+    return col;
+}
+
+// Heat: soot with flickering embers from the glass inwards, a glowing rim at the glass, the whole glass sooted with glowing cracks
+// (diagonal pixel lines in pieces, in the outer 8 px),
+// steam in the empty glass just above the liquid (surface = first empty row of this column).
+vec3 heat(vec3 col, int cx, int cy, int row, int e, bool filled, int surface, ivec2 s) {
+    int hx = cx + s.x;
+    int hy = cy + s.y;
+    int step = int(Boil.y);
+    if (Heat.y > 0.0) {
+        float reach = Heat.y * float(1 + hash8((hx + 64) >> 1, (hy + 96) >> 1) % 7);
+        if (float(e) < reach) {
+            bool tip = float(e) >= reach - 1.0;
+            col = tip ? mix(col, mix(ColorSoot.rgb, ColorEmber.rgb, 0.25), 0.7) : mix(col, ColorSoot.rgb, 0.85);
+            int h = hash8(hx + 3, hy + 11);
+            if (h < 36) {
+                int f = hash8(hx + 2 * hy + 64, step + h) & 3;
+                col = f == 0 ? mix(col, ColorEmber.rgb, 0.35) : f == 3 ? mix(col, ColorEmberHot.rgb, 0.9) : mix(col, ColorEmber.rgb, 0.85);
+            }
+        }
+    }
+    if (e == 0 && Heat.x > 0.0 && float(hash8(hx + 5, hy + 9)) < 255.0 * Heat.x) {
+        col = mix(col, ColorEmber.rgb, 0.45 + 0.4 * Heat.w);
+    }
+    if (Heat.z > 0.0) {
+        col = mix(col, mix(ColorSoot.rgb, ColorEmber.rgb, 0.12), 0.38 * Heat.z);
+        if (float(hash8(hx + 29, hy + 13)) < 7.0 * Heat.z) {
+            col = mix(col, ColorEmber.rgb, 0.75);
+        } else if (e < 8 && ((hx + hy + 300) % 11 == 0 || (hx - hy + 300) % 13 == 0) && hash8((hx + 64) >> 2, (hy + 64) >> 2) < 90) {
+            col = mix(col, mix(ColorEmber.rgb, ColorEmberHot.rgb, Heat.w), 0.85 * Heat.z);
+        }
+    }
+    int steam = int(Boil.x);
+    int above = row - surface;
+    if (steam > 0 && !filled && above < 14 && hash8((hx + 64) >> 1, (hy + step + 64) >> 1) < steam * (14 - above) / 14) {
+        col = mix(col, ColorSteam.rgb, 0.3);
+    }
+    return col;
 }
 
 vec3 liquid(vec2 c, float d2) {
@@ -200,12 +251,16 @@ vec3 liquid(vec2 c, float d2) {
         col = mix(col, ColorLine.rgb, Fx.w);
     }
     vec3 gloss = mix(ColorSurface.rgb, WHITE, 0.72);
-    for (int i = 0; i < 9; i++) {
+    for (int i = 0; i < 16; i++) {
         if (Bubbles[i] > 0.0) {
             col = bubble(col, column - part(Bubbles[i], 0), row - part(Bubbles[i], 1), part(Bubbles[i], 2), row < goldBack, hasGold && row >= lifeFront, gloss);
         }
     }
-    col = cold(col, cx, int(c.y), row, d2, row < goldBack);
+    ivec2 s = seedOf();
+    int e2 = band(d2);
+    col = cold(col, cx, int(c.y), row, e2, row < goldBack, s);
+    col = heat(col, cx, int(c.y), row, e2, row < goldBack, goldBack, s);
+    col = mix(col, Flash.rgb, 0.55 * Flash.a);
     return mix(col, gloss, glossAt(cx, -int(c.y)));
 }
 

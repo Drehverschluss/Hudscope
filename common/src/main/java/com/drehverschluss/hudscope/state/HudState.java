@@ -239,6 +239,8 @@ public record HudState(
      * @param present      a temperature mod delivers values
      * @param body         body temperature, smoothed like the temperature mod does it for its own icon (-150 to 150, ±100 hurts)
      * @param freeze       strength 0-1 of the frozen health (Cold Sweat's {@code freeze_hearts})
+     * @param scorch       strength 0-1 of the heat (Cold Sweat's {@code heat_vignette}, default +50 to +100), -1: the mod has no such
+     *                     effect (then a fixed range)
      * @param frozen       health points that cannot be healed right now (the top of the maximum health)
      * @param showFrozen   the temperature mod shows the frozen health ("Show Frozen Health")
      * @param bobbing      its icons shake when it is dangerous ("Icon Bobbing")
@@ -256,18 +258,19 @@ public record HudState(
      * @param coldHitAt    last damage from cold, in {@code Util.getMillis()}, 0 = none
      * @param heatHitAt    last damage from heat, the same
      */
-    public record Temperature(boolean present, float body, float freeze, int frozen, boolean showFrozen, boolean bobbing,
+    public record Temperature(boolean present, float body, float freeze, float scorch, int frozen, boolean showFrozen, boolean bobbing,
                               boolean thermometer, float world, boolean celsius, int offset, int severity, int worldColor,
                               boolean icon, boolean readout, boolean gauge, boolean highContrast, boolean itemNameUp,
                               long coldHitAt, long heatHitAt) {
-        public static final Temperature ABSENT = new Temperature(false, 0, 0, 0, false, false, false, 0, false, 0, 0, 0, false, false, false, false,
+        public static final Temperature ABSENT = new Temperature(false, 0, 0, -1, 0, false, false, false, 0, false, 0, 0, 0, false, false, false, false,
                 false, 0, 0);
 
         Temperature blend(Temperature to, float k) {
             if (present != to.present || !to.present) {
                 return to;
             }
-            return new Temperature(true, body + (to.body - body) * k, freeze + (to.freeze - freeze) * k, to.frozen, to.showFrozen, to.bobbing,
+            return new Temperature(true, body + (to.body - body) * k, freeze + (to.freeze - freeze) * k,
+                    scorch < 0 || to.scorch < 0 ? to.scorch : scorch + (to.scorch - scorch) * k, to.frozen, to.showFrozen, to.bobbing,
                     to.thermometer, world + (to.world - world) * k, to.celsius, to.offset, to.severity, to.worldColor, to.icon, to.readout, to.gauge,
                     to.highContrast, to.itemNameUp, to.coldHitAt, to.heatHitAt);
         }

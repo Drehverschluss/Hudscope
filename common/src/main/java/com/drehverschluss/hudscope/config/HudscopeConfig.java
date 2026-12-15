@@ -88,9 +88,16 @@ public final class HudscopeConfig {
     public static final ConfigKey.Bool TEMPERATURE_ENABLED = new ConfigKey.Bool(TEMPERATURE_SECTION, "enabled", true,
             "Only with Cold Sweat. true: Hudscope shows the body temperature itself and hides Cold Sweat's temperature icons at the",
             "hotbar; its food effects in the corner move above the HUD if they would be under it. false: Cold Sweat's own displays stay.");
-    public static final ConfigKey.Bool TEMPERATURE_ORB_EFFECTS = new ConfigKey.Bool(TEMPERATURE_SECTION, "orbEffects", true,
-            "Cold: rime and ice crystals grow in the health orb, and the frozen health that cannot heal (Cold Sweat's frozen hearts)",
-            "is a lid of ice at its top. Heat: the liquid simmers and boils, steam rises. Both flash when the temperature hurts.");
+    public static final ConfigKey.Choice<OrbEffects> TEMPERATURE_ORB_EFFECTS = new ConfigKey.Choice<>(TEMPERATURE_SECTION, "orbEffects",
+            OrbEffects.BOTH,
+            "Ice and heat in the glass of the orbs. Cold: rime and ice crystals grow, at the damage threshold the whole glass frosts over.",
+            "Heat: a glowing rim, soot and embers grow, the liquid boils, steam rises, at the damage threshold the glass is sooted with",
+            "glowing cracks. The frames get frost, icicles, soot and glowing edges. BOTH: both orbs. HEALTH: only the health orb.",
+            "OFF: none. Only the health orb shows the frozen health that cannot heal (Cold Sweat's frozen hearts) as a lid of ice at",
+            "its top and flashes when the temperature hurts.");
+    public static final ConfigKey.Bool TEMPERATURE_BELT_EFFECTS = new ConfigKey.Bool(TEMPERATURE_SECTION, "beltEffects", true,
+            "Frost and icicles, or soot, glow and lines of lava creep from the orbs onto the belt; the colder or hotter, the further, until they nearly",
+            "meet in the middle. Each half follows its orb (see orbEffects).");
     public static final ConfigKey.Bool TEMPERATURE_INDICATOR = new ConfigKey.Bool(TEMPERATURE_SECTION, "indicator", true,
             "Cold Sweat's body temperature icon at the left end of the line above the belt. With a thermometer also the body",
             "temperature and the temperature around you as numbers. Cold Sweat's switches for its icon, readout and gauge apply.");
@@ -118,7 +125,7 @@ public final class HudscopeConfig {
             List.of(ENABLED, SHOW_NUMBERS, LOW_HEALTH_PULSE, DAMAGE_TRAIL, SLOSH, TOUGHNESS_FULL, XP_STYLE, XP_MEDALLION, XP_DIVIDER,
                     SHOW_KEYS, SHOW_COOLDOWN_NUMBERS,
                     GOOD_EFFECTS_POSITION, BAD_EFFECTS_POSITION, EFFECT_FRAME, EFFECT_TIME, MAX_EFFECT_ROWS, NEUTRAL_EFFECTS_SIDE, SHOW_HIDDEN_EFFECTS,
-                    HIDDEN_EFFECTS, TEMPERATURE_ENABLED, TEMPERATURE_ORB_EFFECTS, TEMPERATURE_INDICATOR, CHAT_LIFT, HIDDEN_LAYERS));
+                    HIDDEN_EFFECTS, TEMPERATURE_ENABLED, TEMPERATURE_ORB_EFFECTS, TEMPERATURE_BELT_EFFECTS, TEMPERATURE_INDICATOR, CHAT_LIFT, HIDDEN_LAYERS));
 
     private static final JsonConfigFile FILE = new JsonConfigFile(SPEC);
     private static final List<Runnable> CHANGE_LISTENERS = new ArrayList<>();
@@ -214,8 +221,13 @@ public final class HudscopeConfig {
         return values.get(TEMPERATURE_ENABLED);
     }
 
-    public static boolean temperatureOrbEffects() {
-        return values.get(TEMPERATURE_ENABLED) && values.get(TEMPERATURE_ORB_EFFECTS);
+    /** Which orbs show the temperature; OFF while the whole integration is off. */
+    public static OrbEffects temperatureOrbEffects() {
+        return values.get(TEMPERATURE_ENABLED) ? values.get(TEMPERATURE_ORB_EFFECTS) : OrbEffects.OFF;
+    }
+
+    public static boolean temperatureBeltEffects() {
+        return values.get(TEMPERATURE_ENABLED) && values.get(TEMPERATURE_BELT_EFFECTS);
     }
 
     public static boolean temperatureIndicator() {

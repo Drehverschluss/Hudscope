@@ -6,7 +6,7 @@ Hudscope by Drehverschluss, licensed under the [MIT License](LICENSE). The licen
 
 ## Assets
 
-- The textures of the HUD (orb frame, belt, slots, shield, medallion, cast bar, effect frame) and the mod logo were made for Hudscope. The frame and magnifying glass of the logo are the same as in the logos of my mods Perilscope, Gearscope, Packscope and Statscope, so they belong together.
+- The textures of the HUD (orb frame, belt, slots, shield, medallion, cast bar, effect frame, the frost, icicles, soot and glow on the frames and the belt) and the mod logo were made for Hudscope. The frame and magnifying glass of the logo are the same as in the logos of my mods Perilscope, Gearscope, Packscope and Statscope, so they belong together.
 - The small numbers and key names are drawn with a pixel font in Hudscope's own code.
 - Hudscope ships no textures, fonts, sounds or other files of other mods, resource packs or games. Icons of spells, effects and items come from the game and the installed mods at runtime.
 
@@ -36,7 +36,7 @@ All of them are optional. Hudscope is compiled against some of them (`compileOnl
 | Icarus | Cammie, Up | Icarus license (`LICENSE_icarus.md` in its jar) | stamina of the wings |
 | AppleSkin | squeek | The Unlicense | food values and health of the food in your hand, its display switches |
 | Artifacts | ochotonida | MIT | worn artifacts on cooldown |
-| Cold Sweat | iMikul, chubbymomo, skinnymomo | GPL-3 | body and world temperature, frozen health, thermometer, its HUD switches; icon textures at runtime |
+| Cold Sweat | iMikul, chubbymomo, skinnymomo | GPL-3 | body and world temperature, frozen health, strength of the heat haze, thermometer, cold and heat damage, its HUD switches; icon textures at runtime |
 | JourneyMap | Techbrew, Mysticdrew | All Rights Reserved | position of the minimap |
 | RarityCore | Yanbwe | GPL-3.0 | nothing; its own code draws the rarity backgrounds in the size of the hotbar slots |
 | Farmer's Delight | vectorwing | MIT | nothing; its overlays are hidden (layer ids) |

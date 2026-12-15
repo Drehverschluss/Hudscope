@@ -19,10 +19,11 @@ package com.drehverschluss.hudscope.hud.orb;
  * @param grooveFill    colour of the groove fill
  * @param grooveLine    colour of the inner line of the groove
  * @param cold          ice from the body temperature and the flash when it hurts
+ * @param heat          glowing rim, soot, embers and steam from the body temperature
  */
 record OrbView(float[] columns, float[] bubbles, float[] spot, float pulse, float flash, int side,
                float grooveEnd, float grooveLineEnd, float groovePulse, Preview preview,
-               OrbStyle style, int lineColor, int grooveFill, int grooveLine, Cold cold) {
+               OrbStyle style, int lineColor, int grooveFill, int grooveLine, Cold cold, Heat heat) {
     /**
      * Ice and flash of the body temperature (Cold Sweat); the boiling is in the bubbles, the steam above the frame.
      *
@@ -35,6 +36,20 @@ record OrbView(float[] columns, float[] bubbles, float[] spot, float pulse, floa
      */
     record Cold(float rime, float crystals, float frost, int deck, float flash, int flashColor) {
         static final Cold NONE = new Cold(0f, 0f, 0f, -1, 0f, 0xFFFFFFFF);
+    }
+
+    /**
+     * Heat of the body temperature (Cold Sweat) in the glass; the boiling is in the bubbles, the steam above the frame.
+     *
+     * @param rim      0-1, share of the outermost ring of the liquid that glows
+     * @param soot     0-1, how far soot and embers have grown from the glass inwards (up to 7 px)
+     * @param scorched 0-1, the whole glass sooted with embers and glowing cracks
+     * @param pulse    0-1, slow glow of the rim and the cracks
+     * @param steam    0-1, steam in the empty glass above the liquid
+     * @param step     changes a few times a second: the embers flicker, the steam rises (0-4095)
+     */
+    record Heat(float rim, float soot, float scorched, float pulse, float steam, int step) {
+        static final Heat NONE = new Heat(0f, 0f, 0f, 0f, 0f, 0);
     }
 
     /**

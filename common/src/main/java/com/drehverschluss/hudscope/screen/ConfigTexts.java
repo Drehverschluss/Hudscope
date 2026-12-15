@@ -6,6 +6,7 @@ import com.drehverschluss.hudscope.config.ConfigKey;
 import com.drehverschluss.hudscope.config.ConfigSpec;
 import com.drehverschluss.hudscope.config.ConfigValues;
 import com.drehverschluss.hudscope.config.HudscopeConfig;
+import com.drehverschluss.hudscope.config.OrbEffects;
 import com.drehverschluss.hudscope.config.XpStyle;
 import com.drehverschluss.hudscope.hud.Hud;
 import java.math.BigDecimal;
@@ -104,6 +105,9 @@ final class ConfigTexts {
             }
             if (key != HudscopeConfig.TEMPERATURE_ENABLED && !values.get(HudscopeConfig.TEMPERATURE_ENABLED)) {
                 return text("inactive.temperature", name(HudscopeConfig.TEMPERATURE_ENABLED));
+            }
+            if (key == HudscopeConfig.TEMPERATURE_BELT_EFFECTS && values.get(HudscopeConfig.TEMPERATURE_ORB_EFFECTS) == OrbEffects.OFF) {
+                return text("inactive.orbEffects", name(HudscopeConfig.TEMPERATURE_ORB_EFFECTS), choice(OrbEffects.OFF));
             }
         }
         return null;

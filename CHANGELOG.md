@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0 – Cold Sweat
+
+- Cold Sweat support (optional, 2.4.5 or newer). Both orbs show your body temperature in their glass. When you get cold, rime grows at the rim, ice crystals spread with the strength of Cold Sweat's frozen hearts, and at the damage threshold the whole glass frosts over. When you get hot, a glowing rim appears, soot and flickering embers grow inwards, the liquid boils with bigger bubbles, splashes and steam, and at the damage threshold the glass is sooted with glowing cracks.
+- The orb frames get frost and icicles or soot and glowing edges that break open into cracks of lava. Frost, icicles, soot and lava lines creep onto the belt: the colder or hotter you are, the further, until they nearly meet in the middle.
+- Frozen health from Cold Sweat is shown as an ice lid at the top of the health orb. It starts exactly where healing stops and follows Cold Sweat's "Show Frozen Health" switch.
+- The health orb flashes when you take cold or heat damage. The colder you are, the more sluggish the liquid in both orbs gets; at the damage threshold it stands completely still, as if frozen.
+- A small temperature readout sits to the left above the belt, with Cold Sweat's own icons and switches. With a thermometer it also shows your body temperature and the temperature around you in °C or °F. In creative mode it shows the temperature around you, like Cold Sweat does there.
+- Cold Sweat's temperature icons at the hotbar are hidden while the Hudscope HUD is on. Its screen effects keep working, its food effects panel moves above the right orb when needed, and the item name sits right with Cold Sweat's custom hotbar layout.
+- New config section "temperature": switch the whole integration, choose which orbs show the temperature (both, only the health orb or none), switch the effects on the belt and the readout.
+
 ## 0.1.3 – Belt in small mod sets
 
 - Fixed: in some small mod sets the belt was drawn as the purple and black missing texture. Minecraft silently left it out of its GUI texture atlas, depending on the GUI textures of the other installed mods. The belt, the cast bar frame and the XP dividers are now separate textures outside that atlas, so they always load and look exactly as before. Resource packs that replace them now find them in `assets/hudscope/textures/gui/hud/` instead of `textures/gui/sprites/hud/`.

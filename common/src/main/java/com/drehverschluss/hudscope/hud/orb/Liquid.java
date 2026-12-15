@@ -15,6 +15,9 @@ final class Liquid {
     private static final float[] WAVE_HEIGHT = {0.46f, 0.32f, 0.2f};
     /** Phase between the back and the front edge. */
     private static final double[] WAVE_DEPTH = {0.5, 0.9, 1.3};
+    /** While boiling (heat 1) the waves are this much higher and run this much faster. */
+    private static final float BOIL_HEIGHT = 1.6f;
+    private static final double BOIL_SPEED = 1.5;
     /** The liquid line stays this far below the top, where the glass is wide enough to see it. */
     private static final float LINE_MAX = 52f;
 
@@ -53,12 +56,13 @@ final class Liquid {
      * Levels of one frame in rows from the bottom (0-55); 0 = not there.
      *
      * @param deck  lowest row of the ice lid (body temperature): above it the liquid is ice, flat and without bubbles; -1 = none
-     * @param shake the liquid below the lid is one row higher in this frame (shivering), 0 or 1
+     * @param still 0-1, the cold makes the liquid sluggish: fewer and lower waves, less slosh, fewer and slower bubbles; 1 = it stands
+     *              completely still (bubbles that are there stay where they are, like frozen in)
      * @param heat  0-1, simmering and boiling: more, faster and shorter-lived bubbles
      */
-    record Levels(float liquid, float gold, float trail, float line, float preview, float previewLine, int deck, int shake, float heat) {
+    record Levels(float liquid, float gold, float trail, float line, float preview, float previewLine, int deck, float still, float heat) {
         Levels(float liquid, float gold, float trail, float line, float preview, float previewLine) {
-            this(liquid, gold, trail, line, preview, previewLine, -1, 0, 0f);
+            this(liquid, gold, trail, line, preview, previewLine, -1, 0f, 0f);
         }
     }
 
@@ -69,16 +73,16 @@ final class Liquid {
      * @param dt      since the last frame
      */
     void update(double seconds, float dt, Levels l) {
-        waves(seconds * pace, dt);
-        float tilt = slosh.tilt();
-        float bounce = slosh.bounce();
+        float move = 1f - Math.max(0f, Math.min(1f, l.still()));
+        waves(seconds * pace, dt * move, l.heat(), move);
+        float tilt = slosh.tilt() * move;
+        float bounce = slosh.bounce() * move;
         deck = l.deck();
-        shake = l.shake();
         surface(life, l.liquid(), tilt, bounce);
         layer(gold, l.gold(), life, tilt, bounce);
         layer(trail, l.trail(), gold, tilt, bounce);
         layer(preview, l.preview(), gold, tilt, bounce);
-        bubbles.update(dt, gold, l.heat(), deck);
+        bubbles.update(dt * move, gold, l.heat(), deck, move);
         pack(l);
 
         float level = l.gold();
@@ -89,13 +93,15 @@ final class Liquid {
         spot[3] = Math.round(height);
     }
 
-    private void waves(double time, float dt) {
-        float strength = (0.85f + 0.3f * Noise.smooth(seed + 4, time * 0.35)) * (1f + 0.8f * slosh.unrest());
+    /** @param move 1 = normal, 0 = standing still (cold): the waves flatten out, and with {@code dt} scaled by it they also stop running */
+    private void waves(double time, float dt, float heat, float move) {
+        float strength = (0.85f + 0.3f * Noise.smooth(seed + 4, time * 0.35)) * (1f + 0.8f * slosh.unrest()) * (1f + BOIL_HEIGHT * heat) * move;
+        double speed = 1 + BOIL_SPEED * heat;
         java.util.Arrays.fill(waves, 0f);
         java.util.Arrays.fill(wavesFront, 0f);
         for (int w = 0; w < WAVE_LENGTH.length; w++) {
             // the speed drifts a little, so the three waves never meet the same way again
-            phase[w] = (phase[w] + dt * pace * WAVE_SPEED[w] * (1 + 0.35 * Noise.smooth(seed + 10 + w, time * 0.21))) % (2 * Math.PI);
+            phase[w] = (phase[w] + dt * pace * speed * WAVE_SPEED[w] * (1 + 0.35 * Noise.smooth(seed + 10 + w, time * 0.21))) % (2 * Math.PI);
             double k = 2 * Math.PI / WAVE_LENGTH[w];
             float height = WAVE_HEIGHT[w] * strength;
             for (int i = 0; i < ROWS; i++) {
@@ -115,11 +121,10 @@ final class Liquid {
     }
 
     private int deck = -1;
-    private int shake;
 
     /**
-     * One surface. With an ice lid: a surface in the lid is frozen (flat, no waves, no slosh); one below it moves, shakes while
-     * shivering and never reaches into the lid.
+     * One surface. With an ice lid: a surface in the lid is frozen (flat, no waves, no slosh); one below it moves and never reaches into
+     * the lid.
      */
     private void surface(LiquidSurface s, float level, float tilt, float bounce) {
         if (deck < 0) {
@@ -127,7 +132,7 @@ final class Liquid {
         } else if (level >= deck) {
             s.update(level, CALM, CALM, 0f, 0f);
         } else {
-            s.update(Math.min(deck, level + shake), waves, wavesFront, tilt, bounce);
+            s.update(Math.min(deck, level), waves, wavesFront, tilt, bounce);
             s.below(deck);
         }
     }

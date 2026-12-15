@@ -33,7 +33,7 @@ public final class ColdSweatSource implements TemperatureSource {
     private static final int SYNC_TICKS = 10;
 
     /** Values of one tick as Cold Sweat has them; the world temperature already in the unit of the player. */
-    record Raw(double body, double world, double freezingPoint, double burningPoint, double freeze, double frozenShare, boolean thermometer,
+    record Raw(double body, double world, double freezingPoint, double burningPoint, double freeze, double scorch, double frozenShare, boolean thermometer,
                boolean celsius, int offset, double smoothing, boolean showFrozen, boolean bobbing, boolean icon, boolean readout, boolean gauge,
                boolean highContrast, boolean itemNameUp) {}
 
@@ -73,7 +73,7 @@ public final class ColdSweatSource implements TemperatureSource {
         hits(p);
         int[] gauge = link.get(() -> ColdSweatTemperature.gauge(world, raw.celsius(), raw.freezingPoint(), raw.burningPoint()), new int[]{0, 0xE0E0E0});
         int frozen = (int) Math.round(p.getMaxHealth() * raw.frozenShare() * raw.freeze());
-        return last = new HudState.Temperature(link.works(), (float) body, (float) raw.freeze(), frozen, raw.showFrozen(), raw.bobbing(), raw.thermometer(),
+        return last = new HudState.Temperature(link.works(), (float) body, (float) raw.freeze(), (float) raw.scorch(), frozen, raw.showFrozen(), raw.bobbing(), raw.thermometer(),
                 (float) world, raw.celsius(), raw.offset(), gauge[0], gauge[1], raw.icon(), raw.readout(), raw.gauge(), raw.highContrast(), raw.itemNameUp(),
                 coldHitAt, heatHitAt);
     }

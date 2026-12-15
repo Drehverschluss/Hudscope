@@ -2,6 +2,7 @@ package com.drehverschluss.hudscope.hud.orb;
 
 import com.drehverschluss.hudscope.Constants;
 import com.drehverschluss.hudscope.config.HudscopeConfig;
+import com.drehverschluss.hudscope.config.OrbEffects;
 import com.drehverschluss.hudscope.hud.Layout;
 import com.drehverschluss.hudscope.platform.ClientServices;
 import com.drehverschluss.hudscope.state.HudState;
@@ -39,6 +40,23 @@ import org.joml.Matrix4f;
  */
 public final class OrbRenderer {
     public static final ResourceLocation FRAME = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hud/orb_frame");
+    /** Temperature overlays of the frame (81 x 81 like it, mirrored on the right): frost, icicles, soot, glow (grey, tinted here). */
+    public static final ResourceLocation FRAME_FROST = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hud/orb_frame_frost");
+    public static final ResourceLocation FRAME_ICICLES = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hud/orb_frame_icicles");
+    public static final ResourceLocation FRAME_SOOT = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hud/orb_frame_soot");
+    public static final ResourceLocation FRAME_GLOW = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hud/orb_frame_glow");
+    /** Lava in cracks of the frame (in colour; redder from the damage threshold on). */
+    public static final ResourceLocation FRAME_LAVA = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hud/orb_frame_lava");
+    /**
+     * The same creeping from the orbs onto both ends of the belt: own textures as large as the belt (wider than 2:1, so not in the GUI
+     * atlas, like the belt itself); the left half follows the left orb, the right half the right one.
+     */
+    private static final ResourceLocation[] BELT_FX = {beltTexture("belt_frost"), beltTexture("belt_soot"), beltTexture("belt_glow"),
+            beltTexture("belt_lava"), beltTexture("belt_icicles")};
+    /** Stages in the belt textures (Konzept/Werkzeuge/BeltOverlays.java). */
+    static final int BELT_STAGES = 10;
+    private static final ResourceLocation[] BELT_FLAT_FX = {beltTexture("belt_flat_frost"), beltTexture("belt_flat_soot"),
+            beltTexture("belt_flat_glow"), beltTexture("belt_flat_lava"), beltTexture("belt_flat_icicles")};
 
     /** Liquid and groove quad: 71 x 71 GUI pixels, the orb centre is pixel 35 (groove outer edge r 35.5). */
     static final int QUAD_SIZE = 71;
@@ -71,19 +89,39 @@ public final class OrbRenderer {
     /** The whole glass frosts over from here to {@link #HURT}, where the cold starts to hurt. */
     static final float FROST_FROM = -95f;
     static final float HURT = 100f;
-    /** Simmering from here to {@link #BOIL_FROM}, boiling and steam from there to {@link #HURT}. */
+    /**
+     * Simmering and the glowing rim from here to {@link #BOIL_FROM}; boiling, steam, soot and embers from there to {@link #HURT} (the
+     * soot follows the strength of Cold Sweat's heat haze, which has this range by default). The whole glass is sooted from
+     * {@link #SCORCH_FROM} to {@link #HURT}.
+     */
     static final float SIMMER_FROM = 33f;
     static final float BOIL_FROM = 50f;
+    static final float SCORCH_FROM = 95f;
+    /** The glowing rim and the cracks glow up and down once in this time; the embers flicker and the steam in the glass rises a row per step. */
+    static final long GLOW_MS = 2000;
+    static final long FLICKER_MS = 120;
+    /** The glowing edges of the frames fade in over this many degrees from {@link #BOIL_FROM}; at the darkest of the pulse this share stays. */
+    static final float FRAME_GLOW_FADE = 10f;
+    static final float FRAME_GLOW_LOW = 0.45f;
+    /**
+     * The glowing edge breaks open into lava cracks, and lava lines run over the belt, from this strength of the soot on (+75 by default)
+     * up to the full one; icicles hang on the belt from this strength of the crystals on. Lava at the darkest of the pulse keeps this share.
+     */
+    static final float LAVA_FROM_SOOT = 0.5f;
+    static final float BELT_ICICLES_FROM_CRYSTALS = 0.25f;
+    static final float LAVA_LOW = 0.65f;
+    /** The lava is multiplied with this at the damage threshold (from yellow-orange to red). */
+    static final int LAVA_HURT_TINT = 0xFFFF7060;
     /** Share of the heat for the bubbles at the end of the simmering. */
     static final float SIMMER_HEAT = 0.35f;
     /** Flash when the temperature hurts. */
     static final long FLASH_MS = 350;
     /** The ice lid follows a change of the frozen health at this many rows per second. */
     static final float DECK_ROWS_PER_SECOND = 24f;
-    /** Steam: at most this many wisps, each rises this many pixels in this many seconds. */
-    static final int STEAM_WISPS = 6;
-    static final int STEAM_RISE = 16;
-    static final float STEAM_SECONDS = 1.8f;
+    /** Steam above the frame: at most this many wisps per orb, each rises this many pixels in this many seconds. */
+    static final int STEAM_WISPS = 10;
+    static final int STEAM_RISE = 22;
+    static final float STEAM_SECONDS = 2f;
 
     private static final long START = Util.getMillis();
 
@@ -101,7 +139,10 @@ public final class OrbRenderer {
 
     private static float lifePulseAmount;
     private static float deckShown = -1f;
-    private static float boil;
+    private static float leftBoil;
+    private static float rightBoil;
+    private static FrameFx leftFrame = FrameFx.NONE;
+    private static FrameFx rightFrame = FrameFx.NONE;
     private static float staminaPulseAmount;
     private static long lastFrame;
     private static float previewTime;
@@ -124,10 +165,14 @@ public final class OrbRenderer {
         OrbView left = leftView(s, now, dt, time, seconds, trail);
         OrbView right = rightView(s, now, dt, time, seconds, trail);
         int y = l.orbY() - QUAD_CENTER;
+        beltEnds(g, l);
         fills(g, l.leftOrbX() - QUAD_CENTER, l.rightOrbX() - QUAD_CENTER, y, left, right);
         frames(g, l);
-        if (boil > 0f) {
-            g.drawManaged(() -> steam(g, l, seconds));
+        if (leftBoil > 0f || rightBoil > 0f) {
+            g.drawManaged(() -> {
+                steam(g, l.leftOrbX(), l.orbY(), leftBoil, seconds, 0);
+                steam(g, l.rightOrbX(), l.orbY(), rightBoil, seconds, 1);
+            });
         }
         if (HudscopeConfig.showNumbers()) {
             g.drawManaged(() -> numbers(g, font, l, s));
@@ -171,16 +216,15 @@ public final class OrbRenderer {
             LEFT_GROOVE_LINE.update(0f, now, false, "none");
         }
         OrbView.Preview preview = leftPreview(s, scale, !s.vehicle().healthShown() && s.mana().present());
-        HudState.Temperature t = HudscopeConfig.temperatureOrbEffects() ? s.temperature() : HudState.Temperature.ABSENT;
+        HudState.Temperature t = HudscopeConfig.temperatureOrbEffects().health() ? s.temperature() : HudState.Temperature.ABSENT;
         OrbView.Cold cold = cold(t, s, scale, now, dt);
-        float heat = t.present() ? heat(t.body()) : 0f;
-        boil = t.present() ? ramp(t.body(), BOIL_FROM, HURT) : 0f;
-        int shake = t.present() && t.bobbing() && t.body() <= -HURT && (now / 50) % 2 == 1 ? 1 : 0;
+        leftBoil = boil(t);
         liquid(LEFT_LIQUID, seconds, dt, LIFE_TOTAL.change(), new Liquid.Levels(liquidRows, goldRows, trailRows, 0f, preview.liquidRows(), 0f,
-                cold.deck(), shake, heat));
+                cold.deck(), still(t), bubbleHeat(t)));
+        leftFrame = frameFx(t, now);
         return new OrbView(LEFT_LIQUID.columns, LEFT_LIQUID.bubbles(), LEFT_LIQUID.spot, pulse(lifePulseAmount, time), 0f, -1,
                 grooveEnd, grooveLineEnd, 0f, preview,
-                lifeStyle(s.heart()), OrbStyle.SATURATION, grooveColor, OrbStyle.GROOVE_SATURATION, cold);
+                lifeStyle(s.heart()), OrbStyle.SATURATION, grooveColor, OrbStyle.GROOVE_SATURATION, cold, heat(t, now));
     }
 
     private static OrbView rightView(HudState s, long now, float dt, float time, double seconds, boolean trail) {
@@ -227,11 +271,15 @@ public final class OrbRenderer {
         }
         staminaPulseAmount = fade(staminaPulseAmount, lowStamina, dt);
         OrbView.Preview preview = mana.present() ? OrbView.Preview.NONE : hungerPreview(s);
+        // the same glass as the health orb, but no ice lid (no game rule for mana or hunger) and no flash (the damage hits the health)
+        HudState.Temperature t = HudscopeConfig.temperatureOrbEffects().right() ? s.temperature() : HudState.Temperature.ABSENT;
+        rightBoil = boil(t);
+        rightFrame = frameFx(t, now);
         liquid(RIGHT_LIQUID, seconds, dt, RIGHT.change(),
-                new Liquid.Levels(liquidRows, liquidRows, trailRows, lineRows, preview.liquidRows(), preview.lineRow()));
+                new Liquid.Levels(liquidRows, liquidRows, trailRows, lineRows, preview.liquidRows(), preview.lineRow(), -1, still(t), bubbleHeat(t)));
         return new OrbView(RIGHT_LIQUID.columns, RIGHT_LIQUID.bubbles(), RIGHT_LIQUID.spot, 0f, flash, 1,
                 grooveEnd, 0f, pulse(staminaPulseAmount, time), preview,
-                style, OrbStyle.SATURATION, grooveColor, OrbStyle.GROOVE_SATURATION, OrbView.Cold.NONE);
+                style, OrbStyle.SATURATION, grooveColor, OrbStyle.GROOVE_SATURATION, glass(t), heat(t, now));
     }
 
     // ------------------------------------------------------------------------------------------------ body temperature
@@ -244,6 +292,87 @@ public final class OrbRenderer {
     /** Heat for the bubbles: simmering up to {@link #SIMMER_HEAT}, then boiling up to 1. Nothing below {@link #SIMMER_FROM}. */
     static float heat(float body) {
         return body < BOIL_FROM ? SIMMER_HEAT * ramp(body, SIMMER_FROM, BOIL_FROM) : SIMMER_HEAT + (1f - SIMMER_HEAT) * ramp(body, BOIL_FROM, HURT);
+    }
+
+    private static float bubbleHeat(HudState.Temperature t) {
+        return t.present() ? heat(t.body()) : 0f;
+    }
+
+    /** Boiling with steam, 0-1. */
+    private static float boil(HudState.Temperature t) {
+        return t.present() ? ramp(t.body(), BOIL_FROM, HURT) : 0f;
+    }
+
+    /** The cold makes the liquid sluggish from {@link #CRYSTALS_FROM} on; at the damage threshold it stands completely still. */
+    static float still(HudState.Temperature t) {
+        return t.present() ? ramp(t.body(), CRYSTALS_FROM, -HURT) : 0f;
+    }
+
+    /**
+     * Opacity of the frame overlays: the frost follows the crystals, the icicles the frosted glass, the soot the soot in the glass (full
+     * from the damage threshold on); the glow fades in from {@link #BOIL_FROM}, pulses, and turns from orange to red towards
+     * {@link #HURT}.
+     */
+    record FrameFx(float frost, float icicles, float soot, float glow, int glowColor, float lava, float lavaAlpha, int lavaTint, float beltIcicles) {
+        static final FrameFx NONE = new FrameFx(0f, 0f, 0f, 0f, OrbStyle.FRAME_GLOW, 0f, 0f, 0xFFFFFFFF, 0f);
+
+        boolean any() {
+            return frost > 0f || icicles > 0f || soot > 0f || glow > 0f || lava > 0f || beltIcicles > 0f;
+        }
+    }
+
+    static FrameFx frameFx(HudState.Temperature t, long now) {
+        if (!t.present()) {
+            return FrameFx.NONE;
+        }
+        float body = t.body();
+        float soot = body >= HURT ? 1f : t.scorch() >= 0f ? t.scorch() : ramp(body, BOIL_FROM, HURT);
+        float glow = ramp(body, BOIL_FROM, BOIL_FROM + FRAME_GLOW_FADE);
+        if (glow > 0f) {
+            float pulse = 0.5f - 0.5f * Mth.cos((now % GLOW_MS) * Mth.TWO_PI / GLOW_MS);
+            glow *= FRAME_GLOW_LOW + (1f - FRAME_GLOW_LOW) * pulse;
+        }
+        float hurt = ramp(body, SCORCH_FROM, HURT);
+        int color = mixColor(OrbStyle.FRAME_GLOW, OrbStyle.FRAME_GLOW_HURT, hurt);
+        float lava = ramp(soot, LAVA_FROM_SOOT, 1f);
+        float pulse = 0.5f - 0.5f * Mth.cos((now % GLOW_MS) * Mth.TWO_PI / GLOW_MS);
+        float lavaAlpha = lava > 0f ? Math.min(1f, lava * 3f) * (LAVA_LOW + (1f - LAVA_LOW) * pulse) : 0f;
+        return new FrameFx(t.freeze(), ramp(body, FROST_FROM, -HURT), soot, glow, color, lava, lavaAlpha, mixColor(0xFFFFFFFF, LAVA_HURT_TINT, hurt),
+                ramp(t.freeze(), BELT_ICICLES_FROM_CRYSTALS, 1f));
+    }
+
+    private static int mixColor(int a, int b, float k) {
+        int r = Math.round((a >> 16 & 255) + ((b >> 16 & 255) - (a >> 16 & 255)) * k);
+        int g = Math.round((a >> 8 & 255) + ((b >> 8 & 255) - (a >> 8 & 255)) * k);
+        int bl = Math.round((a & 255) + ((b & 255) - (a & 255)) * k);
+        return 0xFF000000 | r << 16 | g << 8 | bl;
+    }
+
+    /** Ice in the glass of the right orb: rime, crystals and frost like the health orb; no lid, no flash. */
+    private static OrbView.Cold glass(HudState.Temperature t) {
+        if (!t.present()) {
+            return OrbView.Cold.NONE;
+        }
+        return new OrbView.Cold(ramp(t.body(), RIME_FROM, CRYSTALS_FROM), t.freeze(), ramp(t.body(), FROST_FROM, -HURT), -1, 0f, OrbStyle.FLASH_COLD);
+    }
+
+    /**
+     * Heat in the glass: the glowing rim follows the body temperature from {@link #SIMMER_FROM}, soot and embers the strength of Cold
+     * Sweat's heat haze (or a fixed range without it), the sooted glass and the steam the temperature again.
+     */
+    static OrbView.Heat heat(HudState.Temperature t, long now) {
+        if (!t.present()) {
+            return OrbView.Heat.NONE;
+        }
+        float rim = ramp(t.body(), SIMMER_FROM, BOIL_FROM);
+        float soot = t.scorch() >= 0f ? t.scorch() : ramp(t.body(), BOIL_FROM, HURT);
+        float scorched = ramp(t.body(), SCORCH_FROM, HURT);
+        float steam = ramp(t.body(), BOIL_FROM, HURT);
+        if (rim <= 0f && soot <= 0f && steam <= 0f) {
+            return OrbView.Heat.NONE;
+        }
+        float glow = 0.5f - 0.5f * Mth.cos((now % GLOW_MS) * Mth.TWO_PI / GLOW_MS);
+        return new OrbView.Heat(rim, soot, scorched, glow, steam, (int) (now / FLICKER_MS % 4096));
     }
 
     /**
@@ -281,23 +410,33 @@ public final class OrbRenderer {
         return new OrbView.Cold(rime, t.freeze(), frost, deck, flash, flashColor);
     }
 
-    /** A few wisps of steam rising above the frame of the health orb while it boils (whole pixels, the same for shader and fallback). */
-    private static void steam(GuiGraphics g, Layout l, double seconds) {
+    /**
+     * Wisps of steam rising above the frame of an orb while it boils (whole pixels, the same for shader and fallback). They grow as
+     * they rise and fade out; {@code seed} gives the right orb its own ones.
+     */
+    private static void steam(GuiGraphics g, int x0, int orbY, float boil, double seconds, int seed) {
+        if (boil <= 0f) {
+            return;
+        }
         int wisps = Mth.ceil(boil * STEAM_WISPS);
-        int x0 = l.leftOrbX();
-        int y0 = l.orbY() - FRAME_CENTER - 1;
+        int y0 = orbY - FRAME_CENTER - 1;
         for (int i = 0; i < wisps; i++) {
-            double t = seconds / STEAM_SECONDS + i * 0.37;
+            double t = seconds / STEAM_SECONDS + i * 0.29 + seed * 0.13;
             int cycle = (int) Math.floor(t);
             float p = (float) (t - cycle);
-            int x = x0 + Math.round(-12f + 24f * Noise.random(173 + i, cycle) + 1.5f * Mth.sin(p * 6f + i));
-            int y = y0 - Math.round(p * STEAM_RISE);
-            int alpha = Math.round(230f * boil * (1f - p) * Math.min(1f, p * 6f));
+            int x = x0 + Math.round(-15f + 30f * Noise.random(173 + i + 31 * seed, cycle) + 2f * Mth.sin(p * 5f + i));
+            int y = y0 + 3 - Math.round(p * STEAM_RISE);
+            int alpha = Math.round(235f * boil * (1f - p) * Math.min(1f, p * 5f));
             if (alpha <= 0) {
                 continue;
             }
             int color = alpha << 24 | (OrbStyle.STEAM & 0xFFFFFF);
-            g.fill(x, y, x + 2 + i % 2, y + 1 + (i % 3 == 0 ? 1 : 0), color);
+            int w = 2 + i % 3 + Math.round(2f * p);
+            int h = 1 + (i % 2) + Math.round(p);
+            g.fill(x - w / 2, y, x - w / 2 + w, y + h, color);
+            if (w >= 4) { // a softer edge on the bigger ones
+                g.fill(x - w / 2 + 1, y - 1, x - w / 2 + w - 1, y, alpha / 2 << 24 | (OrbStyle.STEAM & 0xFFFFFF));
+            }
         }
     }
 
@@ -454,6 +593,13 @@ public final class OrbRenderer {
         shader.safeGetUniform("Flash").set((f >> 16 & 255) / 255f, (f >> 8 & 255) / 255f, (f & 255) / 255f, cold.flash());
         color(shader, "ColorFrost", OrbStyle.RIME);
         color(shader, "ColorIce", OrbStyle.ICE);
+        OrbView.Heat heat = v.heat();
+        shader.safeGetUniform("Heat").set(heat.rim(), heat.soot(), heat.scorched(), heat.pulse());
+        shader.safeGetUniform("Boil").set((float) Math.round(heat.steam() * OrbPixels.STEAM_DENSITY), (float) heat.step());
+        color(shader, "ColorSoot", OrbStyle.SOOT);
+        color(shader, "ColorEmber", OrbStyle.EMBER);
+        color(shader, "ColorEmberHot", OrbStyle.EMBER_HOT);
+        color(shader, "ColorSteam", OrbStyle.STEAM);
         Matrix4f m = g.pose().last().pose();
         BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
         bb.addVertex(m, x, y, 0f).setUv(0f, 0f);
@@ -467,24 +613,112 @@ public final class OrbRenderer {
         shader.safeGetUniform(name).set((argb >> 16 & 255) / 255f, (argb >> 8 & 255) / 255f, (argb & 255) / 255f, 1f);
     }
 
-    /** The frame graphic over both orbs; the right one is the same sprite mirrored (u swapped). */
+    /**
+     * The frame graphic over both orbs; the right one is the same sprite mirrored (u swapped). Then the temperature overlays on each
+     * frame (under the numbers and the steam): soot, glow, frost, icicles.
+     */
     private static void frames(GuiGraphics g, Layout l) {
         int y = l.orbY() - FRAME_CENTER;
+        int left = l.leftOrbX() - FRAME_CENTER;
+        int right = l.rightOrbX() - FRAME_CENTER;
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        g.blitSprite(FRAME, l.leftOrbX() - FRAME_CENTER, y, FRAME_SIZE, FRAME_SIZE);
-        TextureAtlasSprite sprite = Minecraft.getInstance().getGuiSprites().getSprite(FRAME);
-        int x = l.rightOrbX() - FRAME_CENTER;
+        g.blitSprite(FRAME, left, y, FRAME_SIZE, FRAME_SIZE);
+        sprite(g, FRAME, right, y, true);
+        overlays(g, left, y, false, leftFrame);
+        overlays(g, right, y, true, rightFrame);
+        RenderSystem.disableBlend();
+    }
+
+    /**
+     * Frost, soot and glow creeping onto the ends of the belt (drawn on the belt, under the frames and the items). The textures hold
+     * {@link #BELT_STAGES} stages one below the other, each reaching further towards the middle; the stage follows the strength of the
+     * crystals (frost) or of the soot (soot and glow): at full strength both sides nearly meet. The next stage fades in between two.
+     */
+    private static void beltEnds(GuiGraphics g, Layout l) {
+        if (!leftFrame.any() && !rightFrame.any() || !HudscopeConfig.temperatureBeltEffects()) {
+            return;
+        }
+        ResourceLocation[] fx = l.skillRow() ? BELT_FX : BELT_FLAT_FX;
+        int half = Layout.BELT_WIDTH / 2;
+        int h = l.beltHeight();
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        for (int side = 0; side < 2; side++) {
+            FrameFx f = side == 0 ? leftFrame : rightFrame;
+            // frost, soot, glow, lava, icicles
+            float[] reach = {f.frost(), f.soot(), f.glow() > 0f ? f.soot() : 0f, f.lava(), f.beltIcicles()};
+            for (int i = 0; i < fx.length; i++) {
+                if (reach[i] <= 0f) {
+                    continue;
+                }
+                int color = i == 2 ? f.glowColor() : i == 3 ? f.lavaTint() : 0xFFFFFFFF;
+                float alpha = i == 2 ? f.glow() : i == 3 ? f.lavaAlpha() / Math.min(1f, f.lava() * 3f) : 1f;
+                float stage = reach[i] * (BELT_STAGES - 1);
+                int low = Math.min(BELT_STAGES - 1, (int) stage);
+                float next = stage - low;
+                // the first stage fades in from nothing
+                float first = Math.min(1f, reach[i] * BELT_STAGES);
+                beltStage(g, fx[i], l, side, half, h, low, color, alpha * first);
+                if (next > 0f && low + 1 < BELT_STAGES) {
+                    beltStage(g, fx[i], l, side, half, h, low + 1, color, alpha * next);
+                }
+            }
+        }
+        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+        RenderSystem.disableBlend();
+    }
+
+    private static void beltStage(GuiGraphics g, ResourceLocation texture, Layout l, int side, int half, int h, int stage, int color, float alpha) {
+        RenderSystem.setShaderColor((color >> 16 & 255) / 255f, (color >> 8 & 255) / 255f, (color & 255) / 255f, Mth.clamp(alpha, 0f, 1f));
+        g.blit(texture, l.beltLeft() + side * half, l.beltTop(), side * half, stage * h, half, h, Layout.BELT_WIDTH, h * BELT_STAGES);
+    }
+
+    private static ResourceLocation beltTexture(String name) {
+        return ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/hud/" + name + ".png");
+    }
+
+    private static void overlays(GuiGraphics g, int x, int y, boolean mirrored, FrameFx fx) {
+        if (!fx.any()) {
+            return;
+        }
+        if (fx.soot() > 0f) {
+            tinted(g, FRAME_SOOT, x, y, mirrored, 0xFFFFFFFF, fx.soot());
+        }
+        if (fx.glow() > 0f) {
+            tinted(g, FRAME_GLOW, x, y, mirrored, fx.glowColor(), fx.glow());
+        }
+        if (fx.lavaAlpha() > 0f) {
+            tinted(g, FRAME_LAVA, x, y, mirrored, fx.lavaTint(), fx.lavaAlpha());
+        }
+        if (fx.frost() > 0f) {
+            tinted(g, FRAME_FROST, x, y, mirrored, 0xFFFFFFFF, fx.frost());
+        }
+        if (fx.icicles() > 0f) {
+            tinted(g, FRAME_ICICLES, x, y, mirrored, 0xFFFFFFFF, fx.icicles());
+        }
+        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+    }
+
+    private static void tinted(GuiGraphics g, ResourceLocation id, int x, int y, boolean mirrored, int color, float alpha) {
+        RenderSystem.setShaderColor((color >> 16 & 255) / 255f, (color >> 8 & 255) / 255f, (color & 255) / 255f, Mth.clamp(alpha, 0f, 1f));
+        sprite(g, id, x, y, mirrored);
+    }
+
+    /** One 81 x 81 frame sprite of the GUI atlas, mirrored by swapping u; drawn at once with the shader colour in effect. */
+    private static void sprite(GuiGraphics g, ResourceLocation id, int x, int y, boolean mirrored) {
+        TextureAtlasSprite sprite = Minecraft.getInstance().getGuiSprites().getSprite(id);
+        float u0 = mirrored ? sprite.getU1() : sprite.getU0();
+        float u1 = mirrored ? sprite.getU0() : sprite.getU1();
         RenderSystem.setShaderTexture(0, sprite.atlasLocation());
         RenderSystem.setShader(GameRenderer::getPositionTexShader);
         Matrix4f m = g.pose().last().pose();
         BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-        bb.addVertex(m, x, y, 0f).setUv(sprite.getU1(), sprite.getV0());
-        bb.addVertex(m, x, y + FRAME_SIZE, 0f).setUv(sprite.getU1(), sprite.getV1());
-        bb.addVertex(m, x + FRAME_SIZE, y + FRAME_SIZE, 0f).setUv(sprite.getU0(), sprite.getV1());
-        bb.addVertex(m, x + FRAME_SIZE, y, 0f).setUv(sprite.getU0(), sprite.getV0());
+        bb.addVertex(m, x, y, 0f).setUv(u0, sprite.getV0());
+        bb.addVertex(m, x, y + FRAME_SIZE, 0f).setUv(u0, sprite.getV1());
+        bb.addVertex(m, x + FRAME_SIZE, y + FRAME_SIZE, 0f).setUv(u1, sprite.getV1());
+        bb.addVertex(m, x + FRAME_SIZE, y, 0f).setUv(u1, sprite.getV0());
         BufferUploader.drawWithShader(bb.buildOrThrow());
-        RenderSystem.disableBlend();
     }
 
     // ------------------------------------------------------------------------------------------------ numbers

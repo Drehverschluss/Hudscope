@@ -3,22 +3,43 @@ package com.drehverschluss.hudscope.hud.orb;
 /**
  * The rising bubbles of one orb. Every run of a bubble gets a new place, size, speed and sway from an integer hash. A
  * bubble starts small at the bottom, rises, rests on the surface for a moment and pops. One that touches the glass on the
- * way up (always in a full orb, which has no surface) shrinks and is gone. The fuller the orb, the more bubbles.
+ * way up (always in a full orb, which has no surface) shrinks and is gone. The fuller the orb, the more bubbles. While the
+ * liquid boils there are more and bigger ones, and drops splash up from the surface into the empty glass.
  */
 final class Bubbles {
-    static final int COUNT = 9;
-    /** Kinds: 1-3 in the liquid, 4-6 on the surface (diameter 3, 5, 7), 7 and 8 popping (small, big); 0 = none. */
+    static final int COUNT = 12;
+    /** Drops splashing up while boiling, after the bubbles in {@link #packed}. */
+    static final int SPLASHES = 4;
+    /** Kinds: 1-3 in the liquid, 4-6 on the surface (diameter 3, 5, 7), 7 and 8 popping (small, big), 9 and 10 a splash (rising,
+     *  falling with a second pixel above); 0 = none. */
     static final int ON_SURFACE = 3;
     static final int POP_SMALL = 7;
     static final int POP_BIG = 8;
+    static final int SPLASH = 9;
+    static final int SPLASH_FALLING = 10;
+    /** From this heat on the liquid boils (simmering below, see OrbRenderer.SIMMER_HEAT): bigger bubbles and splashes. */
+    private static final float BOILING = 0.35f;
+    /** A splash leaves the surface at this speed (rows per second, plus up to the same again) and falls back with this gravity. */
+    private static final float SPLASH_SPEED = 11f;
+    private static final float SPLASH_GRAVITY = 70f;
 
     private static final float POP_SECONDS = 0.16f;
 
     private final int seed;
     private final Bubble[] bubbles = new Bubble[COUNT];
-    /** The input of the shader: column (0-54) + 64 * row + 4096 * kind. */
-    final float[] packed = new float[COUNT];
+    private final Splash[] splashes = new Splash[SPLASHES];
+    /** The input of the shader: column (0-54) + 64 * row + 4096 * kind; the bubbles, then the splashes. */
+    final float[] packed = new float[COUNT + SPLASHES];
     private int runs;
+    private int splashRuns;
+
+    private static final class Splash {
+        float wait;
+        float column;
+        float row;
+        float speed;
+        boolean flying;
+    }
 
     private static final class Bubble {
         float wait;
@@ -42,6 +63,10 @@ final class Bubbles {
             start(bubbles[i]);
             bubbles[i].wait = 5f * Noise.random(seed, 1000 + i);
         }
+        for (int i = 0; i < SPLASHES; i++) {
+            splashes[i] = new Splash();
+            splashes[i].wait = Noise.random(seed, 2000 + i);
+        }
     }
 
     private void start(Bubble b) {
@@ -49,7 +74,8 @@ final class Bubbles {
         b.wait = 0.2f + 2.8f * Noise.random(seed, run);
         b.column = 40f * Noise.random(seed, run + 1) - 20f;
         float size = Noise.random(seed, run + 2);
-        b.size = size < 0.5f ? 1 : size < 0.82f ? 2 : 3;
+        float boiling = boiling();
+        b.size = size < 0.5f - 0.35f * boiling ? 1 : size < 0.82f - 0.3f * boiling ? 2 : 3;
         b.speed = 4.5f + 5.5f * Noise.random(seed, run + 3) + b.size;
         b.sway = 0.6f + 1.2f * Noise.random(seed, run + 4);
         b.swaySpeed = 1.4f + 1.8f * Noise.random(seed, run + 5);
@@ -69,14 +95,56 @@ final class Bubbles {
      * @param surface surface of the uppermost layer of the liquid
      * @param heat    0-1, simmering (up to 0.35) and boiling
      * @param ceiling lowest row of the ice lid, -1 = none
+     * @param move    1 = normal, less in the cold: fewer bubbles (dt is already slower); 0 = none start, the others stay where they are
      */
-    void update(float dt, LiquidSurface surface, float heat, int ceiling) {
+    void update(float dt, LiquidSurface surface, float heat, int ceiling, float move) {
         this.heat = heat;
         this.ceiling = ceiling;
         int wanted = surface.level() < 6f ? 0 : Math.min(COUNT, 2 + (int) (surface.level() / 8f) + Math.round(heat * COUNT));
+        wanted = Math.round(wanted * move);
         for (int i = 0; i < COUNT; i++) {
             packed[i] = step(bubbles[i], dt, i < wanted, surface);
         }
+        float boiling = boiling();
+        for (int i = 0; i < SPLASHES; i++) {
+            packed[COUNT + i] = splash(splashes[i], dt, boiling, surface);
+        }
+    }
+
+    /** 0 while calm or simmering, up to 1 at the full boil. */
+    private float boiling() {
+        return Math.max(0f, (heat - BOILING) / (1f - BOILING));
+    }
+
+    /**
+     * One drop: waits (shorter the stronger it boils), jumps up from the surface where there is empty glass above it, falls back and
+     * is gone when it reaches the surface again. Only while boiling and below an ice lid never.
+     */
+    private float splash(Splash s, float dt, float boiling, LiquidSurface surface) {
+        if (!s.flying) {
+            if (boiling <= 0f || ceiling >= 0 || surface.level() < 4f || surface.level() > LiquidSurface.ROWS - 8f) {
+                return 0f;
+            }
+            s.wait -= dt * (0.4f + 1.6f * boiling);
+            if (s.wait > 0f) {
+                return 0f;
+            }
+            int run = splashRuns++ * 4;
+            s.wait = 0.3f + 1.4f * Noise.random(seed + 5, run);
+            float room = Math.max(0f, LiquidSurface.halfWidth(surface.level()) - 3f);
+            s.column = Math.round((2f * Noise.random(seed + 5, run + 1) - 1f) * room);
+            s.row = surface.back[Math.round(s.column) + 27];
+            s.speed = SPLASH_SPEED * (0.6f + 0.4f * boiling) * (1f + Noise.random(seed + 5, run + 2));
+            s.flying = true;
+        }
+        s.speed -= SPLASH_GRAVITY * dt;
+        s.row += s.speed * dt;
+        int column = Math.round(s.column);
+        if (s.row < surface.back[column + 27] || s.row >= LiquidSurface.ROWS - 1 || Math.abs(column) > LiquidSurface.halfWidth(s.row) - 2f) {
+            s.flying = false;
+            return 0f;
+        }
+        return pack(s.column, s.row, s.speed < 0f ? SPLASH_FALLING : SPLASH);
     }
 
     private float step(Bubble b, float dt, boolean wanted, LiquidSurface surface) {

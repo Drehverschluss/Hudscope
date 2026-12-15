@@ -66,7 +66,7 @@ Optional mods are only touched from Hudscope's own `compat` classes, which are l
 ## Installation
 
 1. Install NeoForge `21.1.265` or newer for Minecraft `1.21.1`.
-2. Put `hudscope-neoforge-0.1.2+1.21.1.jar` into the `mods` folder of your **client**. A server does not need it.
+2. Put `hudscope-neoforge-0.2.0+1.21.1.jar` into the `mods` folder of your **client**. A server does not need it.
 3. Optional: any of the mods below; Hudscope picks them up automatically.
 
 | Mod | Lowest version | What it adds |
@@ -80,6 +80,7 @@ Optional mods are only touched from Hudscope's own `compat` classes, which are l
 | Artifacts | `13.2.5` | artifacts on cooldown |
 | JourneyMap | `1.21.1-6.0.10` | effects in the corner make room for the minimap |
 | RarityCore | `1211.14.9` | rarity backgrounds that fill the hotbar slots |
+| Cold Sweat | `2.4.5` | body temperature in the orbs, frames and belt, frozen health, temperature readout |
 
 These are the versions I tested. NeoForge does not start the game with an older version of one of these mods; update the mod in that case.
 
@@ -114,10 +115,25 @@ These are the versions I tested. NeoForge does not start the game with an older 
 
 Good effects on the left, harmful and neutral ones on the right, each with icon, level and remaining time. They keep their place while they last and blink during their last 10 seconds; "+N" counts the ones that do not fit, and a new effect always gets a place. Choose the position for each side (beside the orb, above it, or in the upper corner), a colored frame, and the time as a bar, a number or not at all.
 
+### Temperature (Cold Sweat)
+
+![The HUD from cold to hot and back](docs/images/temperature-loop.gif)
+
+![Both orbs in the cold and in the heat](docs/images/temperature-cold-hot.png)
+
+- **Cold:** rime grows at the rim of the glass, ice crystals spread inwards with the strength of Cold Sweat's frozen hearts, and at the damage threshold the whole glass frosts over. The frames get frost, and icicles at the damage threshold.
+- **Frozen health:** an ice lid at the top of the health orb shows the health that cannot heal right now. It starts exactly where healing stops.
+- **Heat:** a glowing rim, then soot and flickering embers grow inwards, the liquid boils with bigger bubbles, splashes and steam. At the damage threshold the glass is sooted with glowing cracks, and the frames glow red.
+- **Belt:** frost and icicles, or soot, glowing edges and lines of lava creep from the orbs onto the belt; the colder or hotter you are, the further, until they nearly meet in the middle. From +75 the glowing edges of the frames break open into cracks of lava.
+- **Damage:** the health orb flashes when you take cold or heat damage. In the cold the liquid in both orbs gets sluggish, and at the damage threshold it stands completely still.
+- **Readout** to the left above the belt with Cold Sweat's own icons. With a thermometer it also shows your body temperature and the temperature around you:
+
+![Temperature readout without and with a thermometer](docs/images/temperature-readout.png)
+
 ### Special cases
 
 - **Riding:** the jump bar appears between skills and hotbar.
-- **Creative:** only the belt, without orbs, armor and level.
+- **Creative:** only the belt, without orbs, armor and level. With Cold Sweat the temperature around you is shown above it.
 - **Spectator:** the vanilla HUD.
 - **Narrow GUI** (less than 474 GUI pixels wide): the whole HUD is drawn one GUI scale smaller, so it always fits and stays sharp.
 
@@ -145,6 +161,10 @@ Open the config screen from the mod list, with `/hudscope config` or with the ke
 | `effects` | `neutralEffectsSide` | `RIGHT` (default) or `LEFT` |
 | `effects` | `showHiddenEffects` | Also show effects without an icon in the vanilla HUD (default `true`) |
 | `effects` | `hiddenEffects` | Effect ids that are never shown |
+| `temperature` | `enabled` | Only with Cold Sweat: Hudscope shows your body temperature and hides Cold Sweat's icons at the hotbar (default `true`) |
+| `temperature` | `orbEffects` | Which orbs show ice and heat: `BOTH` (default), `HEALTH` or `OFF`. The ice lid and the flash are always in the health orb |
+| `temperature` | `beltEffects` | Frost, icicles, soot, glow and lava lines creep onto the belt (default `true`) |
+| `temperature` | `indicator` | Temperature readout to the left above the belt (default `true`) |
 | `chat` | `lift` | Lift the chat above the left orb: `AUTO` (default), `ALWAYS` or `NEVER` |
 | `layers` | `hiddenLayers` | Ids of further HUD layers of other mods to hide |
 
@@ -181,6 +201,7 @@ Both files are in `config/hudscope/`, so a modpack can ship them as its defaults
 - **Artifacts:** its cooldown display is replaced, with Curios or Accessories.
 - **Farmer's Delight:** its overlays on the vanilla bars are hidden, the effects are shown with the others.
 - **JourneyMap:** effects in the upper corner move beside or below the minimap.
+- **Cold Sweat:** your body temperature in the orbs, frames and belt, frozen health as an ice lid, and a readout with Cold Sweat's icons. Its temperature icons at the hotbar are hidden; its screen effects keep working, its food effects panel moves above the right orb when needed. Its switches for frozen health, icon bobbing (of the readout), icons, readout, gauge, units and high contrast apply.
 - **RarityCore:** its rarity backgrounds fill the hotbar and offhand slots, behind the bronze corners, and follow RarityCore's config. Inventories and tooltips stay as they are.
 - **Inventory HUD+:** its effect display is hidden, because Hudscope shows the same.
 - **Miki's Fantasy HUD:** replaces the same HUD. If both are installed, Hudscope's is shown and the log has a warning; remove one of them.
@@ -213,7 +234,7 @@ The project uses the MultiLoader layout: shared code in `common`, loader-specifi
 
 Requires Java 21.
 
-- The optional mods are compiled against from the Modrinth Maven and CurseMaven (compile-only). Combat Roll, JourneyMap and RarityCore are used by reflection. No local jars are needed to build.
+- The optional mods are compiled against from the Modrinth Maven and CurseMaven (compile-only), Cold Sweat too. Combat Roll, JourneyMap and RarityCore are used by reflection. No local jars are needed to build.
 - For the dev runs, every jar in `libs/test/` (git-ignored) is added via `localRuntime`. Put the mods you want to test with there.
 
 ```
@@ -229,8 +250,9 @@ Requires Java 21.
 3. With RunelessRPG, Combat Roll and Paraglider: mana orb, roll arrows and stamina ring; their own displays are gone.
 4. `/hudscope config`: switch on the example effects and try positions, frame and time.
 5. GUI scale 2, 3 and 4, a small window, riding, creative and spectator mode.
-6. Turn the HUD off in the config: the vanilla HUD and the displays of the other mods are back.
-7. `runServer`: the server starts, Hudscope does nothing there.
+6. With Cold Sweat: `/temp set @s -120`, `-60`, `0`, `60` and `120` for ice and heat in the orbs, frames and belt; a thermometer in the hotbar for the numbers in the readout.
+7. Turn the HUD off in the config: the vanilla HUD and the displays of the other mods are back.
+8. `runServer`: the server starts, Hudscope does nothing there.
 
 ## License and credits
 
@@ -238,5 +260,6 @@ MIT, see [LICENSE](LICENSE). Details on all mods Hudscope works with are in [CRE
 
 - The look is inspired by the HUD of the Diablo games. Hudscope is not affiliated with Blizzard Entertainment, uses no graphics, fonts or logos of these games, and all trademarks belong to their owners.
 - The roll arrows and the key cap are drawn at runtime from the textures of the installed [Combat Roll](https://www.curseforge.com/minecraft/mc-mods/combat-roll) by Daedelus (GPL-3.0). They are not part of Hudscope.
+- The temperature icons are drawn at runtime from the textures of the installed [Cold Sweat](https://www.curseforge.com/minecraft/mc-mods/cold-sweat) by iMikul, chubbymomo and skinnymomo (GPL-3). They are not part of Hudscope.
 - The project is based on the [MultiLoader Template](https://github.com/jaredlll08/MultiLoader-Template) by Jared (CC0-1.0).
 - Bug reports and suggestions: [issue tracker](https://github.com/Drehverschluss/Hudscope/issues).

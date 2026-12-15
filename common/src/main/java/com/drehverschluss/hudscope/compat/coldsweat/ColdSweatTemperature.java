@@ -23,6 +23,8 @@ import net.minecraft.world.entity.player.Player;
  */
 final class ColdSweatTemperature {
     private static final ResourceLocation FREEZE_HEARTS = ResourceLocation.fromNamespaceAndPath(ColdSweatSource.MOD_ID, "freeze_hearts");
+    /** The heat haze at the screen border: its range (default +50 to +100) sets the soot in the orbs, like the frozen hearts the crystals. */
+    private static final ResourceLocation HEAT_VIGNETTE = ResourceLocation.fromNamespaceAndPath(ColdSweatSource.MOD_ID, "heat_vignette");
     private static final String PACKAGE = "com.momosoftworks.coldsweat.common.capability.";
     /** {@code EntityTempManager.getTemperatureCap(Entity)}: Optional of the capability. */
     private static final MethodHandle CAPABILITY;
@@ -56,22 +58,32 @@ final class ColdSweatTemperature {
         double min = Temperature.get(player, Temperature.Trait.FREEZING_POINT);
         double max = Temperature.get(player, Temperature.Trait.BURNING_POINT);
         double freeze = 0;
+        double scorch = -1;
         boolean thermometer = false;
         Object cap = capability(player);
         if (cap != null) {
-            Object hearts = effects(cap).get(ModTempEffects.REGISTRY.get(FREEZE_HEARTS));
-            // like the effect itself: not in creative or spectator; the factor is 0 outside its range and while immune (grace)
-            if (hearts instanceof TempEffect effect && !player.isCreative() && !player.isSpectator()) {
-                freeze = Math.max(0, Math.min(1, effect.getEffectFactor(player)));
-            }
+            Map<?, ?> effects = effects(cap);
+            freeze = Math.max(0, factor(effects.get(ModTempEffects.REGISTRY.get(FREEZE_HEARTS)), player));
+            scorch = factor(effects.get(ModTempEffects.REGISTRY.get(HEAT_VIGNETTE)), player);
             thermometer = ABSTRACT_CAP.isInstance(cap) && thermometer(cap);
         }
         boolean celsius = ConfigSettings.UNITS.get() == Temperature.Units.C;
         return new ColdSweatSource.Raw(body, Temperature.convert(world, Temperature.Units.MC, celsius ? Temperature.Units.C : Temperature.Units.F, true),
-                min, max, freeze, ConfigSettings.HEARTS_FREEZING_PERCENTAGE.get(), thermometer, celsius, ConfigSettings.TEMP_OFFSET.get(),
+                min, max, freeze, scorch, ConfigSettings.HEARTS_FREEZING_PERCENTAGE.get(), thermometer, celsius, ConfigSettings.TEMP_OFFSET.get(),
                 ConfigSettings.TEMP_SMOOTHING.get(), ConfigSettings.SHOW_FROZEN_HEALTH.get(), ConfigSettings.ICON_BOBBING.get(),
                 ConfigSettings.BODY_ICON_ENABLED.get(), ConfigSettings.BODY_READOUT_ENABLED.get(), ConfigSettings.WORLD_GAUGE_ENABLED.get(),
                 ConfigSettings.HIGH_CONTRAST.get(), ConfigSettings.CUSTOM_HOTBAR_LAYOUT.get());
+    }
+
+    /**
+     * Strength 0-1 of a temperature effect of the player; -1: the player does not have it (a data pack removed it). Like the effect
+     * itself not in creative or spectator; the factor is 0 outside its range and while immune (grace).
+     */
+    private static double factor(Object effect, Player player) {
+        if (!(effect instanceof TempEffect e)) {
+            return -1;
+        }
+        return player.isCreative() || player.isSpectator() ? 0 : Math.max(0, Math.min(1, e.getEffectFactor(player)));
     }
 
     /** Severity (-4 to 4) and colour of a shown world temperature, like Cold Sweat's own gauge. */

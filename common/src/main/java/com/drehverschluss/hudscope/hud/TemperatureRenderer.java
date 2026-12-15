@@ -17,6 +17,8 @@ import net.minecraft.util.Mth;
  *     <li>with a thermometer the body icon, to its left the body temperature (0-100) and the temperature around the player with its
  *     unit, in the pixel font and in Cold Sweat's colours.</li>
  * </ul>
+ * In creative (belt only) just the temperature around the player, like Cold Sweat, which shows only its world gauge there (the
+ * thermometer always counts in creative, the body icon is for players who can be hurt).
  * Cold Sweat's switches for icon, readout and gauge, high contrast, units, offset and icon bobbing apply. The icons are Cold Sweat's
  * own textures, referenced at run time (not in the Hudscope jar). Also: how far Cold Sweat's food effects in the lower right corner
  * have to move up so they are not under the HUD ({@link #foodLift}).
@@ -45,15 +47,21 @@ public final class TemperatureRenderer {
 
     private TemperatureRenderer() {}
 
-    /** The readout is drawn in this frame (Cold Sweat shows its icons only to a player who can be hurt). */
+    /** The readout is drawn in this frame (Cold Sweat shows its icons only to a player who can be hurt, in creative only the world gauge). */
     public static boolean shown(HudState s) {
         HudState.Temperature t = s.temperature();
-        return t.present() && HudscopeConfig.temperatureIndicator() && !s.creativeLayout() && (t.icon() || t.gauge() || t.thermometer() && t.readout());
+        if (!t.present() || !HudscopeConfig.temperatureIndicator()) {
+            return false;
+        }
+        if (s.creativeLayout()) {
+            return t.thermometer() && t.gauge();
+        }
+        return t.icon() || t.gauge() || t.thermometer() && t.readout();
     }
 
     /** Left edge of the readout in this frame, for texts on the same line ({@code BeltRenderer.roomLeft}); MAX_VALUE: not shown. */
     public static int left(Layout l, HudState s) {
-        return shown(s) ? l.temperatureRight() - width(s.temperature()) : Integer.MAX_VALUE;
+        return shown(s) ? l.temperatureRight() - (s.creativeLayout() ? worldWidth(s.temperature()) : width(s.temperature())) : Integer.MAX_VALUE;
     }
 
     private static int width(HudState.Temperature t) {
@@ -71,6 +79,12 @@ public final class TemperatureRenderer {
         HudState.Temperature t = s.temperature();
         int right = l.temperatureRight();
         int bottom = l.temperatureBottom();
+        if (s.creativeLayout()) {
+            String text = worldText(t);
+            int worldBob = t.bobbing() && Math.abs(t.severity()) >= 4 && tick % 2 == 0 ? 1 : 0;
+            g.drawManaged(() -> PixelFont.draw(g, text, right - PixelFont.width(text), bottom - 7 - worldBob, 0xFF000000 | t.worldColor()));
+            return;
+        }
         int bob = bob(t, tick);
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
@@ -100,8 +114,7 @@ public final class TemperatureRenderer {
                 PixelFont.draw(g, body, x - PixelFont.width(body), bottom - 15, b > 0 ? BODY_HOT : b < 0 ? BODY_COLD : BODY_NEUTRAL);
             }
             if (t.gauge()) {
-                String unit = t.celsius() ? "C" : "F";
-                String text = worldNumber(t) + "°" + unit;
+                String text = worldText(t);
                 PixelFont.draw(g, text, x - PixelFont.width(text), bottom - 7 - worldBob, 0xFF000000 | t.worldColor());
             }
         });
@@ -115,8 +128,12 @@ public final class TemperatureRenderer {
         return (int) t.world() + t.offset();
     }
 
+    private static String worldText(HudState.Temperature t) {
+        return worldNumber(t) + "°" + (t.celsius() ? "C" : "F");
+    }
+
     private static int worldWidth(HudState.Temperature t) {
-        return PixelFont.width(worldNumber(t) + "°" + (t.celsius() ? "C" : "F"));
+        return PixelFont.width(worldText(t));
     }
 
     /**

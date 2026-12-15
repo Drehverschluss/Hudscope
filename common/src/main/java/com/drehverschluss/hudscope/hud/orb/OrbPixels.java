@@ -140,7 +140,12 @@ final class OrbPixels {
                 bubble(col, column - (bubble & 63), row - (bubble >> 6 & 63), bubble >> 12, row < goldBack, hasGold && row >= lifeFront, c);
             }
         }
-        cold(col, cx, cy, row, d2, row < goldBack, v.cold(), c);
+        int sx = v.side() > 0 ? SEED_X : 0;
+        int sy = v.side() > 0 ? SEED_Y : 0;
+        int band = band(d2);
+        cold(col, cx, cy, row, band, row < goldBack, sx, sy, v.cold(), c);
+        heat(col, cx, cy, row, band, row < goldBack, goldBack, sx, sy, v.heat(), c);
+        mix(col, c.flash, 0.55f * v.cold().flash());
         float gloss = gloss(cx, -cy);
         if (gloss > 0f) {
             mix(col, c.gloss, gloss);
@@ -167,8 +172,12 @@ final class OrbPixels {
         return BANDS.length;
     }
 
-    /** Ice lid, crystals, rime, frost over the glass, then the flash: like {@code cold} in the shader. */
-    private static void cold(float[] col, int cx, int cy, int row, float d2, boolean filled, OrbView.Cold k, Colors c) {
+    /** Seed of the patterns in the right orb (other ones, not mirrored); the left orb keeps the patterns of phase 13. Like {@code seedOf}. */
+    private static final int SEED_X = 41;
+    private static final int SEED_Y = 23;
+
+    /** Ice lid, crystals, rime, frost over the glass: like {@code cold} in the shader. */
+    private static void cold(float[] col, int cx, int cy, int row, int e, boolean filled, int sx, int sy, OrbView.Cold k, Colors c) {
         if (k.deck() >= 0 && row >= k.deck()) {
             mix(col, c.ice, filled ? 0.55f : 0.38f);
             if (row == k.deck()) {
@@ -177,24 +186,72 @@ final class OrbPixels {
                 mix(col, c.crack, 0.6f);
             }
         }
-        int e = band(d2);
         if (k.crystals() > 0f) {
-            float reach = k.crystals() * (1 + hash((cx + 64) >> 1, (cy + 64) >> 1) % 7);
+            float reach = k.crystals() * (1 + hash((cx + sx + 64) >> 1, (cy + sy + 64) >> 1) % 7);
             if (e < reach) {
                 mix(col, e >= reach - 1f ? c.ice : c.frost, e >= reach - 1f ? 0.6f : 0.75f);
             }
         }
-        if (e == 0 && k.rime() > 0f && hash(cx, cy) < 255f * k.rime()) {
+        if (e == 0 && k.rime() > 0f && hash(cx + sx, cy + sy) < 255f * k.rime()) {
             mix(col, c.frost, 0.8f);
         }
         if (k.frost() > 0f) {
             mix(col, c.frost, 0.15f * k.frost());
-            if (hash(cx + 17, cy + 5) < 16f * k.frost()) {
+            if (hash(cx + 17 + sx, cy + 5 + sy) < 16f * k.frost()) {
                 mix(col, c.frost, 0.7f);
             }
         }
-        mix(col, c.flash, 0.55f * k.flash());
     }
+
+    /** Soot with embers, glowing rim, sooted glass with glowing cracks, steam in the empty glass: like {@code heat} in the shader. */
+    private static void heat(float[] col, int cx, int cy, int row, int e, boolean filled, int surface, int sx, int sy, OrbView.Heat k, Colors c) {
+        int hx = cx + sx;
+        int hy = cy + sy;
+        if (k.soot() > 0f) {
+            float reach = k.soot() * (1 + hash((hx + 64) >> 1, (hy + 96) >> 1) % 7);
+            if (e < reach) {
+                if (e >= reach - 1f) {
+                    mix(col, c.charred, 0.7f);
+                } else {
+                    mix(col, c.soot, 0.85f);
+                }
+                int h = hash(hx + 3, hy + 11);
+                if (h < 36) {
+                    int f = hash(hx + 2 * hy + 64, k.step() + h) & 3;
+                    if (f == 0) {
+                        mix(col, c.ember, 0.35f);
+                    } else if (f == 3) {
+                        mix(col, c.emberHot, 0.9f);
+                    } else {
+                        mix(col, c.ember, 0.85f);
+                    }
+                }
+            }
+        }
+        if (e == 0 && k.rim() > 0f && hash(hx + 5, hy + 9) < 255f * k.rim()) {
+            mix(col, c.ember, 0.45f + 0.4f * k.pulse());
+        }
+        if (k.scorched() > 0f) {
+            mix(col, c.sootVeil, 0.38f * k.scorched());
+            if (hash(hx + 29, hy + 13) < 7f * k.scorched()) {
+                mix(col, c.ember, 0.75f);
+            } else if (e < 8 && ((hx + hy + 300) % 11 == 0 || (hx - hy + 300) % 13 == 0) && hash((hx + 64) >> 2, (hy + 64) >> 2) < 90) {
+                c.crackGlow[0] = c.ember[0] + (c.emberHot[0] - c.ember[0]) * k.pulse();
+                c.crackGlow[1] = c.ember[1] + (c.emberHot[1] - c.ember[1]) * k.pulse();
+                c.crackGlow[2] = c.ember[2] + (c.emberHot[2] - c.ember[2]) * k.pulse();
+                mix(col, c.crackGlow, 0.85f * k.scorched());
+            }
+        }
+        int steam = Math.round(k.steam() * STEAM_DENSITY);
+        int above = row - surface;
+        if (steam > 0 && !filled && above < STEAM_ROWS && hash((hx + 64) >> 1, (hy + k.step() + 64) >> 1) < steam * (STEAM_ROWS - above) / STEAM_ROWS) {
+            mix(col, c.steam, 0.3f);
+        }
+    }
+
+    /** Steam in the empty glass: at most this share of 255 of the pixels right above the surface, fading out over this many rows. */
+    static final int STEAM_DENSITY = 120;
+    private static final int STEAM_ROWS = 14;
 
     /** The surface seen from slightly above: a line at the back, a line at the front if there is room. */
     private static void surface(float[] col, int row, int back, int front, float[] middle, float[] backLine, float[] frontLine) {
@@ -225,6 +282,12 @@ final class OrbPixels {
     private static void bubble(float[] col, int dx, int dy, int kind, boolean inLiquid, boolean inGold, Colors c) {
         int ax = Math.abs(dx);
         if (ax > 3 || dy < -3 || dy > 3) {
+            return;
+        }
+        if (kind >= Bubbles.SPLASH) {
+            if (dx == 0 && (dy == 0 || kind == Bubbles.SPLASH_FALLING && dy == 1)) {
+                mix(col, c.gloss, 0.8f);
+            }
             return;
         }
         if (kind >= Bubbles.POP_SMALL) {
@@ -289,6 +352,14 @@ final class OrbPixels {
         final float[] ice = rgb(OrbStyle.ICE);
         final float[] crack;
         final float[] flash;
+        final float[] soot = rgb(OrbStyle.SOOT);
+        final float[] ember = rgb(OrbStyle.EMBER);
+        final float[] emberHot = rgb(OrbStyle.EMBER_HOT);
+        final float[] steam = rgb(OrbStyle.STEAM);
+        /** Tips of the soot: soot with a quarter of ember. The veil over the sooted glass: soot with a little ember. */
+        final float[] charred = soot.clone();
+        final float[] sootVeil = soot.clone();
+        final float[] crackGlow = new float[3];
         final float[] out = new float[3];
         final float[] preview = new float[3];
 
@@ -321,6 +392,8 @@ final class OrbPixels {
             crack = ice.clone();
             scale(crack, 0.55f);
             flash = rgb(v.cold().flashColor());
+            mix(charred, ember, 0.25f);
+            mix(sootVeil, ember, 0.12f);
         }
     }
 

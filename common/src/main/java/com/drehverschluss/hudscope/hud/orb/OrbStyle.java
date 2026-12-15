@@ -40,8 +40,16 @@ public record OrbStyle(int top, int bottom, int surface, int trail, int glass) {
     /** Flash on damage by cold and by heat. */
     public static final int FLASH_COLD = 0xFFE4F6FF;
     public static final int FLASH_HEAT = 0xFFFF9636;
-    /** Steam above the boiling orb. */
+    /** Steam above the boiling orb and in its empty glass. */
     public static final int STEAM = 0xFFE4E6EE;
+    /** Soot growing from the glass inwards; its tips are this mixed with {@link #EMBER} (char). */
+    public static final int SOOT = 0xFF1C130D;
+    /** Glowing rim, embers in the soot, glowing cracks; the hottest embers and the cracks at the top of their pulse are {@link #EMBER_HOT}. */
+    public static final int EMBER = 0xFFFF7A1E;
+    public static final int EMBER_HOT = 0xFFFFD45A;
+    /** Glowing edges of the frame: orange while it is hot, red from the damage threshold on (the grey overlay is tinted with these). */
+    public static final int FRAME_GLOW = 0xFFFF8A2A;
+    public static final int FRAME_GLOW_HURT = 0xFFFF3A1E;
 
     // ---- grooves
     public static final int GROOVE_EMPTY = 0xFF221915;
