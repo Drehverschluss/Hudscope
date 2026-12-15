@@ -1,6 +1,5 @@
 package com.drehverschluss.hudscope.hud;
 
-import com.drehverschluss.hudscope.Constants;
 import com.drehverschluss.hudscope.hud.belt.BeltRenderer;
 import com.drehverschluss.hudscope.hud.belt.BeltStyle;
 import com.drehverschluss.hudscope.state.HudState;
@@ -17,7 +16,7 @@ import net.minecraft.resources.ResourceLocation;
  * name of the target ({@link #texts}, in GUI pixels like the item name, so they stay readable if the HUD is drawn smaller).
  */
 public final class CastRenderer {
-    public static final ResourceLocation CASTBAR = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hud/castbar");
+    public static final ResourceLocation CASTBAR = BeltRenderer.texture("castbar");
 
     static final float FADE_IN_MS = 80f;
     static final float FADE_OUT_MS = 180f;
@@ -54,7 +53,7 @@ public final class CastRenderer {
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         g.setColor(1f, 1f, 1f, alpha);
-        g.blitSprite(CASTBAR, l.castbarX(), l.castbarY(), Layout.CASTBAR_WIDTH, Layout.CASTBAR_HEIGHT);
+        BeltRenderer.blitTexture(g, CASTBAR, l.castbarX(), l.castbarY(), Layout.CASTBAR_WIDTH, Layout.CASTBAR_HEIGHT);
         g.setColor(1f, 1f, 1f, 1f);
         RenderSystem.disableBlend();
         int width = Math.round(Layout.CASTBAR_FILL_WIDTH * shownProgress);

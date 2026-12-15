@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3 – Belt in small mod sets
+
+- Fixed: in some small mod sets the belt was drawn as the purple and black missing texture. Minecraft silently left it out of its GUI texture atlas, depending on the GUI textures of the other installed mods. The belt, the cast bar frame and the XP dividers are now separate textures outside that atlas, so they always load and look exactly as before. Resource packs that replace them now find them in `assets/hudscope/textures/gui/hud/` instead of `textures/gui/sprites/hud/`.
+
 ## 0.1.2 – Whole numbers for mana
 
 - The mana orb now shows whole numbers only. Current and maximum mana are both rounded down, so a full orb with 112.5 maximum mana reads 112/112 instead of 112/112.5.

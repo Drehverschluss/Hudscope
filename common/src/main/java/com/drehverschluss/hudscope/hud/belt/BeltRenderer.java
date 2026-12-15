@@ -28,8 +28,8 @@ import net.minecraft.world.item.ItemStack;
  * All positions come from {@link Layout}, all colours from {@link BeltStyle}.
  */
 public final class BeltRenderer {
-    public static final ResourceLocation BELT = sprite("belt");
-    public static final ResourceLocation BELT_FLAT = sprite("belt_flat");
+    public static final ResourceLocation BELT = texture("belt");
+    public static final ResourceLocation BELT_FLAT = texture("belt_flat");
     public static final ResourceLocation SELECTION = sprite("hotbar_selection");
     /** The bronze corners inside a socket, drawn over a rarity background. */
     public static final ResourceLocation SOCKET_CORNERS = sprite("hotbar_socket_corners");
@@ -47,12 +47,26 @@ public final class BeltRenderer {
         return ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hud/" + name);
     }
 
+    /**
+     * A graphic as a texture of its own ({@code textures/gui/hud/}), outside the GUI atlas. For every graphic wider than twice its
+     * height: vanilla's stitcher (1.21.1) silently leaves out such a sprite if the atlas grows downwards while it is narrower than the
+     * sprite, which depends on the GUI sprites of the other mods; {@code blitSprite} then draws the missing texture.
+     */
+    public static ResourceLocation texture(String name) {
+        return ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/hud/" + name + ".png");
+    }
+
+    /** Draws a whole {@link #texture} 1:1, like {@code blitSprite} draws a sprite (the shader colour applies the same way). */
+    public static void blitTexture(GuiGraphics g, ResourceLocation texture, int x, int y, int width, int height) {
+        g.blit(texture, x, y, 0, 0, width, height, width, height);
+    }
+
     // ------------------------------------------------------------------------------------------------ belt
 
     /** Belt graphic, divider or fill of the XP groove, skills, selection frame. */
     public static void belt(GuiGraphics g, Layout l, HudState s, float partialTick) {
         blend();
-        g.blitSprite(l.skillRow() ? BELT : BELT_FLAT, l.beltLeft(), l.beltTop(), Layout.BELT_WIDTH, l.beltHeight());
+        blitTexture(g, l.skillRow() ? BELT : BELT_FLAT, l.beltLeft(), l.beltTop(), Layout.BELT_WIDTH, l.beltHeight());
         if (XpRenderer.inMedallion() && !s.vehicle().jumpShown()) {
             XpRenderer.divider(g, l);
         }

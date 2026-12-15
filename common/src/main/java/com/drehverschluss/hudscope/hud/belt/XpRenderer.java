@@ -27,10 +27,10 @@ import net.minecraft.util.Mth;
  * colours can be mixed with white for the feedback ({@link XpFlash}).
  */
 public final class XpRenderer {
-    private static final ResourceLocation DIVIDER_BRONZE = BeltRenderer.sprite("xp_divider_bronze");
-    private static final ResourceLocation DIVIDER_ENGRAVED = BeltRenderer.sprite("xp_divider_engraved");
+    private static final ResourceLocation DIVIDER_BRONZE = BeltRenderer.texture("xp_divider_bronze");
+    private static final ResourceLocation DIVIDER_ENGRAVED = BeltRenderer.texture("xp_divider_engraved");
     /** Only stone: the groove of the flat belt is right below its upper edge, there is nothing to divide. */
-    private static final ResourceLocation DIVIDER_PLAIN = BeltRenderer.sprite("xp_divider_plain");
+    private static final ResourceLocation DIVIDER_PLAIN = BeltRenderer.texture("xp_divider_plain");
 
     private static final XpFlash FLASH = new XpFlash();
     private static Graphics graphics;
@@ -52,8 +52,8 @@ public final class XpRenderer {
     }
 
     static void divider(GuiGraphics g, Layout l) {
-        ResourceLocation sprite = !l.skillRow() ? DIVIDER_PLAIN : HudscopeConfig.xpDivider() == XpDivider.ENGRAVED ? DIVIDER_ENGRAVED : DIVIDER_BRONZE;
-        g.blitSprite(sprite, l.dividerX(), l.dividerY(), Layout.DIVIDER_WIDTH, Layout.DIVIDER_HEIGHT);
+        ResourceLocation texture = !l.skillRow() ? DIVIDER_PLAIN : HudscopeConfig.xpDivider() == XpDivider.ENGRAVED ? DIVIDER_ENGRAVED : DIVIDER_BRONZE;
+        BeltRenderer.blitTexture(g, texture, l.dividerX(), l.dividerY(), Layout.DIVIDER_WIDTH, Layout.DIVIDER_HEIGHT);
     }
 
     /** Ring or fill, on top of the medallion and below the level. */
