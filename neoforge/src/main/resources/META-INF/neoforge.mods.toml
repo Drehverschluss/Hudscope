@@ -105,3 +105,11 @@ config="${mod_id}.mixins.json"
     versionRange="[${appleskin_version},)"
     ordering="NONE"
     side="CLIENT"
+
+# Optional: body temperature as ice and heat in the health orb, frozen health, temperature readout
+[[dependencies.${mod_id}]]
+    modId="cold_sweat"
+    type="optional"
+    versionRange="[${cold_sweat_version},)"
+    ordering="NONE"
+    side="CLIENT"

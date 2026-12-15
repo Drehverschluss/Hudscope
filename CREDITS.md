@@ -14,6 +14,10 @@ Hudscope by Drehverschluss, licensed under the [MIT License](LICENSE). The licen
 
 The roll arrows and the key cap above them are drawn at runtime from the textures of the installed [Combat Roll](https://www.curseforge.com/minecraft/mc-mods/combat-roll) by Daedelus (GPL-3.0). These textures are not in the Hudscope jar; without Combat Roll there are no arrows.
 
+## Cold Sweat textures
+
+The temperature readout draws the body temperature icon and the world temperature frame at runtime from the textures of the installed [Cold Sweat](https://www.curseforge.com/minecraft/mc-mods/cold-sweat) by iMikul, chubbymomo and skinnymomo (GPL-3). These textures are not in the Hudscope jar; without Cold Sweat there is no readout.
+
 ## Inspiration
 
 The layout with a health orb, a mana orb and a belt between them is inspired by the HUD of the Diablo games (Blizzard Entertainment). Only the idea of the layout is used: no logos, fonts or graphics of these games. Hudscope is not made by or affiliated with Blizzard Entertainment. Diablo is a trademark of Blizzard Entertainment, Inc.; all trademarks belong to their owners.
@@ -32,6 +36,7 @@ All of them are optional. Hudscope is compiled against some of them (`compileOnl
 | Icarus | Cammie, Up | Icarus license (`LICENSE_icarus.md` in its jar) | stamina of the wings |
 | AppleSkin | squeek | The Unlicense | food values and health of the food in your hand, its display switches |
 | Artifacts | ochotonida | MIT | worn artifacts on cooldown |
+| Cold Sweat | iMikul, chubbymomo, skinnymomo | GPL-3 | body and world temperature, frozen health, thermometer, its HUD switches; icon textures at runtime |
 | JourneyMap | Techbrew, Mysticdrew | All Rights Reserved | position of the minimap |
 | RarityCore | Yanbwe | GPL-3.0 | nothing; its own code draws the rarity backgrounds in the size of the hotbar slots |
 | Farmer's Delight | vectorwing | MIT | nothing; its overlays are hidden (layer ids) |

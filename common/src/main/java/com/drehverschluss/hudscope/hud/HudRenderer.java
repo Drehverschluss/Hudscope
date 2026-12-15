@@ -16,7 +16,8 @@ import net.minecraft.world.entity.player.Player;
 /**
  * Draws the HUD of layout variant A. Order: belt with divider or XP fill, skills and selection frame ({@link BeltRenderer}) →
  * orbs with grooves, frames and numbers ({@link OrbRenderer}; the frames cover the ends of the belt) → armor shield and
- * level medallion with the XP and their numbers → roll charges ({@link RollRenderer}) → items → attack indicator → artifacts on cooldown → cast
+ * level medallion with the XP and their numbers → roll charges ({@link RollRenderer}) → items → attack indicator → artifacts on cooldown → temperature readout
+ * ({@link TemperatureRenderer}) → cast
  * bar → class resources ({@link ResourceRenderer}) → effects ({@link EffectRenderer}) → messages of Spell Engine ({@link CastRenderer}).
  * All positions come from {@link Layout}, in the pixels of {@link HudScale}; only the messages are drawn in GUI pixels.
  */
@@ -57,6 +58,7 @@ public final class HudRenderer {
         BeltRenderer.items(g, mc.font, l, s, camera, partialTick);
         BeltRenderer.attackIndicator(g, l);
         BeltRenderer.artifacts(g, l, s.artifacts(), camera, partialTick);
+        TemperatureRenderer.render(g, l, s, camera.tickCount);
         CastRenderer.bar(g, l, s.skills(), partialTick);
         List<HudState.Resource> resources = ResourceRenderer.fitting(l, s);
         ResourceRenderer.render(g, l, s, resources);

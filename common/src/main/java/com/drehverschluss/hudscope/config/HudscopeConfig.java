@@ -84,6 +84,17 @@ public final class HudscopeConfig {
             "Draws the chat above the left orb and the effects there (two rows if they are above the orb). AUTO: only if the chat is so",
             "wide that it would cover them, and never with ChatDeck. ALWAYS: at every width. NEVER: the chat stays at its vanilla place.");
 
+    public static final String TEMPERATURE_SECTION = "temperature";
+    public static final ConfigKey.Bool TEMPERATURE_ENABLED = new ConfigKey.Bool(TEMPERATURE_SECTION, "enabled", true,
+            "Only with Cold Sweat. true: Hudscope shows the body temperature itself and hides Cold Sweat's temperature icons at the",
+            "hotbar; its food effects in the corner move above the HUD if they would be under it. false: Cold Sweat's own displays stay.");
+    public static final ConfigKey.Bool TEMPERATURE_ORB_EFFECTS = new ConfigKey.Bool(TEMPERATURE_SECTION, "orbEffects", true,
+            "Cold: rime and ice crystals grow in the health orb, and the frozen health that cannot heal (Cold Sweat's frozen hearts)",
+            "is a lid of ice at its top. Heat: the liquid simmers and boils, steam rises. Both flash when the temperature hurts.");
+    public static final ConfigKey.Bool TEMPERATURE_INDICATOR = new ConfigKey.Bool(TEMPERATURE_SECTION, "indicator", true,
+            "Cold Sweat's body temperature icon at the left end of the line above the belt. With a thermometer also the body",
+            "temperature and the temperature around you as numbers. Cold Sweat's switches for its icon, readout and gauge apply.");
+
     public static final String LAYERS_SECTION = "layers";
     public static final ConfigKey.IdList HIDDEN_LAYERS = new ConfigKey.IdList(LAYERS_SECTION, "hiddenLayers", List.of(),
             "Further HUD layers of other mods that Hudscope hides while its HUD is shown, as layer ids,",
@@ -101,12 +112,13 @@ public final class HudscopeConfig {
                     new ConfigSpec.Section(XP_SECTION, "The experience: progress to the next level."),
                     new ConfigSpec.Section(SKILLS_SECTION, "The skill slots in the belt (only with Spell Engine)."),
                     new ConfigSpec.Section(EFFECTS_SECTION, "The status effects: good ones left, harmful ones right."),
+                    new ConfigSpec.Section(TEMPERATURE_SECTION, "Body temperature (only with Cold Sweat)."),
                     new ConfigSpec.Section(CHAT_SECTION, "The chat."),
                     new ConfigSpec.Section(LAYERS_SECTION, "HUD layers of other mods.")),
             List.of(ENABLED, SHOW_NUMBERS, LOW_HEALTH_PULSE, DAMAGE_TRAIL, SLOSH, TOUGHNESS_FULL, XP_STYLE, XP_MEDALLION, XP_DIVIDER,
                     SHOW_KEYS, SHOW_COOLDOWN_NUMBERS,
                     GOOD_EFFECTS_POSITION, BAD_EFFECTS_POSITION, EFFECT_FRAME, EFFECT_TIME, MAX_EFFECT_ROWS, NEUTRAL_EFFECTS_SIDE, SHOW_HIDDEN_EFFECTS,
-                    HIDDEN_EFFECTS, CHAT_LIFT, HIDDEN_LAYERS));
+                    HIDDEN_EFFECTS, TEMPERATURE_ENABLED, TEMPERATURE_ORB_EFFECTS, TEMPERATURE_INDICATOR, CHAT_LIFT, HIDDEN_LAYERS));
 
     private static final JsonConfigFile FILE = new JsonConfigFile(SPEC);
     private static final List<Runnable> CHANGE_LISTENERS = new ArrayList<>();
@@ -196,6 +208,18 @@ public final class HudscopeConfig {
 
     public static List<ResourceLocation> hiddenEffects() {
         return values.get(HIDDEN_EFFECTS);
+    }
+
+    public static boolean temperatureEnabled() {
+        return values.get(TEMPERATURE_ENABLED);
+    }
+
+    public static boolean temperatureOrbEffects() {
+        return values.get(TEMPERATURE_ENABLED) && values.get(TEMPERATURE_ORB_EFFECTS);
+    }
+
+    public static boolean temperatureIndicator() {
+        return values.get(TEMPERATURE_ENABLED) && values.get(TEMPERATURE_INDICATOR);
     }
 
     public static ChatLiftMode chatLift() {

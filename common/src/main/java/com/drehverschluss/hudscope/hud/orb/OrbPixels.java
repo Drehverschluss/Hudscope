@@ -140,10 +140,60 @@ final class OrbPixels {
                 bubble(col, column - (bubble & 63), row - (bubble >> 6 & 63), bubble >> 12, row < goldBack, hasGold && row >= lifeFront, c);
             }
         }
+        cold(col, cx, cy, row, d2, row < goldBack, v.cold(), c);
         float gloss = gloss(cx, -cy);
         if (gloss > 0f) {
             mix(col, c.gloss, gloss);
         }
+    }
+
+    /** Integer hash of a pixel, 0-255; the same as {@code hash8} in the shader (uint arithmetic there, int with >>> here). */
+    static int hash(int x, int y) {
+        int h = (x + 128) * 374761393 + (y + 128) * 668265263;
+        h = (h ^ h >>> 13) * 1274126177;
+        h = h ^ h >>> 16;
+        return h >>> 24;
+    }
+
+    private static final float[] BANDS = {702.25f, 650.25f, 600.25f, 552.25f, 506.25f, 462.25f, 420.25f, 380.25f};
+
+    /** Distance band from the glass: 0 = outermost ring of the liquid, 8 = 8 or more pixels inside. */
+    static int band(float d2) {
+        for (int i = 0; i < BANDS.length; i++) {
+            if (d2 > BANDS[i]) {
+                return i;
+            }
+        }
+        return BANDS.length;
+    }
+
+    /** Ice lid, crystals, rime, frost over the glass, then the flash: like {@code cold} in the shader. */
+    private static void cold(float[] col, int cx, int cy, int row, float d2, boolean filled, OrbView.Cold k, Colors c) {
+        if (k.deck() >= 0 && row >= k.deck()) {
+            mix(col, c.ice, filled ? 0.55f : 0.38f);
+            if (row == k.deck()) {
+                mix(col, c.frost, 0.7f);
+            } else if (((3 * cx + 2 * row + 210) % 13 == 0 || (2 * cx - 3 * row + 300) % 17 == 0) && hash((cx + 64) >> 2, row >> 2) < 150) {
+                mix(col, c.crack, 0.6f);
+            }
+        }
+        int e = band(d2);
+        if (k.crystals() > 0f) {
+            float reach = k.crystals() * (1 + hash((cx + 64) >> 1, (cy + 64) >> 1) % 7);
+            if (e < reach) {
+                mix(col, e >= reach - 1f ? c.ice : c.frost, e >= reach - 1f ? 0.6f : 0.75f);
+            }
+        }
+        if (e == 0 && k.rime() > 0f && hash(cx, cy) < 255f * k.rime()) {
+            mix(col, c.frost, 0.8f);
+        }
+        if (k.frost() > 0f) {
+            mix(col, c.frost, 0.15f * k.frost());
+            if (hash(cx + 17, cy + 5) < 16f * k.frost()) {
+                mix(col, c.frost, 0.7f);
+            }
+        }
+        mix(col, c.flash, 0.55f * k.flash());
     }
 
     /** The surface seen from slightly above: a line at the back, a line at the front if there is room. */
@@ -235,6 +285,10 @@ final class OrbPixels {
         final float[] grooveFill;
         final float[] grooveLine;
         final float[] grooveEmpty;
+        final float[] frost = rgb(OrbStyle.RIME);
+        final float[] ice = rgb(OrbStyle.ICE);
+        final float[] crack;
+        final float[] flash;
         final float[] out = new float[3];
         final float[] preview = new float[3];
 
@@ -264,6 +318,9 @@ final class OrbPixels {
             grooveFill = rgb(v.grooveFill());
             grooveLine = rgb(v.grooveLine());
             grooveEmpty = rgb(OrbStyle.GROOVE_EMPTY);
+            crack = ice.clone();
+            scale(crack, 0.55f);
+            flash = rgb(v.cold().flashColor());
         }
     }
 

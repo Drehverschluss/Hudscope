@@ -5,6 +5,8 @@ import com.drehverschluss.hudscope.compat.HudSources;
 import com.drehverschluss.hudscope.config.HudscopeConfig;
 import com.drehverschluss.hudscope.hud.Hud;
 import com.drehverschluss.hudscope.hud.HudRenderer;
+import com.drehverschluss.hudscope.hud.TemperatureRenderer;
+import net.minecraft.client.gui.GuiGraphics;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -31,6 +33,10 @@ import net.neoforged.neoforge.common.NeoForge;
  *     item name and the action bar above the HUD (and mods that read the heights move along);</li>
  *     <li>layers of other mods whose content Hudscope draws itself ({@link HudSources#replacesLayer}) or that are listed in
  *     {@code hiddenLayers} are cancelled in {@code RenderGuiLayerEvent.Pre}.</li>
+ *     <li>layers of other mods that keep state while they draw ({@link HudSources#drawnOffscreen}: Cold Sweat's body temperature)
+ *     are cancelled and drawn by Hudscope off screen, and layers that would be under the HUD ({@link HudSources#liftedLayer}: Cold
+ *     Sweat's food effects) are cancelled and drawn higher; both in their own pose push, so the pose stack stays balanced;</li>
+ *     <li>vanilla's item name moves down again by what Cold Sweat's "Custom hotbar layout" lifts it.</li>
  * </ul>
  */
 public final class LayerControl {
@@ -79,7 +85,21 @@ public final class LayerControl {
                 }
             });
         }
-        Constants.LOG.info("Hudscope: registered layer {} above {}, wrapped {} vanilla layers", HUD_LAYER, VanillaGuiLayers.AIR_LEVEL, REPLACED.size());
+        event.wrapLayer(VanillaGuiLayers.SELECTED_ITEM_NAME, original -> (graphics, deltaTracker) -> {
+            int down = Hud.isActive() ? TemperatureRenderer.itemNameShift() : 0;
+            if (down == 0) {
+                original.render(graphics, deltaTracker);
+                return;
+            }
+            graphics.pose().pushPose();
+            try {
+                graphics.pose().translate(0f, down, 0f);
+                original.render(graphics, deltaTracker);
+            } finally {
+                graphics.pose().popPose();
+            }
+        });
+        Constants.LOG.info("Hudscope: registered layer {} above {}, wrapped {} vanilla layers", HUD_LAYER, VanillaGuiLayers.AIR_LEVEL, REPLACED.size() + 1);
     }
 
     /** Runs after vanilla reset the heights to 39 and before any layer. */
@@ -98,8 +118,36 @@ public final class LayerControl {
         if (!firstFrameDone) {
             SEEN.add(id);
         }
-        if (!event.isCanceled() && (HudSources.replacesLayer(id) || hidden.contains(id)) && Hud.isActive()) {
+        if (event.isCanceled() || !Hud.isActive()) {
+            return;
+        }
+        if (HudSources.replacesLayer(id) || hidden.contains(id)) {
             event.setCanceled(true);
+        } else if (HudSources.drawnOffscreen(id)) {
+            event.setCanceled(true);
+            drawMoved(event, OFFSCREEN, OFFSCREEN);
+        } else if (HudSources.liftedLayer(id)) {
+            GuiGraphics g = event.getGuiGraphics();
+            int up = TemperatureRenderer.foodLift(g.guiWidth(), g.guiHeight());
+            if (up > 0) {
+                event.setCanceled(true);
+                drawMoved(event, 0, -up);
+            }
+        }
+    }
+
+    /** Far outside every screen. */
+    private static final float OFFSCREEN = -100_000f;
+
+    /** Draws a cancelled layer moved by (x, y) GUI pixels; Pre/Post of it do not fire again (as for any cancelled layer). */
+    private static void drawMoved(RenderGuiLayerEvent.Pre event, float x, float y) {
+        GuiGraphics g = event.getGuiGraphics();
+        g.pose().pushPose();
+        try {
+            g.pose().translate(x, y, 0f);
+            event.getLayer().render(g, event.getPartialTick());
+        } finally {
+            g.pose().popPose();
         }
     }
 

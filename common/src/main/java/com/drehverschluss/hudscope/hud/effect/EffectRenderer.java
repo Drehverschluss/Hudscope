@@ -69,8 +69,19 @@ public final class EffectRenderer {
 
     private record Bar(int x, int y, int width, int color, int opacity) {}
 
+    /**
+     * What the effects of the right side covered in the last frame, in HUD pixels: left edge, top, right edge; null: nothing. For
+     * other displays in the lower right corner that have to move up (Cold Sweat's food effects).
+     */
+    private static volatile int[] rightBox;
+
+    public static int[] rightBox() {
+        return rightBox;
+    }
+
     /** @param elsewhere effects that are shown as class resources in this frame */
     public static void render(GuiGraphics g, HudScale scale, HudState s, Set<Holder<MobEffect>> elsewhere) {
+        rightBox = null;
         Object current = Minecraft.getInstance().getConnection();
         if (current != connection) {
             connection = current;
@@ -86,7 +97,10 @@ public final class EffectRenderer {
         List<Shown> shown = new ArrayList<>();
         List<Text> texts = new ArrayList<>();
         side(EffectBlock.of(true, scale), samples ? SAMPLE_LEFT : LEFT, effects(s, true, elsewhere), now, shown, texts);
-        side(EffectBlock.of(false, scale), samples ? SAMPLE_RIGHT : RIGHT, effects(s, false, elsewhere), now, shown, texts);
+        int leftCount = shown.size();
+        EffectBlock rightBlock = EffectBlock.of(false, scale);
+        side(rightBlock, samples ? SAMPLE_RIGHT : RIGHT, effects(s, false, elsewhere), now, shown, texts);
+        box(shown.subList(leftCount, shown.size()));
         if (shown.isEmpty()) {
             return;
         }
@@ -118,6 +132,23 @@ public final class EffectRenderer {
             bars.forEach(bar -> draw(g, bar, framed));
             texts.forEach(t -> PixelFont.draw(g, t.text, t.x, t.y, t.color));
         });
+    }
+
+    private static void box(List<Shown> right) {
+        if (right.isEmpty()) {
+            return;
+        }
+        int inset = EffectBlock.framed() ? Layout.EFFECT_FRAME_INSET : 0;
+        int size = EffectBlock.framed() ? Layout.EFFECT_FRAME : Layout.EFFECT_ICON;
+        int x0 = Integer.MAX_VALUE;
+        int y0 = Integer.MAX_VALUE;
+        int x1 = Integer.MIN_VALUE;
+        for (Shown effect : right) {
+            x0 = Math.min(x0, effect.x - inset);
+            y0 = Math.min(y0, effect.y - inset);
+            x1 = Math.max(x1, effect.x - inset + size);
+        }
+        rightBox = new int[]{x0, y0, x1};
     }
 
     private static List<HudState.Effect> effects(HudState s, boolean left, Set<Holder<MobEffect>> elsewhere) {

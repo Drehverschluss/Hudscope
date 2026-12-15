@@ -1,5 +1,7 @@
 package com.drehverschluss.hudscope.screen;
 
+import com.drehverschluss.hudscope.compat.coldsweat.ColdSweatSource;
+import com.drehverschluss.hudscope.platform.Services;
 import com.drehverschluss.hudscope.config.ConfigKey;
 import com.drehverschluss.hudscope.config.ConfigSpec;
 import com.drehverschluss.hudscope.config.ConfigValues;
@@ -95,6 +97,14 @@ final class ConfigTexts {
         }
         if ((divider || key.section().equals(HudscopeConfig.SKILLS_SECTION)) && !Hud.skillRow()) {
             return text("inactive.skills");
+        }
+        if (key.section().equals(HudscopeConfig.TEMPERATURE_SECTION)) {
+            if (!Services.PLATFORM.isModLoaded(ColdSweatSource.MOD_ID)) {
+                return text("inactive.coldsweat");
+            }
+            if (key != HudscopeConfig.TEMPERATURE_ENABLED && !values.get(HudscopeConfig.TEMPERATURE_ENABLED)) {
+                return text("inactive.temperature", name(HudscopeConfig.TEMPERATURE_ENABLED));
+            }
         }
         return null;
     }

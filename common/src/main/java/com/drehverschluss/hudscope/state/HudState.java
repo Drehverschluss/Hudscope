@@ -46,6 +46,7 @@ import net.minecraft.world.level.GameType;
  * @param resources      class resources the player has, in the order of the config
  * @param effects        status effects that may be shown above the orbs, class resources included
  * @param artifacts      worn artifacts on cooldown (copies)
+ * @param temperature    body temperature of a temperature mod (Cold Sweat)
  */
 public record HudState(
         GameType gameMode, boolean creativeLayout,
@@ -56,7 +57,7 @@ public record HudState(
         float xpProgress, int xpLevel, boolean xpShown,
         List<ItemStack> hotbar, int selected, ItemStack offhand,
         Vehicle vehicle, Mana mana, Stamina stamina, Roll roll, Skills skills, FoodPreview preview, List<Resource> resources,
-        List<Effect> effects, List<ItemStack> artifacts) {
+        List<Effect> effects, List<ItemStack> artifacts, Temperature temperature) {
 
     /** Fatal Poison of More RPG Library, then the heart kinds of vanilla {@code Gui.HeartType.forPlayer} (poison before wither before frozen). */
     public enum HeartKind { NORMAL, FATALLY_POISONED, POISONED, WITHERED, FROZEN }
@@ -229,6 +230,46 @@ public record HudState(
         public float progress(float partialTick) {
             float elapsed = Mth.clamp(length > 0 ? ratio + partialTick / length : ratio, 0f, 1f);
             return channeled ? 1f - elapsed : elapsed;
+        }
+    }
+
+    /**
+     * Body temperature of a temperature mod (Cold Sweat), with what its own HUD would show.
+     *
+     * @param present      a temperature mod delivers values
+     * @param body         body temperature, smoothed like the temperature mod does it for its own icon (-150 to 150, ±100 hurts)
+     * @param freeze       strength 0-1 of the frozen health (Cold Sweat's {@code freeze_hearts})
+     * @param frozen       health points that cannot be healed right now (the top of the maximum health)
+     * @param showFrozen   the temperature mod shows the frozen health ("Show Frozen Health")
+     * @param bobbing      its icons shake when it is dangerous ("Icon Bobbing")
+     * @param thermometer  exact numbers are allowed (thermometer worn, or not required on the server)
+     * @param world        temperature of the surroundings in the unit of the player, smoothed, without the offset
+     * @param celsius      unit °C, else °F
+     * @param offset       added to the shown world temperature ("Temperature Offset")
+     * @param severity     how cold (-4) or hot (+4) the surroundings are for the player (frame of the coarse display)
+     * @param worldColor   colour of the world temperature (RGB)
+     * @param icon         the body icon is shown ("Show Body Temperature Icon")
+     * @param readout      the body number is shown with a thermometer ("Show Body Temperature Readout")
+     * @param gauge        the world temperature is shown ("Show World Temperature Gauge")
+     * @param highContrast textures for high contrast
+     * @param itemNameUp   the temperature mod lifts vanilla's item name by 4 px ("Custom hotbar layout")
+     * @param coldHitAt    last damage from cold, in {@code Util.getMillis()}, 0 = none
+     * @param heatHitAt    last damage from heat, the same
+     */
+    public record Temperature(boolean present, float body, float freeze, int frozen, boolean showFrozen, boolean bobbing,
+                              boolean thermometer, float world, boolean celsius, int offset, int severity, int worldColor,
+                              boolean icon, boolean readout, boolean gauge, boolean highContrast, boolean itemNameUp,
+                              long coldHitAt, long heatHitAt) {
+        public static final Temperature ABSENT = new Temperature(false, 0, 0, 0, false, false, false, 0, false, 0, 0, 0, false, false, false, false,
+                false, 0, 0);
+
+        Temperature blend(Temperature to, float k) {
+            if (present != to.present || !to.present) {
+                return to;
+            }
+            return new Temperature(true, body + (to.body - body) * k, freeze + (to.freeze - freeze) * k, to.frozen, to.showFrozen, to.bobbing,
+                    to.thermometer, world + (to.world - world) * k, to.celsius, to.offset, to.severity, to.worldColor, to.icon, to.readout, to.gauge,
+                    to.highContrast, to.itemNameUp, to.coldHitAt, to.heatHitAt);
         }
     }
 

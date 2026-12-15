@@ -161,6 +161,13 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative) {
     public static final int ARTIFACTS = 3;
     public static final int ARTIFACT_SIZE = 16;
 
+    // ---- temperature readout (Cold Sweat, hud.TemperatureRenderer): left of the artifacts, its right edge 2 px before them, as high
+    // as an item. With the flat belt the shield is there, so it stands above the shield.
+    public static final int TEMPERATURE_RIGHT = ARTIFACT_X - 2;
+    public static final int TEMPERATURE_SIZE = 16;
+    /** Above the shield with the flat belt: lower edge 2 px above it. */
+    public static final int TEMPERATURE_BOTTOM_UP_FLAT = SHIELD_UP + 2;
+
     // ---- effects (hud.effect.EffectBlock): blocks 72 px wide, 4 x 18 without or 3 x 24 with frames. An effect is an icon of 18 px or
     // a frame of 24 px around it, below it the time: as text 5 px high plus outline, or as a bar (with frames inside the frame).
     public static final int EFFECTS_WIDTH = 72;
@@ -378,6 +385,16 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative) {
      */
     public int resourceEnd(boolean rolls, int keyWidth) {
         return cx + (rolls && medallionBelow() ? ROLL_X - keyWidth - 2 : RIGHT_COLUMN_END);
+    }
+
+    /** Right edge of the temperature readout. */
+    public int temperatureRight() {
+        return cx + TEMPERATURE_RIGHT;
+    }
+
+    /** Lower edge of the temperature readout. */
+    public int temperatureBottom() {
+        return skillRow ? resourceBottom() : h - TEMPERATURE_BOTTOM_UP_FLAT;
     }
 
     /** Top of the cast bar line, counted from the bottom edge. */

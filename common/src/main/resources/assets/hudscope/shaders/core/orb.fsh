@@ -28,6 +28,10 @@ uniform vec4 ColorGlass;   // empty glass
 uniform vec4 GrooveFill;
 uniform vec4 GrooveLine;
 uniform vec4 GrooveEmpty;
+uniform vec4 Cold;         // body temperature (Cold Sweat): x rime 0-1, y ice crystals 0-1, z whole glass frosted 0-1, w lowest row of the ice lid (-1 = none)
+uniform vec4 Flash;        // flash when the temperature hurts: rgb colour, a strength 0-1
+uniform vec4 ColorFrost;   // rime, crystals, lower edge of the ice lid
+uniform vec4 ColorIce;     // ice lid, tips of the crystals, cracks (darker)
 
 out vec4 fragColor;
 
@@ -94,6 +98,57 @@ float glossAt(int x, int y) {
     return (y == 15 || y == 16) && (x == -5 || x == -4) ? 0.62 : 0.0;
 }
 
+// Integer hash of a pixel, 0-255. uint arithmetic wraps modulo 2^32 like int in Java (OrbPixels.hash), so both agree exactly.
+int hash8(int x, int y) {
+    uint h = uint(x + 128) * 374761393u + uint(y + 128) * 668265263u;
+    h = (h ^ (h >> 13u)) * 1274126177u;
+    h = h ^ (h >> 16u);
+    return int(h >> 24u);
+}
+
+// Distance band from the glass: 0 = the outermost ring of the liquid, 8 = 8 or more pixels inside. Compared on the squared
+// radius with exact float constants, so no square root can round differently on the GPU and in Java.
+int band(float d2) {
+    if (d2 > 702.25) return 0;
+    if (d2 > 650.25) return 1;
+    if (d2 > 600.25) return 2;
+    if (d2 > 552.25) return 3;
+    if (d2 > 506.25) return 4;
+    if (d2 > 462.25) return 5;
+    if (d2 > 420.25) return 6;
+    if (d2 > 380.25) return 7;
+    return 8;
+}
+
+// Cold: ice lid at the top (frozen health), rime and crystals from the glass inwards, frost over the whole glass. Then the flash.
+vec3 cold(vec3 col, int cx, int cy, int row, float d2, bool filled) {
+    if (Cold.w >= 0.0 && row >= int(Cold.w)) {
+        col = mix(col, ColorIce.rgb, filled ? 0.55 : 0.38);
+        if (row == int(Cold.w)) {
+            col = mix(col, ColorFrost.rgb, 0.7);
+        } else if (((3 * cx + 2 * row + 210) % 13 == 0 || (2 * cx - 3 * row + 300) % 17 == 0) && hash8((cx + 64) >> 2, row >> 2) < 150) {
+            col = mix(col, ColorIce.rgb * 0.55, 0.6);
+        }
+    }
+    int e = band(d2);
+    if (Cold.y > 0.0) {
+        float reach = Cold.y * float(1 + hash8((cx + 64) >> 1, (cy + 64) >> 1) % 7);
+        if (float(e) < reach) {
+            col = float(e) >= reach - 1.0 ? mix(col, ColorIce.rgb, 0.6) : mix(col, ColorFrost.rgb, 0.75);
+        }
+    }
+    if (e == 0 && Cold.x > 0.0 && float(hash8(cx, cy)) < 255.0 * Cold.x) {
+        col = mix(col, ColorFrost.rgb, 0.8);
+    }
+    if (Cold.z > 0.0) {
+        col = mix(col, ColorFrost.rgb, 0.15 * Cold.z);
+        if (float(hash8(cx + 17, cy + 5)) < 16.0 * Cold.z) {
+            col = mix(col, ColorFrost.rgb, 0.7);
+        }
+    }
+    return mix(col, Flash.rgb, 0.55 * Flash.a);
+}
+
 vec3 liquid(vec2 c, float d2) {
     int cx = int(c.x);
     int row = 27 - int(c.y); // 0 = bottom row of the liquid, 54 = top row
@@ -150,6 +205,7 @@ vec3 liquid(vec2 c, float d2) {
             col = bubble(col, column - part(Bubbles[i], 0), row - part(Bubbles[i], 1), part(Bubbles[i], 2), row < goldBack, hasGold && row >= lifeFront, gloss);
         }
     }
+    col = cold(col, cx, int(c.y), row, d2, row < goldBack);
     return mix(col, gloss, glossAt(cx, -int(c.y)));
 }
 

@@ -58,6 +58,14 @@ final class LiquidSurface {
         }
     }
 
+    /** Keeps the surface below a row (the ice lid). */
+    void below(int row) {
+        for (int i = 0; i < ROWS; i++) {
+            back[i] = Math.min(back[i], row);
+            front[i] = Math.min(front[i], Math.max(0, back[i] - 1));
+        }
+    }
+
     /** Takes over another surface: this layer adds nothing on top of it. */
     void same(LiquidSurface other) {
         level = other.level;

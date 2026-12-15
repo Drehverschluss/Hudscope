@@ -49,8 +49,20 @@ final class Liquid {
         }
     }
 
-    /** Levels of one frame in rows from the bottom (0-55); 0 = not there. */
-    record Levels(float liquid, float gold, float trail, float line, float preview, float previewLine) {}
+    /**
+     * Levels of one frame in rows from the bottom (0-55); 0 = not there.
+     *
+     * @param deck  lowest row of the ice lid (body temperature): above it the liquid is ice, flat and without bubbles; -1 = none
+     * @param shake the liquid below the lid is one row higher in this frame (shivering), 0 or 1
+     * @param heat  0-1, simmering and boiling: more, faster and shorter-lived bubbles
+     */
+    record Levels(float liquid, float gold, float trail, float line, float preview, float previewLine, int deck, int shake, float heat) {
+        Levels(float liquid, float gold, float trail, float line, float preview, float previewLine) {
+            this(liquid, gold, trail, line, preview, previewLine, -1, 0, 0f);
+        }
+    }
+
+    private static final float[] CALM = new float[ROWS];
 
     /**
      * @param seconds time since the start, not wrapped
@@ -60,11 +72,13 @@ final class Liquid {
         waves(seconds * pace, dt);
         float tilt = slosh.tilt();
         float bounce = slosh.bounce();
-        life.update(l.liquid(), waves, wavesFront, tilt, bounce);
+        deck = l.deck();
+        shake = l.shake();
+        surface(life, l.liquid(), tilt, bounce);
         layer(gold, l.gold(), life, tilt, bounce);
         layer(trail, l.trail(), gold, tilt, bounce);
         layer(preview, l.preview(), gold, tilt, bounce);
-        bubbles.update(dt, gold);
+        bubbles.update(dt, gold, l.heat(), deck);
         pack(l);
 
         float level = l.gold();
@@ -96,7 +110,25 @@ final class Liquid {
         if (level - below.level() < 0.5f) {
             s.same(below);
         } else {
+            surface(s, level, tilt, bounce);
+        }
+    }
+
+    private int deck = -1;
+    private int shake;
+
+    /**
+     * One surface. With an ice lid: a surface in the lid is frozen (flat, no waves, no slosh); one below it moves, shakes while
+     * shivering and never reaches into the lid.
+     */
+    private void surface(LiquidSurface s, float level, float tilt, float bounce) {
+        if (deck < 0) {
             s.update(level, waves, wavesFront, tilt, bounce);
+        } else if (level >= deck) {
+            s.update(level, CALM, CALM, 0f, 0f);
+        } else {
+            s.update(Math.min(deck, level + shake), waves, wavesFront, tilt, bounce);
+            s.below(deck);
         }
     }
 

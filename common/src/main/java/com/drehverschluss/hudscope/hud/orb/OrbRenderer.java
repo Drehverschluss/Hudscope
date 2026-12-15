@@ -64,6 +64,27 @@ public final class OrbRenderer {
     static final int BLINKS = 3;
     static final long BLINK_MS = 300;
 
+    // ---- body temperature (Cold Sweat), in its degrees: ±100 hurts; its icon changes at ±33.3 and ±66.7, its effects run from ±50 to ±100
+    /** Rime grows from here to {@link #CRYSTALS_FROM}. */
+    static final float RIME_FROM = -33f;
+    static final float CRYSTALS_FROM = -50f;
+    /** The whole glass frosts over from here to {@link #HURT}, where the cold starts to hurt. */
+    static final float FROST_FROM = -95f;
+    static final float HURT = 100f;
+    /** Simmering from here to {@link #BOIL_FROM}, boiling and steam from there to {@link #HURT}. */
+    static final float SIMMER_FROM = 33f;
+    static final float BOIL_FROM = 50f;
+    /** Share of the heat for the bubbles at the end of the simmering. */
+    static final float SIMMER_HEAT = 0.35f;
+    /** Flash when the temperature hurts. */
+    static final long FLASH_MS = 350;
+    /** The ice lid follows a change of the frozen health at this many rows per second. */
+    static final float DECK_ROWS_PER_SECOND = 24f;
+    /** Steam: at most this many wisps, each rises this many pixels in this many seconds. */
+    static final int STEAM_WISPS = 6;
+    static final int STEAM_RISE = 16;
+    static final float STEAM_SECONDS = 1.8f;
+
     private static final long START = Util.getMillis();
 
     private static final Gauge LIFE = new Gauge();
@@ -79,6 +100,8 @@ public final class OrbRenderer {
     private static final PlayerMotion MOTION = new PlayerMotion();
 
     private static float lifePulseAmount;
+    private static float deckShown = -1f;
+    private static float boil;
     private static float staminaPulseAmount;
     private static long lastFrame;
     private static float previewTime;
@@ -103,6 +126,9 @@ public final class OrbRenderer {
         int y = l.orbY() - QUAD_CENTER;
         fills(g, l.leftOrbX() - QUAD_CENTER, l.rightOrbX() - QUAD_CENTER, y, left, right);
         frames(g, l);
+        if (boil > 0f) {
+            g.drawManaged(() -> steam(g, l, seconds));
+        }
         if (HudscopeConfig.showNumbers()) {
             g.drawManaged(() -> numbers(g, font, l, s));
         }
@@ -145,10 +171,16 @@ public final class OrbRenderer {
             LEFT_GROOVE_LINE.update(0f, now, false, "none");
         }
         OrbView.Preview preview = leftPreview(s, scale, !s.vehicle().healthShown() && s.mana().present());
-        liquid(LEFT_LIQUID, seconds, dt, LIFE_TOTAL.change(), new Liquid.Levels(liquidRows, goldRows, trailRows, 0f, preview.liquidRows(), 0f));
+        HudState.Temperature t = HudscopeConfig.temperatureOrbEffects() ? s.temperature() : HudState.Temperature.ABSENT;
+        OrbView.Cold cold = cold(t, s, scale, now, dt);
+        float heat = t.present() ? heat(t.body()) : 0f;
+        boil = t.present() ? ramp(t.body(), BOIL_FROM, HURT) : 0f;
+        int shake = t.present() && t.bobbing() && t.body() <= -HURT && (now / 50) % 2 == 1 ? 1 : 0;
+        liquid(LEFT_LIQUID, seconds, dt, LIFE_TOTAL.change(), new Liquid.Levels(liquidRows, goldRows, trailRows, 0f, preview.liquidRows(), 0f,
+                cold.deck(), shake, heat));
         return new OrbView(LEFT_LIQUID.columns, LEFT_LIQUID.bubbles(), LEFT_LIQUID.spot, pulse(lifePulseAmount, time), 0f, -1,
                 grooveEnd, grooveLineEnd, 0f, preview,
-                lifeStyle(s.heart()), OrbStyle.SATURATION, grooveColor, OrbStyle.GROOVE_SATURATION);
+                lifeStyle(s.heart()), OrbStyle.SATURATION, grooveColor, OrbStyle.GROOVE_SATURATION, cold);
     }
 
     private static OrbView rightView(HudState s, long now, float dt, float time, double seconds, boolean trail) {
@@ -199,7 +231,74 @@ public final class OrbRenderer {
                 new Liquid.Levels(liquidRows, liquidRows, trailRows, lineRows, preview.liquidRows(), preview.lineRow()));
         return new OrbView(RIGHT_LIQUID.columns, RIGHT_LIQUID.bubbles(), RIGHT_LIQUID.spot, 0f, flash, 1,
                 grooveEnd, 0f, pulse(staminaPulseAmount, time), preview,
-                style, OrbStyle.SATURATION, grooveColor, OrbStyle.GROOVE_SATURATION);
+                style, OrbStyle.SATURATION, grooveColor, OrbStyle.GROOVE_SATURATION, OrbView.Cold.NONE);
+    }
+
+    // ------------------------------------------------------------------------------------------------ body temperature
+
+    /** 0 at {@code from}, 1 at {@code to} (either direction), linear in between. */
+    static float ramp(float value, float from, float to) {
+        return Mth.clamp((value - from) / (to - from), 0f, 1f);
+    }
+
+    /** Heat for the bubbles: simmering up to {@link #SIMMER_HEAT}, then boiling up to 1. Nothing below {@link #SIMMER_FROM}. */
+    static float heat(float body) {
+        return body < BOIL_FROM ? SIMMER_HEAT * ramp(body, SIMMER_FROM, BOIL_FROM) : SIMMER_HEAT + (1f - SIMMER_HEAT) * ramp(body, BOIL_FROM, HURT);
+    }
+
+    /**
+     * Ice of the health orb. Rime and frost follow the body temperature; the crystals follow the strength of Cold Sweat's frozen
+     * hearts (they start and are full where its cold effects are, also with changed data packs). The ice lid starts at the health up
+     * to which the player still heals: everything above it, absorption included, does not come back by healing.
+     */
+    private static OrbView.Cold cold(HudState.Temperature t, HudState s, float scale, long now, float dt) {
+        if (!t.present()) {
+            deckShown = -1f;
+            return OrbView.Cold.NONE;
+        }
+        float rime = ramp(t.body(), RIME_FROM, CRYSTALS_FROM);
+        float frost = ramp(t.body(), FROST_FROM, -HURT);
+        int deck = -1;
+        if (t.showFrozen() && t.frozen() > 0) {
+            float target = Mth.clamp((s.maxHealth() - t.frozen()) / scale * Liquid.ROWS, 0f, Liquid.ROWS - 1f);
+            float step = DECK_ROWS_PER_SECOND * dt;
+            deckShown = deckShown < 0f ? target : deckShown + Mth.clamp(target - deckShown, -step, step);
+            deck = Math.round(deckShown);
+        } else {
+            deckShown = -1f;
+        }
+        long sinceCold = now - t.coldHitAt();
+        long sinceHeat = now - t.heatHitAt();
+        float flash = 0f;
+        int flashColor = OrbStyle.FLASH_COLD;
+        if (t.coldHitAt() > 0 && sinceCold >= 0 && sinceCold < FLASH_MS) {
+            flash = 1f - (float) sinceCold / FLASH_MS;
+        }
+        if (t.heatHitAt() > 0 && sinceHeat >= 0 && sinceHeat < FLASH_MS && 1f - (float) sinceHeat / FLASH_MS > flash) {
+            flash = 1f - (float) sinceHeat / FLASH_MS;
+            flashColor = OrbStyle.FLASH_HEAT;
+        }
+        return new OrbView.Cold(rime, t.freeze(), frost, deck, flash, flashColor);
+    }
+
+    /** A few wisps of steam rising above the frame of the health orb while it boils (whole pixels, the same for shader and fallback). */
+    private static void steam(GuiGraphics g, Layout l, double seconds) {
+        int wisps = Mth.ceil(boil * STEAM_WISPS);
+        int x0 = l.leftOrbX();
+        int y0 = l.orbY() - FRAME_CENTER - 1;
+        for (int i = 0; i < wisps; i++) {
+            double t = seconds / STEAM_SECONDS + i * 0.37;
+            int cycle = (int) Math.floor(t);
+            float p = (float) (t - cycle);
+            int x = x0 + Math.round(-12f + 24f * Noise.random(173 + i, cycle) + 1.5f * Mth.sin(p * 6f + i));
+            int y = y0 - Math.round(p * STEAM_RISE);
+            int alpha = Math.round(230f * boil * (1f - p) * Math.min(1f, p * 6f));
+            if (alpha <= 0) {
+                continue;
+            }
+            int color = alpha << 24 | (OrbStyle.STEAM & 0xFFFFFF);
+            g.fill(x, y, x + 2 + i % 2, y + 1 + (i % 3 == 0 ? 1 : 0), color);
+        }
     }
 
     private static void liquid(Liquid liquid, double seconds, float dt, float change, Liquid.Levels levels) {
@@ -349,6 +448,12 @@ public final class OrbRenderer {
         color(shader, "GrooveFill", v.grooveFill());
         color(shader, "GrooveLine", v.grooveLine());
         color(shader, "GrooveEmpty", OrbStyle.GROOVE_EMPTY);
+        OrbView.Cold cold = v.cold();
+        shader.safeGetUniform("Cold").set(cold.rime(), cold.crystals(), cold.frost(), (float) cold.deck());
+        int f = cold.flashColor();
+        shader.safeGetUniform("Flash").set((f >> 16 & 255) / 255f, (f >> 8 & 255) / 255f, (f & 255) / 255f, cold.flash());
+        color(shader, "ColorFrost", OrbStyle.RIME);
+        color(shader, "ColorIce", OrbStyle.ICE);
         Matrix4f m = g.pose().last().pose();
         BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
         bb.addVertex(m, x, y, 0f).setUv(0f, 0f);

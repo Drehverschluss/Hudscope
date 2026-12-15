@@ -72,6 +72,7 @@ dependencies {
     compileOnly("maven.modrinth:icarus:${icarus_version}+NeoForge") { transitive = false }
     compileOnly("maven.modrinth:appleskin:${appleskin_modrinth}") { transitive = false }
     compileOnly("maven.modrinth:artifacts:${artifacts_modrinth}") { transitive = false }
+    compileOnly("maven.modrinth:cold-sweat:${cold_sweat_modrinth}") { transitive = false }
 }
 
 // Declare capabilities on the outgoing configurations, so the loaders can depend on common.
@@ -118,6 +119,7 @@ processResources {
             'raritycore_version'     : raritycore_version,
             'appleskin_version'      : appleskin_version,
             'artifacts_version'      : artifacts_version,
+            'cold_sweat_version'     : cold_sweat_version,
     ]
 
     // A fabric module would add 'fabric.mod.json' here (plus its fabric_* properties above).

@@ -100,7 +100,8 @@ public final class CastRenderer {
     /** Free GUI pixels on the line of the cast bar from the middle to the nearest thing beside it. */
     private static double messageRoom(Layout l, HudScale scale, HudState s) {
         int right = ResourceRenderer.visible() ? Layout.RESOURCE_X : Integer.MAX_VALUE;
-        return Math.min(BeltRenderer.roomLeft(l, s.artifacts()), right) * scale.hud() / scale.gui();
+        int temperature = TemperatureRenderer.shown(s) ? l.cx() - l.temperatureRight() : Integer.MAX_VALUE;
+        return Math.min(Math.min(BeltRenderer.roomLeft(l, s.artifacts()), temperature), right) * scale.hud() / scale.gui();
     }
 
     /** Like Spell Engine: with shadow, and with the text background of the accessibility options. */

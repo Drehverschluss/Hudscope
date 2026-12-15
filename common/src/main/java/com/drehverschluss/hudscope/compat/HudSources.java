@@ -3,6 +3,7 @@ package com.drehverschluss.hudscope.compat;
 import com.drehverschluss.hudscope.Constants;
 import com.drehverschluss.hudscope.compat.appleskin.AppleSkinSource;
 import com.drehverschluss.hudscope.compat.artifacts.ArtifactsSource;
+import com.drehverschluss.hudscope.compat.coldsweat.ColdSweatSource;
 import com.drehverschluss.hudscope.compat.combatroll.CombatRollSource;
 import com.drehverschluss.hudscope.compat.icarus.IcarusSource;
 import com.drehverschluss.hudscope.compat.journeymap.JourneyMapSource;
@@ -46,6 +47,8 @@ public final class HudSources {
     private static volatile ArtifactSource artifacts = ArtifactSource.NONE;
     private static volatile MinimapSource minimap = MinimapSource.NONE;
     private static volatile RaritySource rarity = RaritySource.NONE;
+    private static volatile TemperatureSource temperature = TemperatureSource.NONE;
+    private static volatile ColdSweatSource coldSweat;
 
     /** HUD layers of other mods whose content Hudscope draws, with the condition for hiding them. */
     private static final Map<ResourceLocation, BooleanSupplier> REPLACED_LAYERS = new HashMap<>();
@@ -92,6 +95,13 @@ public final class HudSources {
             ArtifactsSource source = new ArtifactsSource();
             artifacts = source;
             replace(ARTIFACTS, source.link()::works, "artifact_cooldowns");
+        }
+        if (loaded(ColdSweatSource.MOD_ID, found)) {
+            ColdSweatSource source = new ColdSweatSource();
+            coldSweat = source;
+            temperature = source;
+            // body_temp is not replaced here: it is drawn off screen (drawnOffscreen), see there
+            replace(ColdSweatSource.MOD_ID, source::active, "vague_temp", "world_temp");
         }
         if (loaded(JourneyMapSource.MOD_ID, found)) {
             minimap = new JourneyMapSource();
@@ -155,6 +165,29 @@ public final class HudSources {
     public static boolean replacesLayer(ResourceLocation id) {
         BooleanSupplier condition = REPLACED_LAYERS.get(id);
         return condition != null && condition.getAsBoolean();
+    }
+
+    /**
+     * A layer of another mod that keeps state of that mod while it draws, so it is not simply cancelled while Hudscope's HUD is
+     * active, but drawn off screen: Cold Sweat smooths the body temperature in {@code cold_sweat:body_temp}, and its frozen hearts,
+     * freezing overlay and heat effects on the client use that value.
+     */
+    public static boolean drawnOffscreen(ResourceLocation id) {
+        ColdSweatSource source = coldSweat;
+        return source != null && id.equals(COLD_SWEAT_BODY) && source.active();
+    }
+
+    /** A layer of another mod that may lie under the HUD and is drawn higher then ({@code hud.TemperatureRenderer#foodLift}). */
+    public static boolean liftedLayer(ResourceLocation id) {
+        ColdSweatSource source = coldSweat;
+        return source != null && id.equals(COLD_SWEAT_FOOD) && source.active();
+    }
+
+    private static final ResourceLocation COLD_SWEAT_BODY = ResourceLocation.fromNamespaceAndPath(ColdSweatSource.MOD_ID, "body_temp");
+    private static final ResourceLocation COLD_SWEAT_FOOD = ResourceLocation.fromNamespaceAndPath(ColdSweatSource.MOD_ID, "food_effects");
+
+    public static TemperatureSource temperature() {
+        return temperature;
     }
 
     public static ManaSource mana() {

@@ -60,15 +60,42 @@ final class Bubbles {
         b.row = LiquidSurface.RADIUS - LiquidSurface.halfWidth(LiquidSurface.RADIUS + b.column) + 2f;
     }
 
-    /** @param surface surface of the uppermost layer of the liquid */
-    void update(float dt, LiquidSurface surface) {
-        int wanted = surface.level() < 6f ? 0 : Math.min(COUNT, 2 + (int) (surface.level() / 8f));
+    /** Heat of this frame, 0-1: more bubbles that start sooner, rise faster and pop sooner. */
+    private float heat;
+    /** Lowest row of the ice lid; bubbles pop below it. -1 = none. */
+    private int ceiling = -1;
+
+    /**
+     * @param surface surface of the uppermost layer of the liquid
+     * @param heat    0-1, simmering (up to 0.35) and boiling
+     * @param ceiling lowest row of the ice lid, -1 = none
+     */
+    void update(float dt, LiquidSurface surface, float heat, int ceiling) {
+        this.heat = heat;
+        this.ceiling = ceiling;
+        int wanted = surface.level() < 6f ? 0 : Math.min(COUNT, 2 + (int) (surface.level() / 8f) + Math.round(heat * COUNT));
         for (int i = 0; i < COUNT; i++) {
             packed[i] = step(bubbles[i], dt, i < wanted, surface);
         }
     }
 
     private float step(Bubble b, float dt, boolean wanted, LiquidSurface surface) {
+        if (heat > 0f && b.pop <= 0f) {
+            return stepHot(b, dt, wanted, surface);
+        }
+        return stepCalm(b, dt, wanted, surface);
+    }
+
+    /** Boiling: everything runs faster, and a bubble waits even shorter before it starts. */
+    private float stepHot(Bubble b, float dt, boolean wanted, LiquidSurface surface) {
+        float result = stepCalm(b, dt * (1f + 1.6f * heat), wanted, surface);
+        if (b.wait > 0f && wanted) {
+            b.wait -= dt * 5f * heat;
+        }
+        return result;
+    }
+
+    private float stepCalm(Bubble b, float dt, boolean wanted, LiquidSurface surface) {
         if (b.pop > 0f) {
             b.pop -= dt;
             if (b.pop > 0f) {
@@ -91,6 +118,13 @@ final class Bubbles {
             x = Math.max(-room, Math.min(room, x));
         }
         float top = surface.middle(Math.round(x));
+        if (ceiling >= 0 && ceiling < top) { // under the ice lid: pop when reaching it
+            b.row = Math.min(b.row + b.speed * dt, ceiling - size - 2f);
+            if (b.row >= ceiling - size - 2f) {
+                return pop(b, x, size == 1 ? POP_SMALL : POP_BIG);
+            }
+            return pack(x, b.row, size);
+        }
         b.row = Math.min(b.row + b.speed * dt, top);
         if (b.row > LiquidSurface.RADIUS && touchesGlass(x, b.row, size)) {
             return pop(b, x, 1);

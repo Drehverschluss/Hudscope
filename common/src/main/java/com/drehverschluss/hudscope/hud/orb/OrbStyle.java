@@ -32,6 +32,17 @@ public record OrbStyle(int top, int bottom, int surface, int trail, int glass) {
     /** Saturation line in the hunger orb (no mana mod). */
     public static final int SATURATION = 0xFFFFE83C;
 
+    // ---- body temperature (Cold Sweat)
+    /** Rime, ice crystals and the lower edge of the ice lid. */
+    public static final int RIME = 0xFFE8F5FF;
+    /** Ice lid over the frozen health, tips of the crystals; cracks are this at 55 %. */
+    public static final int ICE = 0xFFA8D9F0;
+    /** Flash on damage by cold and by heat. */
+    public static final int FLASH_COLD = 0xFFE4F6FF;
+    public static final int FLASH_HEAT = 0xFFFF9636;
+    /** Steam above the boiling orb. */
+    public static final int STEAM = 0xFFE4E6EE;
+
     // ---- grooves
     public static final int GROOVE_EMPTY = 0xFF221915;
     public static final int GROOVE_HUNGER = 0xFFE07A26;

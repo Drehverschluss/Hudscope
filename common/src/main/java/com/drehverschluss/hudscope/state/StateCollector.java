@@ -113,7 +113,8 @@ public final class StateCollector {
                 read("food preview", camera, p -> HudSources.food().read(p), HudState.FoodPreview.NONE),
                 ClassResources.read(local),
                 ActiveEffects.read(local),
-                read("artifacts", camera, p -> HudSources.artifacts().read(p), List.of()));
+                read("artifacts", camera, p -> HudSources.artifacts().read(p), List.of()),
+                read("temperature", camera, p -> HudSources.temperature().read(p), HudState.Temperature.ABSENT));
     }
 
     /**

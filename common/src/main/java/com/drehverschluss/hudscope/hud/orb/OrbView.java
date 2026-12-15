@@ -18,10 +18,25 @@ package com.drehverschluss.hudscope.hud.orb;
  * @param lineColor     colour of the line in the liquid
  * @param grooveFill    colour of the groove fill
  * @param grooveLine    colour of the inner line of the groove
+ * @param cold          ice from the body temperature and the flash when it hurts
  */
 record OrbView(float[] columns, float[] bubbles, float[] spot, float pulse, float flash, int side,
                float grooveEnd, float grooveLineEnd, float groovePulse, Preview preview,
-               OrbStyle style, int lineColor, int grooveFill, int grooveLine) {
+               OrbStyle style, int lineColor, int grooveFill, int grooveLine, Cold cold) {
+    /**
+     * Ice and flash of the body temperature (Cold Sweat); the boiling is in the bubbles, the steam above the frame.
+     *
+     * @param rime     0-1, share of the outermost ring of the liquid that is rimed
+     * @param crystals 0-1, how far the ice crystals have grown from the glass inwards (up to 7 px)
+     * @param frost    0-1, frost over the whole glass
+     * @param deck     lowest row of the ice lid (0-54, from the bottom), -1: none
+     * @param flash    0-1, flash when the temperature hurts
+     * @param flashColor colour of the flash (ARGB)
+     */
+    record Cold(float rime, float crystals, float frost, int deck, float flash, int flashColor) {
+        static final Cold NONE = new Cold(0f, 0f, 0f, -1, 0f, 0xFFFFFFFF);
+    }
+
     /**
      * The blinking preview of the held food: the same levels after eating, 0 = nothing to show there.
      *
