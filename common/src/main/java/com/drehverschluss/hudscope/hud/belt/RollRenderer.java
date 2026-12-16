@@ -1,5 +1,6 @@
 package com.drehverschluss.hudscope.hud.belt;
 
+import com.drehverschluss.hudscope.theme.ThemeManager;
 import com.drehverschluss.hudscope.compat.combatroll.CombatRollSource;
 import com.drehverschluss.hudscope.hud.Layout;
 import com.drehverschluss.hudscope.hud.PixelFont;
@@ -74,7 +75,7 @@ public final class RollRenderer {
             String text = "+" + skipped;
             int x = l.cx() + Layout.RIGHT_COLUMN_END - 1 - PixelFont.width(text);
             int y = l.rollY() + Layout.ROLL_SIZE - 1 - PixelFont.HEIGHT;
-            g.drawManaged(() -> PixelFont.draw(g, text, x, y, BeltStyle.SMALL_TEXT));
+            g.drawManaged(() -> PixelFont.draw(g, text, x, y, ThemeManager.colors().smallText()));
         }
     }
 
@@ -104,7 +105,7 @@ public final class RollRenderer {
             widget(g, middle, y, CAP_MIDDLE_U, CAP_V, Math.min(CAP_MIDDLE_WIDTH, right - middle));
         }
         widget(g, right, y, CAP_RIGHT_U, CAP_V, CAP_EDGE);
-        g.drawString(Minecraft.getInstance().font, roll.key().label(), x + CAP_EDGE, y + CAP_TEXT_Y, BeltStyle.SMALL_TEXT);
+        g.drawString(Minecraft.getInstance().font, roll.key().label(), x + CAP_EDGE, y + CAP_TEXT_Y, ThemeManager.colors().smallText());
     }
 
     private static void widget(GuiGraphics g, int x, int y, int u, int v, int width) {

@@ -1,5 +1,6 @@
 package com.drehverschluss.hudscope.hud;
 
+import com.drehverschluss.hudscope.theme.ThemeManager;
 import com.drehverschluss.hudscope.hud.belt.BeltStyle;
 import com.drehverschluss.hudscope.hud.belt.RollRenderer;
 import com.drehverschluss.hudscope.hud.effect.EffectRenderer;
@@ -133,12 +134,12 @@ public final class ResourceRenderer {
         Font font = Minecraft.getInstance().font;
         String stacks = String.valueOf(resource.stacks());
         int width = font.width(stacks);
-        int color = resource.stacks() >= resource.maxStacks() ? BeltStyle.STACKS_FULL_TEXT : BeltStyle.SMALL_TEXT;
-        Texts.outlined(g, font, stacks, x + size + 1 - width + width / 2, bottom - Layout.RESOURCE_STACKS_UP, alpha << 24 | color & 0xFFFFFF);
+        int color = resource.stacks() >= resource.maxStacks() ? BeltStyle.STACKS_FULL_TEXT : ThemeManager.colors().smallText();
+        Texts.outlined(g, font, stacks, x + size + 1 - width + width / 2, bottom - Layout.RESOURCE_STACKS_UP, alpha << 24 | ThemeManager.colors().keyText() & 0xFFFFFF| color & 0xFFFFFF);
         if (resource.ticksLeft() >= 0) {
             int textX = x + size + 1 + Layout.RESOURCE_TEXT_GAP;
             g.drawManaged(() -> PixelFont.draw(g, duration(resource.ticksLeft()), textX, bottom - 1 - PixelFont.HEIGHT,
-                    alpha << 24 | BeltStyle.KEY_TEXT & 0xFFFFFF));
+                    alpha << 24 | ThemeManager.colors().keyText() & 0xFFFFFF));
         }
     }
 

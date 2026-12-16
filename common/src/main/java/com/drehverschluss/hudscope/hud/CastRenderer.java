@@ -3,21 +3,20 @@ package com.drehverschluss.hudscope.hud;
 import com.drehverschluss.hudscope.hud.belt.BeltRenderer;
 import com.drehverschluss.hudscope.hud.belt.BeltStyle;
 import com.drehverschluss.hudscope.state.HudState;
+import com.drehverschluss.hudscope.theme.ThemeManager;
+import com.drehverschluss.hudscope.theme.ThemePart;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 
 /**
  * What Spell Engine shows while casting: the cast bar above the belt ({@link #bar}, in HUD pixels) and its messages and the
  * name of the target ({@link #texts}, in GUI pixels like the item name, so they stay readable if the HUD is drawn smaller).
  */
 public final class CastRenderer {
-    public static final ResourceLocation CASTBAR = BeltRenderer.texture("castbar");
-
     static final float FADE_IN_MS = 80f;
     static final float FADE_OUT_MS = 180f;
     /** Minecraft's font draws a text with almost no alpha opaque; Spell Engine uses the same limit. */
@@ -53,7 +52,7 @@ public final class CastRenderer {
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         g.setColor(1f, 1f, 1f, alpha);
-        BeltRenderer.blitTexture(g, CASTBAR, l.castbarX(), l.castbarY(), Layout.CASTBAR_WIDTH, Layout.CASTBAR_HEIGHT);
+        ThemeDraw.blit(g, ThemeManager.part(ThemePart.CASTBAR), l.castbarX(), l.castbarY());
         g.setColor(1f, 1f, 1f, 1f);
         RenderSystem.disableBlend();
         int width = Math.round(Layout.CASTBAR_FILL_WIDTH * shownProgress);

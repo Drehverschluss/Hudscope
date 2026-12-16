@@ -2,6 +2,7 @@ package com.drehverschluss.hudscope.state;
 
 import com.drehverschluss.hudscope.Constants;
 import com.drehverschluss.hudscope.compat.HudSources;
+import com.drehverschluss.hudscope.theme.ThemeManager;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
@@ -35,6 +36,9 @@ public final class StateCollector {
     /** End of a client tick. */
     public static void tick() {
         HudSources.tick();
+        // the dimension of the world shown: a change (joining, portal, respawn) switches the theme at once
+        Minecraft mc = Minecraft.getInstance();
+        ThemeManager.tick(mc.level != null ? mc.level.dimension().location() : null);
         HudState next = collect();
         previous = current != null && next != null ? current : next;
         current = next;

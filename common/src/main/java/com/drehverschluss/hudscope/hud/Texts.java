@@ -1,13 +1,11 @@
 package com.drehverschluss.hudscope.hud;
 
+import com.drehverschluss.hudscope.theme.ThemeManager;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 
 /** Text helpers of the HUD. */
 public final class Texts {
-    /** Dark outline around numbers on the belt. */
-    public static final int OUTLINE = 0xFF0E080E;
-
     private Texts() {}
 
     /**
@@ -15,7 +13,7 @@ public final class Texts {
      * out in one draw call. The alpha of the colour also applies to the outline.
      */
     public static void outlined(GuiGraphics g, Font font, String text, int x, int y, int color) {
-        outlined(g, font, text, x, y, color, OUTLINE);
+        outlined(g, font, text, x, y, color, ThemeManager.colors().textOutline());
     }
 
     /** @param outlineColor its alpha is ignored */

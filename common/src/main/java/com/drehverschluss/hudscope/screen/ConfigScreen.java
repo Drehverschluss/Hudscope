@@ -7,6 +7,7 @@ import com.drehverschluss.hudscope.config.HudscopeConfig;
 import com.drehverschluss.hudscope.hud.HudScale;
 import com.drehverschluss.hudscope.hud.Layout;
 import com.drehverschluss.hudscope.state.SampleEffects;
+import com.drehverschluss.hudscope.theme.ThemeManager;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
@@ -121,6 +122,7 @@ public final class ConfigScreen extends Screen {
     private void defaults() {
         if (askDefaults) {
             HudscopeConfig.preview(ConfigValues.defaults(HudscopeConfig.SPEC));
+            ThemeManager.previewDefault(false);
             rebuild();
         } else {
             askDefaults(true);
@@ -174,6 +176,7 @@ public final class ConfigScreen extends Screen {
     @Override
     public void removed() {
         SampleEffects.set(false);
+        ThemeManager.previewDefault(false);
         if (!HudscopeConfig.save()) {
             toast(ConfigTexts.text("not_saved", HudscopeConfig.SPEC.displayPath()));
         }

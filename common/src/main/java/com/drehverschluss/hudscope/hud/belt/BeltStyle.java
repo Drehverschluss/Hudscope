@@ -4,7 +4,7 @@ import com.drehverschluss.hudscope.state.HudState;
 import net.minecraft.util.FastColor;
 import net.minecraft.world.effect.MobEffectCategory;
 
-/** All colours of the belt in one place (ARGB). */
+/** All colours of the belt in one place (ARGB); those of the look are in the theme ({@link com.drehverschluss.hudscope.theme.ThemeColors}). */
 public final class BeltStyle {
     // ---- fills of the XP groove: first row light, the two rows below darker
     public static final int XP_LIGHT = 0xFF80FF20;
@@ -19,26 +19,14 @@ public final class BeltStyle {
     /** Mixed into the XP in the medallion when XP come in. */
     public static final int XP_FLASH = 0xFFFFFFFF;
 
-    // ---- numbers
-    public static final int LEVEL_TEXT = 0xFF80FF20;
-    /** The level on the green fill of the medallion ({@code xp.medallion = FILL}). */
-    public static final int LEVEL_TEXT_FILLED = 0xFFFFFFFF;
-    public static final int LEVEL_OUTLINE_FILLED = 0xFF0C080A;
-    public static final int ARMOR_TEXT = 0xFFFFFFFF;
-
     // ---- skill slots
-    /** Also over artifacts on cooldown. */
-    public static final int COOLDOWN_VEIL = 0x98080410;
     public static final int COOLDOWN_TEXT = 0xFFFFFFFF;
-    public static final int KEY_TEXT = 0xFFE6DCC8;
     /** Share of white in the frame of the spell being cast. */
     public static final float CASTING_LIGHT = 0.5f;
 
     // ---- cast bar: colour of the spell school, first row lighter by this share of white
     public static final float CASTBAR_LIGHT = 0.35f;
 
-    /** Stacks of a class resource, number of further roll charges, key for rolling. */
-    public static final int SMALL_TEXT = 0xFFFFFFFF;
     /** Stacks of a class resource at its maximum. */
     public static final int STACKS_FULL_TEXT = 0xFFFFD84A;
 
@@ -50,9 +38,6 @@ public final class BeltStyle {
     public static final int EFFECT_GOOD = 0xFF7ED957;
     public static final int EFFECT_BAD = 0xFFFF6A5A;
     public static final int EFFECT_NEUTRAL = 0xFFB4B8C0;
-    /** Empty part of the time bar. */
-    public static final int EFFECT_BAR_EMPTY = 0xFF0E080E;
-    public static final int EFFECT_LEVEL_TEXT = 0xFFFFE08A;
     /** A time with two-digit minutes next to another one. */
     public static final int EFFECT_TIME_DARK_TEXT = 0xFFBEB29C;
 

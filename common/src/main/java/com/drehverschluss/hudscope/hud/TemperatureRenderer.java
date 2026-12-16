@@ -195,9 +195,10 @@ public final class TemperatureRenderer {
         int top = guiHeight;
         if (!l.creative()) {
             int orbLeft = (int) Math.floor((l.rightOrbX() - Layout.ORB_UP / 2) * toGui);
-            int orbRight = (int) Math.ceil((l.rightOrbX() + Layout.ORB_UP / 2 + 1) * toGui);
+            // with the decorations at the outer side of the frame and its crown
+            int orbRight = (int) Math.ceil((l.rightOrbX() + Layout.ORB_UP / 2 + 1 + l.orb().left()) * toGui);
             if (right > orbLeft && left < orbRight) {
-                top = Math.min(top, guiHeight - scale.toGui(Layout.ORB_UP));
+                top = Math.min(top, guiHeight - scale.toGui(Layout.ORB_UP + l.orb().up()));
             }
         }
         int[] box = EffectRenderer.rightBox();

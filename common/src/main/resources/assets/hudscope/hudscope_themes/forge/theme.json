@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "name": "Forge",
+  "author": "Drehverschluss",
+  "scale": 1,
+  "belt": { "x": 0, "y": 0 },
+  "beltFlat": { "x": 0, "y": 0 },
+  "orbFrame": { "x": 0, "y": 0, "right": "mirror" },
+  "groove": { "from": 55, "to": 175 },
+  "colors": {
+    "grooveEmpty": "#221915",
+    "armorText": "#FFFFFF",
+    "levelText": "#80FF20",
+    "levelTextFilled": "#FFFFFF",
+    "levelOutlineFilled": "#0C080A",
+    "textOutline": "#0E080E",
+    "keyText": "#E6DCC8",
+    "smallText": "#FFFFFF",
+    "effectLevelText": "#FFE08A",
+    "cooldownVeil": "#98080410",
+    "effectBarEmpty": "#0E080E"
+  }
+}

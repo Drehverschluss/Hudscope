@@ -43,7 +43,7 @@ public record EffectBlock(int x, int y, int step, int columns, int rows, boolean
         int rows = rows(left, scale);
         return switch (position(left, scale)) {
             case ABOVE_ORB -> new EffectBlock(cx + (left ? Layout.EFFECTS_LEFT_X : Layout.EFFECTS_RIGHT_X), h - aboveUp(), -pitch, columns, rows, false);
-            case BESIDE_ORB -> new EffectBlock(cx + (left ? -Layout.EFFECTS_BESIDE_END : Layout.EFFECTS_BESIDE_END - Layout.EFFECTS_WIDTH),
+            case BESIDE_ORB -> new EffectBlock(cx + (left ? -besideEnd(scale) : besideEnd(scale) - Layout.EFFECTS_WIDTH),
                     h - besideUp(), -pitch, columns, rows, left);
             case SCREEN_CORNER -> corner(left, scale, columns, rows);
         };
@@ -72,14 +72,14 @@ public record EffectBlock(int x, int y, int step, int columns, int rows, boolean
     public static int chatUp(HudScale scale) {
         return switch (position(true, scale)) {
             case ABOVE_ORB -> aboveUp() + (CHAT_ROWS - 1) * rowPitch();
-            case BESIDE_ORB -> Math.max(Layout.ORB_UP, besideUp() + (rows(true, scale) - 1) * rowPitch());
-            case SCREEN_CORNER -> Layout.ORB_UP;
+            case BESIDE_ORB -> Math.max(Layout.orbTopUp(), besideUp() + (rows(true, scale) - 1) * rowPitch());
+            case SCREEN_CORNER -> Layout.orbTopUp();
         };
     }
 
     /** Left end of it, from the middle of the screen. */
     public static int chatLeft(HudScale scale) {
-        return position(true, scale) == EffectPosition.BESIDE_ORB ? -Layout.EFFECTS_BESIDE_END : Layout.ORB_RING_LEFT;
+        return position(true, scale) == EffectPosition.BESIDE_ORB ? -besideEnd(scale) : Layout.ORB_RING_LEFT;
     }
 
     // ------------------------------------------------------------------------------------------------ measures
@@ -125,7 +125,12 @@ public record EffectBlock(int x, int y, int step, int columns, int rows, boolean
 
     /** Top of the lowest row above the orb, from the bottom edge. */
     private static int aboveUp() {
-        return Layout.EFFECTS_BOTTOM_UP + height();
+        return Layout.effectsBottomUp() + height();
+    }
+
+    /** Outer end of the block beside an orb, from the middle: 4 px from the frame, further out with the decorations of a theme. */
+    private static int besideEnd(HudScale scale) {
+        return Layout.EFFECTS_BESIDE_END + Layout.besideShift(scale.width());
     }
 
     private static int besideUp() {
@@ -156,7 +161,7 @@ public record EffectBlock(int x, int y, int step, int columns, int rows, boolean
         int covered = left ? mapRight - beside : beside + width - mapLeft;
         // below the map and its labels, above the orb
         int below = (int) Math.ceil((map.y() + map.height() + Layout.MINIMAP_LABELS) / pixel);
-        int rowsBelow = Math.min(rows, (scale.height() - Layout.ORB_UP - gap - below) / pitch);
+        int rowsBelow = Math.min(rows, (scale.height() - Layout.orbTopUp() - gap - below) / pitch);
         return covered > Layout.EFFECTS_MINIMAP_OVERLAP && rowsBelow > 0
                 ? new EffectBlock(x, below, pitch, columns, rowsBelow, !left)
                 : new EffectBlock(beside, margin, pitch, columns, rows, !left);

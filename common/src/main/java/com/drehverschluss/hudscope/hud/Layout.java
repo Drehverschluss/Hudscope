@@ -1,5 +1,8 @@
 package com.drehverschluss.hudscope.hud;
 
+import com.drehverschluss.hudscope.theme.Graphic;
+import com.drehverschluss.hudscope.theme.ThemeManager;
+
 /**
  * All measures of the HUD (layout variant A, measurement list {@code Hudscope-Grafik-Massliste.md}, belt 67 px high since
  * phase 7.6) in HUD pixels (= GUI pixels unless {@link HudScale} draws the HUD smaller), in one place. Reference
@@ -12,8 +15,10 @@ package com.drehverschluss.hudscope.hud;
  * @param h        bottom edge of the screen
  * @param skillRow the belt has the skill row (Spell Engine); false: flat belt without it
  * @param creative creative layout: belt only (no orbs, no XP, no armor, no level)
+ * @param belt     how far the decorations of the belt of the theme reach beyond its box (none with {@code theme.decorations = false})
+ * @param orb      the same for the left orb frame (the right one is its mirror image)
  */
-public record Layout(int cx, int h, boolean skillRow, boolean creative) {
+public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.Edges belt, Graphic.Edges orb) {
     // ---- orbs (orb_frame.png 81 x 81): the centre of an orb is the middle of the pixel (cx - 195, h - 41) on the left and
     // (cx + 194, h - 41) on the right (mirrored around cx). Radii from there to pixel centres: liquid r < 27.5 (diameter
     // 55), glass rim 27.5-29.5, bronze ring 29.5-31.5, groove 31.5-35.5 on the outer half from 55 to 175 degrees, outer
@@ -212,7 +217,46 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative) {
     private static final int TEXT_HEIGHT = 8;
 
     public static Layout of(int width, int height, boolean skillRow, boolean creative) {
-        return new Layout(width / 2, height, skillRow, creative);
+        return new Layout(width / 2, height, skillRow, creative, ThemeManager.beltEdges(skillRow), ThemeManager.orbEdges());
+    }
+
+    // ---- decorations of a theme (phase 16): a crown is drawn behind the cast bar line; only what would be covered moves
+
+    /** Free GUI pixels between the crown of the belt and the item name. */
+    public static final int CROWN_TEXT_GAP = 10;
+
+    /**
+     * What of the belt canvas is drawn, in coordinates of its box: everything with decorations, else only the box (332 x 67, flat 44); in
+     * creative (no orbs) the ends that are otherwise under the orbs are cut off at the width of the box, the crown stays.
+     */
+    public ThemeDraw.Clip beltClip() {
+        ThemeDraw.Clip clip = ThemeManager.decorations() ? ThemeDraw.Clip.NONE : ThemeDraw.Clip.box(BELT_WIDTH, beltHeight());
+        return creative ? clip.and(new ThemeDraw.Clip(0, ThemeDraw.Clip.NONE.y0(), BELT_WIDTH, ThemeDraw.Clip.NONE.y1())) : clip;
+    }
+
+    /** What of an orb frame canvas is drawn: everything with decorations, else only its 81 x 81 box. */
+    public static ThemeDraw.Clip orbClip() {
+        return ThemeManager.decorations() ? ThemeDraw.Clip.NONE : ThemeDraw.Clip.box(ORB_UP, ORB_UP);
+    }
+
+    /** Top of the orb frames with the crown of the theme, from the bottom edge. */
+    public static int orbTopUp() {
+        return ORB_UP + ThemeManager.orbEdges().up();
+    }
+
+    /** Lower end of the effects above the orbs: one pixel above the frame and its crown, as before at least {@link #EFFECTS_BOTTOM_UP}. */
+    public static int effectsBottomUp() {
+        return Math.max(EFFECTS_BOTTOM_UP, ORB_UP + ThemeManager.orbEdges().up() + 1);
+    }
+
+    /**
+     * How far the effects beside the orbs move outwards, away from the decorations at the outer side of the frames: as far as they reach,
+     * but only while one pixel stays free at the edge of the screen; the rest may overlap (the effects are in front).
+     *
+     * @param width screen width in HUD pixels
+     */
+    public static int besideShift(int width) {
+        return Math.max(0, Math.min(ThemeManager.orbEdges().left(), width / 2 - 1 - EFFECTS_BESIDE_END));
     }
 
     public int beltHeight() {
@@ -412,7 +456,7 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative) {
 
     /** Top of a text on the cast bar line in GUI pixels from the bottom edge: in the middle between belt and item name. */
     public int messageUp(HudScale scale) {
-        int itemNameBottom = scale.toGui(castbarUp()) + TEXT_ABOVE_CASTBAR - TEXT_HEIGHT;
+        int itemNameBottom = itemNameUp(scale) - TEXT_HEIGHT;
         return (scale.toGui(beltHeight()) + itemNameBottom + TEXT_HEIGHT) / 2;
     }
 
@@ -424,9 +468,15 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative) {
     /**
      * Value for {@code Gui.leftHeight/rightHeight} in GUI pixels: vanilla draws the item name at {@code h - max(height, 59)}
      * and the action bar 13 px higher, so both sit above the cast bar line. If the HUD is drawn smaller, its height shrinks,
-     * but not the gap: the texts keep the size of the GUI.
+     * but not the gap: the texts keep the size of the GUI. A crown of the theme higher than the cast bar line lifts them to
+     * {@link #CROWN_TEXT_GAP} above it (also with the flat belt and in creative).
      */
     public int textHeight(HudScale scale) {
-        return scale.toGui(castbarUp()) + TEXT_ABOVE_CASTBAR + (creative ? CREATIVE_ITEM_NAME_SHIFT : 0);
+        return itemNameUp(scale) + (creative ? CREATIVE_ITEM_NAME_SHIFT : 0);
+    }
+
+    /** Top of the item name outside creative, in GUI pixels from the bottom edge. */
+    private int itemNameUp(HudScale scale) {
+        return Math.max(scale.toGui(castbarUp()) + TEXT_ABOVE_CASTBAR, scale.toGui(beltHeight() + belt.up()) + CROWN_TEXT_GAP);
     }
 }

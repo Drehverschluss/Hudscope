@@ -52,7 +52,6 @@ public record OrbStyle(int top, int bottom, int surface, int trail, int glass) {
     public static final int FRAME_GLOW_HURT = 0xFFFF3A1E;
 
     // ---- grooves
-    public static final int GROOVE_EMPTY = 0xFF221915;
     public static final int GROOVE_HUNGER = 0xFFE07A26;
     public static final int GROOVE_HUNGER_EFFECT = 0xFF8C9A3A;
     /** Health of the mount while riding; not the orange of the vanilla mount hearts, which is too close to hunger. */

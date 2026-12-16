@@ -358,6 +358,91 @@ public abstract class ConfigKey<T> {
     }
 
     /**
+     * A theme id ({@code namespace:id}). Whether the theme is loaded is not checked here (resource packs come and go): an id that is not
+     * loaded stays in the file and shows the theme "Forge" (with a warning when it is used).
+     */
+    public static final class ThemeId extends ConfigKey<ResourceLocation> {
+        public ThemeId(String section, String name, ResourceLocation defaultValue, String... comment) {
+            super(section, name, defaultValue, comment);
+        }
+
+        @Override
+        public String defaultAndRange() {
+            return "Default \"" + defaultValue() + "\".";
+        }
+
+        @Override
+        public JsonElement toJson(ResourceLocation value) {
+            return new JsonPrimitive(value.toString());
+        }
+
+        @Override
+        public Checked<ResourceLocation> read(JsonElement element) {
+            JsonPrimitive p = primitive(element);
+            ResourceLocation id = p != null && p.isString() ? ResourceLocation.tryParse(p.getAsString().trim()) : null;
+            if (id == null) {
+                return wrongType(element, "a theme id (\"namespace:id\")");
+            }
+            return id.toString().equals(p.getAsString()) ? Checked.ok(id) : Checked.spelling(id, dotted() + " written as \"" + id + "\"");
+        }
+    }
+
+    /**
+     * Pairs of ids, {@code "dimension": "theme"} in the file (a JSON object). Entries with an invalid id are dropped (warning); whether the
+     * dimension or the theme exists is not checked here.
+     */
+    public static final class ThemeMap extends ConfigKey<Map<ResourceLocation, ResourceLocation>> {
+        public ThemeMap(String section, String name, Map<ResourceLocation, ResourceLocation> defaultValue, String... comment) {
+            super(section, name, java.util.Collections.unmodifiableMap(new LinkedHashMap<>(defaultValue)), comment);
+        }
+
+        @Override
+        public String defaultAndRange() {
+            return "Default " + show(defaultValue()) + ".";
+        }
+
+        @Override
+        public JsonElement toJson(Map<ResourceLocation, ResourceLocation> value) {
+            JsonObject object = new JsonObject();
+            value.forEach((key, theme) -> object.addProperty(key.toString(), theme.toString()));
+            return object;
+        }
+
+        @Override
+        public Checked<Map<ResourceLocation, ResourceLocation>> read(JsonElement element) {
+            if (element == null || !element.isJsonObject()) {
+                return wrongType(element, "pairs of ids ({\"namespace:dimension\": \"namespace:theme\", ...})");
+            }
+            Map<ResourceLocation, ResourceLocation> pairs = new LinkedHashMap<>();
+            List<String> dropped = new ArrayList<>();
+            boolean respelled = false;
+            for (Map.Entry<String, JsonElement> entry : element.getAsJsonObject().entrySet()) {
+                JsonPrimitive p = primitive(entry.getValue());
+                ResourceLocation key = ResourceLocation.tryParse(entry.getKey().trim());
+                ResourceLocation theme = p != null && p.isString() ? ResourceLocation.tryParse(p.getAsString().trim()) : null;
+                if (key == null || theme == null) {
+                    dropped.add("\"" + entry.getKey() + "\": " + entry.getValue());
+                    continue;
+                }
+                pairs.put(key, theme);
+                if (!key.toString().equals(entry.getKey()) || !theme.toString().equals(p.getAsString())) {
+                    respelled = true;
+                }
+            }
+            Map<ResourceLocation, ResourceLocation> value = java.util.Collections.unmodifiableMap(pairs);
+            if (!dropped.isEmpty()) {
+                return Checked.warn(value, dotted() + ": " + String.join(", ", dropped) + " is not a pair of valid ids (namespace:path), removed");
+            }
+            return respelled ? Checked.spelling(value, dotted() + " written as " + show(value)) : Checked.ok(value);
+        }
+
+        @Override
+        public String show(Map<ResourceLocation, ResourceLocation> value) {
+            return "{" + String.join(", ", value.entrySet().stream().map(e -> e.getKey() + " = " + e.getValue()).toList()) + "}";
+        }
+    }
+
+    /**
      * The list of class resources. A wrong value in an entry only resets that value (warning); an entry without a valid effect id
      * or with an effect that is already in the list is removed (warning). Whether the effect exists is not checked here.
      */

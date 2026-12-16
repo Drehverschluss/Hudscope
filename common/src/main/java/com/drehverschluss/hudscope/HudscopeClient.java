@@ -8,6 +8,7 @@ import com.drehverschluss.hudscope.hud.Hud;
 import com.drehverschluss.hudscope.hud.belt.XpRenderer;
 import com.drehverschluss.hudscope.screen.ConfigScreen;
 import com.drehverschluss.hudscope.state.StateCollector;
+import com.drehverschluss.hudscope.theme.ThemeManager;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,6 +16,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.packs.resources.ResourceManager;
 
 /** Client start and reload of Hudscope, called by the loader module. */
 public final class HudscopeClient {
@@ -29,8 +31,9 @@ public final class HudscopeClient {
         HudSources.init();
     }
 
-    /** Resources reloaded (F3+T, also once during startup): read the config and the graphics of the medallion again. */
-    public static void onResourcesReloaded() {
+    /** Resources reloaded (F3+T, also once during startup): read the themes and the config again. */
+    public static void onResourcesReloaded(ResourceManager manager) {
+        ThemeManager.reload(manager);
         XpRenderer.clearGraphics();
         reload();
     }

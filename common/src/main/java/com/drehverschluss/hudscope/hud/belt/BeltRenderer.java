@@ -1,6 +1,5 @@
 package com.drehverschluss.hudscope.hud.belt;
 
-import com.drehverschluss.hudscope.Constants;
 import com.drehverschluss.hudscope.compat.HudSources;
 import com.drehverschluss.hudscope.compat.RaritySource;
 import com.drehverschluss.hudscope.compat.RollSource;
@@ -8,7 +7,12 @@ import com.drehverschluss.hudscope.config.HudscopeConfig;
 import com.drehverschluss.hudscope.hud.Layout;
 import com.drehverschluss.hudscope.hud.PixelFont;
 import com.drehverschluss.hudscope.hud.Texts;
+import com.drehverschluss.hudscope.hud.ThemeDraw;
 import com.drehverschluss.hudscope.state.HudState;
+import com.drehverschluss.hudscope.theme.Graphic;
+import com.drehverschluss.hudscope.theme.ThemeColors;
+import com.drehverschluss.hudscope.theme.ThemeManager;
+import com.drehverschluss.hudscope.theme.ThemePart;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.List;
 import net.minecraft.client.AttackIndicatorStatus;
@@ -28,45 +32,18 @@ import net.minecraft.world.item.ItemStack;
  * All positions come from {@link Layout}, all colours from {@link BeltStyle}.
  */
 public final class BeltRenderer {
-    public static final ResourceLocation BELT = texture("belt");
-    public static final ResourceLocation BELT_FLAT = texture("belt_flat");
-    public static final ResourceLocation SELECTION = sprite("hotbar_selection");
-    /** The bronze corners inside a socket, drawn over a rarity background. */
-    public static final ResourceLocation SOCKET_CORNERS = sprite("hotbar_socket_corners");
-    public static final ResourceLocation SHIELD = sprite("armor_shield");
-    /** The same shield in dark steel: covers the shield from below, the more the higher the armor toughness. */
-    public static final ResourceLocation SHIELD_TOUGH = sprite("armor_shield_tough");
-    public static final ResourceLocation MEDALLION = sprite("level_medallion");
-
     private static final ResourceLocation ATTACK_BACKGROUND = ResourceLocation.withDefaultNamespace("hud/hotbar_attack_indicator_background");
     private static final ResourceLocation ATTACK_PROGRESS = ResourceLocation.withDefaultNamespace("hud/hotbar_attack_indicator_progress");
 
     private BeltRenderer() {}
-
-    static ResourceLocation sprite(String name) {
-        return ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hud/" + name);
-    }
-
-    /**
-     * A graphic as a texture of its own ({@code textures/gui/hud/}), outside the GUI atlas. For every graphic wider than twice its
-     * height: vanilla's stitcher (1.21.1) silently leaves out such a sprite if the atlas grows downwards while it is narrower than the
-     * sprite, which depends on the GUI sprites of the other mods; {@code blitSprite} then draws the missing texture.
-     */
-    public static ResourceLocation texture(String name) {
-        return ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/hud/" + name + ".png");
-    }
-
-    /** Draws a whole {@link #texture} 1:1, like {@code blitSprite} draws a sprite (the shader colour applies the same way). */
-    public static void blitTexture(GuiGraphics g, ResourceLocation texture, int x, int y, int width, int height) {
-        g.blit(texture, x, y, 0, 0, width, height, width, height);
-    }
 
     // ------------------------------------------------------------------------------------------------ belt
 
     /** Belt graphic, divider or fill of the XP groove, skills, selection frame. */
     public static void belt(GuiGraphics g, Layout l, HudState s, float partialTick) {
         blend();
-        blitTexture(g, l.skillRow() ? BELT : BELT_FLAT, l.beltLeft(), l.beltTop(), Layout.BELT_WIDTH, l.beltHeight());
+        Graphic belt = ThemeManager.part(l.skillRow() ? ThemePart.BELT : ThemePart.BELT_FLAT);
+        ThemeDraw.canvas(g, belt, l.beltLeft(), l.beltTop(), l.beltClip(), 0, belt != null ? belt.height() : 0);
         if (XpRenderer.inMedallion() && !s.vehicle().jumpShown()) {
             XpRenderer.divider(g, l);
         }
@@ -75,7 +52,7 @@ public final class BeltRenderer {
         }
         groove(g, l, s);
         blend();
-        g.blitSprite(SELECTION, l.selectionX(Mth.clamp(s.selected(), 0, 8)), l.selectionY(), Layout.SELECTION_WIDTH, Layout.SELECTION_HEIGHT);
+        ThemeDraw.blit(g, ThemeManager.part(ThemePart.HOTBAR_SELECTION), l.selectionX(Mth.clamp(s.selected(), 0, 8)), l.selectionY());
         RenderSystem.disableBlend();
     }
 
@@ -110,19 +87,19 @@ public final class BeltRenderer {
     /** Armor shield with toughness and number, level medallion with number (not in creative). */
     public static void badges(GuiGraphics g, Font font, Layout l, HudState s) {
         blend();
-        g.blitSprite(SHIELD, l.shieldX(), l.shieldY(), Layout.SHIELD_WIDTH, Layout.SHIELD_HEIGHT);
+        ThemeDraw.blit(g, ThemeManager.part(ThemePart.ARMOR_SHIELD), l.shieldX(), l.shieldY());
         int dark = toughnessRows(s.toughness(), HudscopeConfig.toughnessFull());
         if (dark > 0) {
             int skip = Layout.SHIELD_HEIGHT - dark;
-            g.blitSprite(SHIELD_TOUGH, Layout.SHIELD_WIDTH, Layout.SHIELD_HEIGHT, 0, skip, l.shieldX(), l.shieldY() + skip, Layout.SHIELD_WIDTH, dark);
+            ThemeDraw.blitRows(g, ThemeManager.part(ThemePart.ARMOR_SHIELD_TOUGH), l.shieldX(), l.shieldY(), skip, dark);
         }
-        g.blitSprite(MEDALLION, l.medallionX(), l.medallionY(), Layout.MEDALLION_SIZE, Layout.MEDALLION_SIZE);
+        ThemeDraw.blit(g, ThemeManager.part(ThemePart.LEVEL_MEDALLION), l.medallionX(), l.medallionY());
         RenderSystem.disableBlend();
         if (XpRenderer.inMedallion()) {
             XpRenderer.medallion(g, l, s);
         }
 
-        Texts.outlined(g, font, String.valueOf(s.armor()), l.shieldX() + Layout.SHIELD_WIDTH / 2, l.shieldY() + Layout.SHIELD_TEXT_Y, BeltStyle.ARMOR_TEXT);
+        Texts.outlined(g, font, String.valueOf(s.armor()), l.shieldX() + Layout.SHIELD_WIDTH / 2, l.shieldY() + Layout.SHIELD_TEXT_Y, ThemeManager.colors().armorText());
         // vanilla hides the level together with the XP bar on a mount that can jump; the medallion keeps both
         if (XpRenderer.inMedallion() || !s.vehicle().jumpShown()) {
             level(g, font, l, s.xpLevel());
@@ -131,8 +108,9 @@ public final class BeltRenderer {
 
     private static void level(GuiGraphics g, Font font, Layout l, int level) {
         String text = String.valueOf(level);
-        int color = XpRenderer.filled() ? BeltStyle.LEVEL_TEXT_FILLED : BeltStyle.LEVEL_TEXT;
-        int outline = XpRenderer.filled() ? BeltStyle.LEVEL_OUTLINE_FILLED : Texts.OUTLINE;
+        ThemeColors c = ThemeManager.colors();
+        int color = XpRenderer.filled() ? c.levelTextFilled() : c.levelText();
+        int outline = XpRenderer.filled() ? c.levelOutlineFilled() : c.textOutline();
         if (level <= Layout.MEDALLION_MAX_LARGE) {
             Texts.outlined(g, font, text, l.medallionX() + Layout.MEDALLION_SIZE / 2, l.medallionY() + Layout.MEDALLION_TEXT_Y, color, outline);
         } else {
@@ -161,8 +139,9 @@ public final class BeltRenderer {
             // ImmediatelyFast would draw the corners together with the belt, below the backgrounds
             g.flush();
             blend();
+            Graphic corners = ThemeManager.part(ThemePart.HOTBAR_SOCKET_CORNERS);
             forEachItem(l, s, (stack, x, y, seed) ->
-                    g.blitSprite(SOCKET_CORNERS, x - Layout.SOCKET_MARGIN, y - Layout.SOCKET_MARGIN, Layout.SOCKET_SIZE, Layout.SOCKET_SIZE));
+                    ThemeDraw.blit(g, corners, x - Layout.SOCKET_MARGIN, y - Layout.SOCKET_MARGIN));
             RenderSystem.disableBlend();
         }
         rarity.withoutOwn(() -> forEachItem(l, s, (stack, x, y, seed) -> item(g, font, x, y, player, stack, seed, partialTick)));
@@ -262,13 +241,13 @@ public final class BeltRenderer {
             int bottom = l.artifactY() + Layout.ARTIFACT_SIZE;
             g.renderItem(player, artifacts.get(i), x, l.artifactY(), i + 1);
             int veil = Mth.ceil(Layout.ARTIFACT_SIZE * player.getCooldowns().getCooldownPercent(artifacts.get(i).getItem(), partialTick));
-            g.fill(RenderType.guiOverlay(), x, bottom - veil, x + Layout.ARTIFACT_SIZE, bottom, BeltStyle.COOLDOWN_VEIL);
+            g.fill(RenderType.guiOverlay(), x, bottom - veil, x + Layout.ARTIFACT_SIZE, bottom, ThemeManager.colors().cooldownVeil());
         }
         if (shown < artifacts.size()) {
             String more = "+" + (artifacts.size() - shown);
             int x = l.artifactX(shown) + (Layout.ARTIFACT_SIZE - PixelFont.width(more)) / 2;
             int y = l.artifactY() + (Layout.ARTIFACT_SIZE - PixelFont.HEIGHT) / 2;
-            g.drawManaged(() -> PixelFont.draw(g, more, x, y, BeltStyle.SMALL_TEXT));
+            g.drawManaged(() -> PixelFont.draw(g, more, x, y, ThemeManager.colors().smallText()));
         }
     }
 

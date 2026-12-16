@@ -9,6 +9,7 @@ import com.drehverschluss.hudscope.config.HudscopeConfig;
 import com.drehverschluss.hudscope.config.OrbEffects;
 import com.drehverschluss.hudscope.config.XpStyle;
 import com.drehverschluss.hudscope.hud.Hud;
+import com.drehverschluss.hudscope.theme.ThemeManager;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import net.minecraft.ChatFormatting;
@@ -67,6 +68,8 @@ final class ConfigTexts {
             case ConfigKey.Choice<?> k -> choice(k.defaultValue());
             case ConfigKey.Int k -> number(k, k.slider(), k.defaultValue());
             case ConfigKey.Num k -> number(k, k.slider(), k.defaultValue());
+            case ConfigKey.ThemeId k -> ThemeManager.name(k.defaultValue());
+            case ConfigKey.ThemeMap k -> Component.literal(String.join(", ", k.defaultValue().entrySet().stream().map(e -> e.getKey() + " = " + e.getValue()).toList()));
             default -> null;
         };
     }
@@ -98,6 +101,9 @@ final class ConfigTexts {
         }
         if ((divider || key.section().equals(HudscopeConfig.SKILLS_SECTION)) && !Hud.skillRow()) {
             return text("inactive.skills");
+        }
+        if (key == HudscopeConfig.THEME_DIMENSIONS && !values.get(HudscopeConfig.THEME_BY_DIMENSION)) {
+            return text("inactive.byDimension", name(HudscopeConfig.THEME_BY_DIMENSION));
         }
         if (key.section().equals(HudscopeConfig.TEMPERATURE_SECTION)) {
             if (!Services.PLATFORM.isModLoaded(ColdSweatSource.MOD_ID)) {

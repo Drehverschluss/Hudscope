@@ -1,6 +1,5 @@
 package com.drehverschluss.hudscope.hud.effect;
 
-import com.drehverschluss.hudscope.Constants;
 import com.drehverschluss.hudscope.config.EffectTime;
 import com.drehverschluss.hudscope.config.HudscopeConfig;
 import com.drehverschluss.hudscope.hud.HudScale;
@@ -9,6 +8,9 @@ import com.drehverschluss.hudscope.hud.PixelFont;
 import com.drehverschluss.hudscope.hud.belt.BeltStyle;
 import com.drehverschluss.hudscope.platform.ClientServices;
 import com.drehverschluss.hudscope.state.HudState;
+import com.drehverschluss.hudscope.theme.Graphic;
+import com.drehverschluss.hudscope.theme.ThemeManager;
+import com.drehverschluss.hudscope.theme.ThemePart;
 import com.drehverschluss.hudscope.state.SampleEffects;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -39,10 +41,6 @@ import org.joml.Matrix4f;
  * Order: frames → icons → coloured edges (their rivets reach into the corners of the inside) → bars and texts.
  */
 public final class EffectRenderer {
-    public static final ResourceLocation FRAME = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hud/effect_frame");
-    /** Edge and rivets of the frame in grey, tinted with the colour of the category. */
-    public static final ResourceLocation FRAME_TINT = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hud/effect_frame_tint");
-
     /** Vanilla: effects blink during their last 10 seconds. */
     private static final int BLINK_TICKS = 200;
     /** Icons of effects from beacons and conduits. */
@@ -63,7 +61,12 @@ public final class EffectRenderer {
     /** An effect in this frame. {@code (x, y)}: corner of the icon, 18 px; {@code color}: of its category. */
     private record Shown(EffectPlaces.Entry entry, int x, int y, float fade, int color, boolean rowStart) {}
 
-    private record Quad(TextureAtlasSprite sprite, int x, int y, int size, int color, float alpha) {}
+    /** One square of a texture: an icon of the effect atlas or a frame of the theme (its edge and rivets in grey are tinted). */
+    private record Quad(ResourceLocation texture, float u0, float v0, float u1, float v1, int x, int y, int size, int color, float alpha) {
+        static Quad of(TextureAtlasSprite sprite, int x, int y, int size, int color, float alpha) {
+            return new Quad(sprite.atlasLocation(), sprite.getU0(), sprite.getV0(), sprite.getU1(), sprite.getV1(), x, y, size, color, alpha);
+        }
+    }
 
     private record Text(String text, int x, int y, int color) {}
 
@@ -106,11 +109,11 @@ public final class EffectRenderer {
         }
         boolean framed = EffectBlock.framed();
         if (framed) {
-            frames(g, shown, FRAME);
+            frames(g, shown, ThemePart.EFFECT_FRAME);
         }
         Set<Shown> drawnByMod = icons(g, shown);
         if (framed) {
-            frames(g, shown, FRAME_TINT);
+            frames(g, shown, ThemePart.EFFECT_FRAME_TINT);
         }
         RenderSystem.disableBlend();
 
@@ -177,7 +180,7 @@ public final class EffectRenderer {
             String more = "+" + places.waiting();
             int last = block.capacity() - 1;
             texts.add(new Text(more, block.x(last) + inset + (Layout.EFFECT_ICON - PixelFont.width(more)) / 2,
-                    block.y(last) + inset + (Layout.EFFECT_ICON - PixelFont.HEIGHT) / 2, BeltStyle.SMALL_TEXT));
+                    block.y(last) + inset + (Layout.EFFECT_ICON - PixelFont.HEIGHT) / 2, ThemeManager.colors().smallText()));
         }
     }
 
@@ -196,13 +199,16 @@ public final class EffectRenderer {
 
     // ------------------------------------------------------------------------------------------------ parts of an effect
 
-    /** @param part {@link #FRAME} or {@link #FRAME_TINT} */
-    private static void frames(GuiGraphics g, List<Shown> shown, ResourceLocation part) {
-        TextureAtlasSprite sprite = Minecraft.getInstance().getGuiSprites().getSprite(part);
+    /** @param part the frame or its edge to tint */
+    private static void frames(GuiGraphics g, List<Shown> shown, ThemePart part) {
+        Graphic frame = ThemeManager.part(part);
+        if (frame == null) {
+            return;
+        }
         List<Quad> quads = new ArrayList<>(shown.size());
         for (Shown effect : shown) {
-            quads.add(new Quad(sprite, effect.x - Layout.EFFECT_FRAME_INSET, effect.y - Layout.EFFECT_FRAME_INSET, Layout.EFFECT_FRAME,
-                    part == FRAME ? 0xFFFFFF : effect.entry.effect.ambient() ? BeltStyle.paleEffect(effect.color) : effect.color, effect.fade));
+            quads.add(new Quad(frame.texture(), 0f, 0f, 1f, 1f, effect.x - Layout.EFFECT_FRAME_INSET, effect.y - Layout.EFFECT_FRAME_INSET, Layout.EFFECT_FRAME,
+                    part == ThemePart.EFFECT_FRAME ? 0xFFFFFF : effect.entry.effect.ambient() ? BeltStyle.paleEffect(effect.color) : effect.color, effect.fade));
         }
         draw(g, quads);
     }
@@ -223,7 +229,7 @@ public final class EffectRenderer {
             TextureAtlasSprite sprite = Minecraft.getInstance().getMobEffectTextures().get(effect.effect());
             int size = iconSize(sprite);
             int inset = (Layout.EFFECT_ICON - size) / 2;
-            quads.add(new Quad(sprite, place.x + inset, place.y + inset, size, 0xFFFFFF, alpha));
+            quads.add(Quad.of(sprite, place.x + inset, place.y + inset, size, 0xFFFFFF, alpha));
         }
         draw(g, quads);
         return drawnByMod;
@@ -237,7 +243,7 @@ public final class EffectRenderer {
         if (effect.entry.effect.level() > 1) {
             String level = String.valueOf(effect.entry.effect.level());
             texts.add(new Text(level, effect.x + Layout.EFFECT_ICON - 1 - PixelFont.width(level), effect.y + 1,
-                    opacity(effect) | BeltStyle.EFFECT_LEVEL_TEXT & 0xFFFFFF));
+                    opacity(effect) | ThemeManager.colors().effectLevelText() & 0xFFFFFF));
         }
     }
 
@@ -256,7 +262,7 @@ public final class EffectRenderer {
         // one free pixel (with frames: the frame) between the icon and the outline
         int y = effect.y + Layout.EFFECT_ICON + (framed ? Layout.EFFECT_FRAME_INSET : 1) + 1;
         texts.add(new Text(time, effect.x + (Layout.EFFECT_ICON - width) / 2, y,
-                opacity(effect) | (darker ? BeltStyle.EFFECT_TIME_DARK_TEXT : BeltStyle.SMALL_TEXT) & 0xFFFFFF));
+                opacity(effect) | (darker ? BeltStyle.EFFECT_TIME_DARK_TEXT : ThemeManager.colors().smallText()) & 0xFFFFFF));
         return wide && !darker;
     }
 
@@ -270,7 +276,7 @@ public final class EffectRenderer {
     private static void draw(GuiGraphics g, Bar bar, boolean framed) {
         int right = bar.x + Layout.EFFECT_BAR_WIDTH;
         int bottom = bar.y + Layout.EFFECT_BAR_HEIGHT;
-        int empty = bar.opacity | BeltStyle.EFFECT_BAR_EMPTY & 0xFFFFFF;
+        int empty = bar.opacity | ThemeManager.colors().effectBarEmpty() & 0xFFFFFF;
         if (framed) {
             g.fill(bar.x, bar.y, right, bottom, empty);
         } else {
@@ -312,7 +318,7 @@ public final class EffectRenderer {
         return number < 10 ? "0" + number : String.valueOf(number);
     }
 
-    /** All sprites of a call are in the same atlas, so they go out in one draw call. */
+    /** All squares of a call are in the same texture, so they go out in one draw call. */
     private static void draw(GuiGraphics g, List<Quad> quads) {
         if (quads.isEmpty()) {
             return;
@@ -320,18 +326,17 @@ public final class EffectRenderer {
         g.flush();
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        RenderSystem.setShaderTexture(0, quads.getFirst().sprite.atlasLocation());
+        RenderSystem.setShaderTexture(0, quads.getFirst().texture);
         RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
         Matrix4f m = g.pose().last().pose();
         BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
         for (Quad quad : quads) {
-            TextureAtlasSprite sprite = quad.sprite;
             int size = quad.size;
             int color = Math.round(Mth.clamp(quad.alpha, 0f, 1f) * 255f) << 24 | quad.color & 0xFFFFFF;
-            bb.addVertex(m, quad.x, quad.y, 0f).setUv(sprite.getU0(), sprite.getV0()).setColor(color);
-            bb.addVertex(m, quad.x, quad.y + size, 0f).setUv(sprite.getU0(), sprite.getV1()).setColor(color);
-            bb.addVertex(m, quad.x + size, quad.y + size, 0f).setUv(sprite.getU1(), sprite.getV1()).setColor(color);
-            bb.addVertex(m, quad.x + size, quad.y, 0f).setUv(sprite.getU1(), sprite.getV0()).setColor(color);
+            bb.addVertex(m, quad.x, quad.y, 0f).setUv(quad.u0, quad.v0).setColor(color);
+            bb.addVertex(m, quad.x, quad.y + size, 0f).setUv(quad.u0, quad.v1).setColor(color);
+            bb.addVertex(m, quad.x + size, quad.y + size, 0f).setUv(quad.u1, quad.v1).setColor(color);
+            bb.addVertex(m, quad.x + size, quad.y, 0f).setUv(quad.u1, quad.v0).setColor(color);
         }
         BufferUploader.drawWithShader(bb.buildOrThrow());
     }

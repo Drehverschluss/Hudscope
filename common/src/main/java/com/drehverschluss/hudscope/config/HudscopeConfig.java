@@ -35,6 +35,22 @@ public final class HudscopeConfig {
             "Armor toughness darkens the armor shield from the bottom up. At this armor toughness (and above) the whole",
             "shield is dark (12 = full netherite armor).").slider(1, 40);
 
+    public static final String THEME_SECTION = "theme";
+    public static final ConfigKey.ThemeId THEME_DEFAULT = new ConfigKey.ThemeId(THEME_SECTION, "default",
+            ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "forge"),
+            "The look of the HUD: belt, orb frames, slots and frames, as a theme id. Built in: \"hudscope:forge\" (stone and bronze) and",
+            "\"hudscope:nether_fortress\". Resource packs can add themes in assets/<namespace>/hudscope_themes/<id>/ (the id is",
+            "\"<namespace>:<id>\"). A theme that is not loaded shows hudscope:forge. Changed themes are read again with F3+T.");
+    public static final ConfigKey.Bool THEME_BY_DIMENSION = new ConfigKey.Bool(THEME_SECTION, "byDimension", true,
+            "true: in a dimension listed in dimensions the HUD shows its theme, elsewhere the default one. false: always the default theme.");
+    public static final ConfigKey.ThemeMap THEME_DIMENSIONS = new ConfigKey.ThemeMap(THEME_SECTION, "dimensions",
+            java.util.Map.of(ResourceLocation.withDefaultNamespace("the_nether"), ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "nether_fortress")),
+            "Theme of a dimension, as pairs \"dimension id\": \"theme id\", e.g. {\"minecraft:the_nether\": \"hudscope:nether_fortress\"}.",
+            "Dimensions of other mods work the same way. Unknown dimensions and themes are kept (a theme that is not loaded shows hudscope:forge).");
+    public static final ConfigKey.Bool THEME_DECORATIONS = new ConfigKey.Bool(THEME_SECTION, "decorations", true,
+            "true: the decorations of a theme around the belt and the orbs (battlements, lanterns) are drawn; the item name, the effects and the",
+            "chat move up where a crown needs it. false: everything outside the belt (332 x 67) and the orb frames (81 x 81) is cut off.");
+
     public static final String XP_SECTION = "xp";
     public static final ConfigKey.Choice<XpStyle> XP_STYLE = new ConfigKey.Choice<>(XP_SECTION, "style", XpStyle.MEDALLION,
             "MEDALLION: the level medallion shows the progress to the next level, with a thin divider between the skill slots and the hotbar.",
@@ -116,13 +132,15 @@ public final class HudscopeConfig {
             List.of(new ConfigSpec.Section(HUD_SECTION, "The HUD itself."),
                     new ConfigSpec.Section(ORBS_SECTION, "The health and mana orbs and their grooves."),
                     new ConfigSpec.Section(BELT_SECTION, "The belt between the orbs."),
+                    new ConfigSpec.Section(THEME_SECTION, "The look of the HUD (themes)."),
                     new ConfigSpec.Section(XP_SECTION, "The experience: progress to the next level."),
                     new ConfigSpec.Section(SKILLS_SECTION, "The skill slots in the belt (only with Spell Engine)."),
                     new ConfigSpec.Section(EFFECTS_SECTION, "The status effects: good ones left, harmful ones right."),
                     new ConfigSpec.Section(TEMPERATURE_SECTION, "Body temperature (only with Cold Sweat)."),
                     new ConfigSpec.Section(CHAT_SECTION, "The chat."),
                     new ConfigSpec.Section(LAYERS_SECTION, "HUD layers of other mods.")),
-            List.of(ENABLED, SHOW_NUMBERS, LOW_HEALTH_PULSE, DAMAGE_TRAIL, SLOSH, TOUGHNESS_FULL, XP_STYLE, XP_MEDALLION, XP_DIVIDER,
+            List.of(ENABLED, SHOW_NUMBERS, LOW_HEALTH_PULSE, DAMAGE_TRAIL, SLOSH, TOUGHNESS_FULL, THEME_DEFAULT, THEME_BY_DIMENSION, THEME_DIMENSIONS,
+                    THEME_DECORATIONS, XP_STYLE, XP_MEDALLION, XP_DIVIDER,
                     SHOW_KEYS, SHOW_COOLDOWN_NUMBERS,
                     GOOD_EFFECTS_POSITION, BAD_EFFECTS_POSITION, EFFECT_FRAME, EFFECT_TIME, MAX_EFFECT_ROWS, NEUTRAL_EFFECTS_SIDE, SHOW_HIDDEN_EFFECTS,
                     HIDDEN_EFFECTS, TEMPERATURE_ENABLED, TEMPERATURE_ORB_EFFECTS, TEMPERATURE_BELT_EFFECTS, TEMPERATURE_INDICATOR, CHAT_LIFT, HIDDEN_LAYERS));
@@ -163,6 +181,10 @@ public final class HudscopeConfig {
 
     public static int toughnessFull() {
         return values.get(TOUGHNESS_FULL);
+    }
+
+    public static boolean themeDecorations() {
+        return values.get(THEME_DECORATIONS);
     }
 
     public static XpStyle xpStyle() {

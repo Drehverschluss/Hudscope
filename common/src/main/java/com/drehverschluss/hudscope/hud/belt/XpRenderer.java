@@ -1,22 +1,24 @@
 package com.drehverschluss.hudscope.hud.belt;
 
-import com.drehverschluss.hudscope.Constants;
 import com.drehverschluss.hudscope.config.HudscopeConfig;
 import com.drehverschluss.hudscope.config.XpDivider;
 import com.drehverschluss.hudscope.config.XpMedallion;
 import com.drehverschluss.hudscope.config.XpStyle;
 import com.drehverschluss.hudscope.hud.Layout;
+import com.drehverschluss.hudscope.hud.ThemeDraw;
 import com.drehverschluss.hudscope.state.HudState;
-import com.mojang.blaze3d.platform.NativeImage;
-import java.io.IOException;
-import java.io.InputStream;
+import com.drehverschluss.hudscope.theme.Graphic;
+import com.drehverschluss.hudscope.theme.Theme;
+import com.drehverschluss.hudscope.theme.ThemeManager;
+import com.drehverschluss.hudscope.theme.ThemePart;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
 
@@ -27,13 +29,9 @@ import net.minecraft.util.Mth;
  * colours can be mixed with white for the feedback ({@link XpFlash}).
  */
 public final class XpRenderer {
-    private static final ResourceLocation DIVIDER_BRONZE = BeltRenderer.texture("xp_divider_bronze");
-    private static final ResourceLocation DIVIDER_ENGRAVED = BeltRenderer.texture("xp_divider_engraved");
-    /** Only stone: the groove of the flat belt is right below its upper edge, there is nothing to divide. */
-    private static final ResourceLocation DIVIDER_PLAIN = BeltRenderer.texture("xp_divider_plain");
-
     private static final XpFlash FLASH = new XpFlash();
-    private static Graphics graphics;
+    /** The rectangles of ring and fill, per theme. */
+    private static final Map<Theme, Graphics> GRAPHICS = new IdentityHashMap<>();
 
     private XpRenderer() {}
 
@@ -46,36 +44,37 @@ public final class XpRenderer {
         return inMedallion() && HudscopeConfig.xpMedallion() == XpMedallion.FILL;
     }
 
-    /** Resources reloaded: read the PNG files again before the next use. */
+    /** Resources reloaded: the themes read the PNG files again, make the rectangles again before the next use. */
     public static void clearGraphics() {
-        graphics = null;
+        GRAPHICS.clear();
     }
 
     static void divider(GuiGraphics g, Layout l) {
-        ResourceLocation texture = !l.skillRow() ? DIVIDER_PLAIN : HudscopeConfig.xpDivider() == XpDivider.ENGRAVED ? DIVIDER_ENGRAVED : DIVIDER_BRONZE;
-        BeltRenderer.blitTexture(g, texture, l.dividerX(), l.dividerY(), Layout.DIVIDER_WIDTH, Layout.DIVIDER_HEIGHT);
+        // only stone with the flat belt: its groove is right below its upper edge, there is nothing to divide
+        ThemePart part = !l.skillRow() ? ThemePart.XP_DIVIDER_PLAIN : HudscopeConfig.xpDivider() == XpDivider.ENGRAVED ? ThemePart.XP_DIVIDER_ENGRAVED
+                : ThemePart.XP_DIVIDER_BRONZE;
+        ThemeDraw.blit(g, ThemeManager.part(part), l.dividerX(), l.dividerY());
     }
 
     /** Ring or fill, on top of the medallion and below the level. */
     static void medallion(GuiGraphics g, Layout l, HudState s) {
         Minecraft mc = Minecraft.getInstance();
         FLASH.update(s.xpLevel(), s.xpProgress(), Util.getMillis(), mc.player != null ? mc.player.tickCount : 0);
-        if (graphics == null) {
-            graphics = Graphics.load();
-        }
+        Theme theme = ThemeManager.active();
+        Graphics graphics = GRAPHICS.computeIfAbsent(theme, Graphics::load);
         float light = FLASH.light();
         float whole = FLASH.whole();
         g.drawManaged(() -> {
             if (whole > 0f) {
-                progress(g, l, 1f, light, whole);
+                progress(g, l, graphics, 1f, light, whole);
             }
             if (whole < 1f) {
-                progress(g, l, Mth.clamp(s.xpProgress(), 0f, 1f), light, 1f);
+                progress(g, l, graphics, Mth.clamp(s.xpProgress(), 0f, 1f), light, 1f);
             }
         });
     }
 
-    private static void progress(GuiGraphics g, Layout l, float progress, float light, float alpha) {
+    private static void progress(GuiGraphics g, Layout l, Graphics graphics, float progress, float light, float alpha) {
         if (filled()) {
             int rows = Math.round(Layout.MEDALLION_FILL_ROWS * progress);
             int top = Layout.MEDALLION_FILL_END - rows;
@@ -117,33 +116,32 @@ public final class XpRenderer {
 
     /** @param ring single pixels, sorted by their angle */
     private record Graphics(List<Run> ring, List<Run> fill, List<Run> fillTop) {
-        static Graphics load() {
-            List<Run> ring = read("level_medallion_ring", false);
+        static Graphics load(Theme theme) {
+            List<Run> ring = read(theme.part(ThemePart.LEVEL_MEDALLION_RING), false);
             ring.sort(Comparator.comparingDouble(Run::angle));
-            return new Graphics(ring, read("level_medallion_fill", true), read("level_medallion_fill_top", true));
+            return new Graphics(ring, read(theme.part(ThemePart.LEVEL_MEDALLION_FILL), true), read(theme.part(ThemePart.LEVEL_MEDALLION_FILL_TOP), true));
         }
 
-        /** All visible pixels of a medallion graphic; empty if it cannot be read. */
-        private static List<Run> read(String name, boolean join) {
+        /** All visible pixels of a medallion graphic (ARGB, read by the theme); empty if the theme has none. */
+        private static List<Run> read(Graphic graphic, boolean join) {
             List<Run> runs = new ArrayList<>();
-            ResourceLocation file = BeltRenderer.sprite(name).withPath(path -> "textures/gui/sprites/" + path + ".png");
-            try (InputStream in = Minecraft.getInstance().getResourceManager().open(file); NativeImage image = NativeImage.read(in)) {
-                int width = Math.min(image.getWidth(), Layout.MEDALLION_SIZE);
-                for (int y = 0; y < Math.min(image.getHeight(), Layout.MEDALLION_SIZE); y++) {
-                    for (int x = 0; x < width; ) {
-                        int start = x;
-                        int color = image.getPixelRGBA(x++, y);
-                        while (join && x < width && image.getPixelRGBA(x, y) == color) {
-                            x++;
-                        }
-                        if (FastColor.ABGR32.alpha(color) != 0) {
-                            // swaps red and blue, so it works in both directions
-                            runs.add(new Run(start, y, x - start, FastColor.ABGR32.fromArgb32(color), angle(start, y)));
-                        }
+            if (graphic == null || graphic.pixels() == null) {
+                return runs;
+            }
+            int[] pixels = graphic.pixels();
+            int w = graphic.width();
+            int width = Math.min(w, Layout.MEDALLION_SIZE);
+            for (int y = 0; y < Math.min(graphic.height(), Layout.MEDALLION_SIZE); y++) {
+                for (int x = 0; x < width; ) {
+                    int start = x;
+                    int color = pixels[y * w + x++];
+                    while (join && x < width && pixels[y * w + x] == color) {
+                        x++;
+                    }
+                    if (color >>> 24 != 0) {
+                        runs.add(new Run(start, y, x - start, color, angle(start, y)));
                     }
                 }
-            } catch (IOException e) {
-                Constants.LOG.warn("Hudscope: cannot read {}, the medallion does not show the XP", file, e);
             }
             return runs;
         }

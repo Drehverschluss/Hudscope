@@ -1,0 +1,113 @@
+package com.drehverschluss.hudscope.hud;
+
+import com.drehverschluss.hudscope.theme.Graphic;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.GameRenderer;
+import org.joml.Matrix4f;
+
+/**
+ * Draws the graphics of a theme 1:1 (each a texture of its own, filtered NEAREST). The shader colour applies as with every blit, for
+ * tinting and fading.
+ * <p>
+ * A canvas (belt, orb frame) is placed by its box; {@link Clip} cuts it to a part of the box coordinates: the box itself when the
+ * decorations are off, the width of the belt in creative, one half of the belt for the overlays. Cutting is a smaller quad with the
+ * matching texture coordinates, so nothing changes for the scissor state or the batching of other mods.
+ */
+public final class ThemeDraw {
+    private ThemeDraw() {}
+
+    /**
+     * A part of the box coordinates (left/top inclusive, right/bottom exclusive).
+     */
+    public record Clip(int x0, int y0, int x1, int y1) {
+        public static final Clip NONE = new Clip(Integer.MIN_VALUE / 2, Integer.MIN_VALUE / 2, Integer.MAX_VALUE / 2, Integer.MAX_VALUE / 2);
+
+        public static Clip box(int width, int height) {
+            return new Clip(0, 0, width, height);
+        }
+
+        public Clip and(Clip other) {
+            return new Clip(Math.max(x0, other.x0), Math.max(y0, other.y0), Math.min(x1, other.x1), Math.min(y1, other.y1));
+        }
+    }
+
+    /** A whole graphic at {@code (x, y)}, like {@code blitSprite}; nothing if it is missing. */
+    public static void blit(GuiGraphics g, Graphic graphic, int x, int y) {
+        if (graphic != null) {
+            g.blit(graphic.texture(), x, y, 0, 0, graphic.width(), graphic.height(), graphic.width(), graphic.height());
+        }
+    }
+
+    /** The rows from {@code skip} on, at their place (the dark shield from below). */
+    public static void blitRows(GuiGraphics g, Graphic graphic, int x, int y, int skip, int rows) {
+        if (graphic != null && rows > 0) {
+            g.blit(graphic.texture(), x, y + skip, 0, skip, graphic.width(), rows, graphic.width(), graphic.height());
+        }
+    }
+
+    /**
+     * A canvas (or one stage of an overlay of it) by its box, cut to {@code clip}; with {@code GuiGraphics.blit}, so it is batched like any
+     * vanilla blit.
+     *
+     * @param stage   stage of an overlay (0 for a canvas), each {@code stageHeight} rows high
+     */
+    public static void canvas(GuiGraphics g, Graphic graphic, int boxX, int boxY, Clip clip, int stage, int stageHeight) {
+        if (graphic == null) {
+            return;
+        }
+        int u0 = Math.max(0, clip.x0() - graphic.x());
+        int u1 = Math.min(graphic.width(), clip.x1() - graphic.x());
+        int v0 = Math.max(0, clip.y0() - graphic.y());
+        int v1 = Math.min(stageHeight, clip.y1() - graphic.y());
+        if (u1 <= u0 || v1 <= v0) {
+            return;
+        }
+        g.blit(graphic.texture(), boxX + graphic.x() + u0, boxY + graphic.y() + v0, u0, stage * stageHeight + v0, u1 - u0, v1 - v0, graphic.width(),
+                graphic.height());
+    }
+
+    /**
+     * A canvas by its box with an own quad drawn at once, cut to {@code clip}; {@code mirrored}: flipped around the middle of the box
+     * ({@code boxWidth} wide), as the right orb frame is the left one mirrored. Clip and box are in screen direction (after the mirror).
+     */
+    public static void quad(GuiGraphics g, Graphic graphic, int boxX, int boxY, int boxWidth, Clip clip, boolean mirrored) {
+        if (graphic == null) {
+            return;
+        }
+        int w = graphic.width();
+        int h = graphic.height();
+        // the canvas column at box column b: not mirrored b - x, mirrored boxWidth - 1 - x - b
+        int left = mirrored ? boxWidth - graphic.x() - w : graphic.x();
+        int c0 = Math.max(0, clip.x0() - left);
+        int c1 = Math.min(w, clip.x1() - left);
+        int v0 = Math.max(0, clip.y0() - graphic.y());
+        int v1 = Math.min(h, clip.y1() - graphic.y());
+        if (c1 <= c0 || v1 <= v0) {
+            return;
+        }
+        int x0 = boxX + left + c0;
+        int x1 = boxX + left + c1;
+        int y0 = boxY + graphic.y() + v0;
+        int y1 = boxY + graphic.y() + v1;
+        // screen columns c0..c1 of the placed canvas; mirrored they show the canvas columns w - c1 .. w - c0 backwards
+        float uLeft = mirrored ? (float) (w - c0) / w : (float) c0 / w;
+        float uRight = mirrored ? (float) (w - c1) / w : (float) c1 / w;
+        float vTop = (float) v0 / h;
+        float vBottom = (float) v1 / h;
+        RenderSystem.setShaderTexture(0, graphic.texture());
+        RenderSystem.setShader(GameRenderer::getPositionTexShader);
+        Matrix4f m = g.pose().last().pose();
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+        bb.addVertex(m, x0, y0, 0f).setUv(uLeft, vTop);
+        bb.addVertex(m, x0, y1, 0f).setUv(uLeft, vBottom);
+        bb.addVertex(m, x1, y1, 0f).setUv(uRight, vBottom);
+        bb.addVertex(m, x1, y0, 0f).setUv(uRight, vTop);
+        BufferUploader.drawWithShader(bb.buildOrThrow());
+    }
+}

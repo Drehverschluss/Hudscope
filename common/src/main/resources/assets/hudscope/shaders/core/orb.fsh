@@ -7,7 +7,7 @@
 //
 // Geometry (radii from the centre of the middle pixel to pixel centres, like the measurement list):
 //   r < 27.5        liquid (diameter 55)
-//   r 31.5 - 35.5   groove on the outer half, 55 to 175 degrees (0 = bottom, 90 = outside, 180 = top)
+//   r 31.5 - 35.5   groove on the outer half, between the angles of the theme (0 = bottom, 90 = outside, 180 = top)
 // Everything else is left to the orb frame graphic drawn on top.
 
 in vec2 texCoord0;
@@ -18,6 +18,7 @@ uniform vec4 Spot;          // bright spot: x column, y row, z half width, w hal
 uniform vec4 Fx;            // x pulse 0-1, y flash 0-1, z side (-1 left orb, +1 right orb), w preview 0-1
 uniform vec4 Groove;        // x end angle of the fill in degrees (0 = empty), y end angle of the inner line, z pulse 0-1
 uniform vec2 Preview;       // after eating the held food: x end angle of the fill, y of the inner line
+uniform vec2 GrooveRange;  // the groove is drawn between these angles in degrees (theme, one degree more at both ends; "Forge" 54 and 176)
 uniform vec4 ColorTop;     // liquid, bright spot
 uniform vec4 ColorBottom;  // liquid, towards the glass
 uniform vec4 ColorSurface; // surface of the liquid
@@ -273,7 +274,7 @@ void main() {
     } else if (d2 > 992.25 && d2 < 1260.25) {
         float outward = c.x * Fx.z; // > 0 on the outer side (left of the left orb, right of the right orb)
         float angle = degrees(atan(outward, c.y)); // 0 = bottom, 90 = outside, 180 = top
-        if (angle < 54.0 || angle > 176.0) {
+        if (angle < GrooveRange.x || angle > GrooveRange.y) {
             discard;
         }
         bool inner = d2 < 1056.25;

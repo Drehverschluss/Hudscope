@@ -1,5 +1,7 @@
 package com.drehverschluss.hudscope.hud.orb;
 
+import com.drehverschluss.hudscope.theme.Theme;
+import com.drehverschluss.hudscope.theme.ThemeManager;
 import net.minecraft.client.gui.GuiGraphics;
 
 /**
@@ -46,7 +48,7 @@ final class OrbPixels {
         if (d2 > 992.25f && d2 < 1260.25f) {
             float outward = cx * v.side();
             float angle = (float) Math.toDegrees(Math.atan2(outward, cy));
-            if (angle < 54f || angle > 176f) {
+            if (angle < c.grooveMin || angle > c.grooveMax) {
                 return 0;
             }
             boolean inner = d2 < 1056.25f;
@@ -348,6 +350,9 @@ final class OrbPixels {
         final float[] grooveFill;
         final float[] grooveLine;
         final float[] grooveEmpty;
+        /** The groove is drawn between these angles (those of the theme, one degree more at both ends, like the shader). */
+        final float grooveMin;
+        final float grooveMax;
         final float[] frost = rgb(OrbStyle.RIME);
         final float[] ice = rgb(OrbStyle.ICE);
         final float[] crack;
@@ -388,7 +393,10 @@ final class OrbPixels {
             glass = rgb(v.style().glass());
             grooveFill = rgb(v.grooveFill());
             grooveLine = rgb(v.grooveLine());
-            grooveEmpty = rgb(OrbStyle.GROOVE_EMPTY);
+            Theme theme = ThemeManager.active();
+            grooveEmpty = rgb(theme.colors().grooveEmpty());
+            grooveMin = theme.grooveFrom() - OrbRenderer.GROOVE_OVERHANG;
+            grooveMax = theme.grooveTo() + OrbRenderer.GROOVE_OVERHANG;
             crack = ice.clone();
             scale(crack, 0.55f);
             flash = rgb(v.cold().flashColor());

@@ -1,5 +1,6 @@
 package com.drehverschluss.hudscope.hud;
 
+import com.drehverschluss.hudscope.theme.ThemeManager;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -127,7 +128,7 @@ public final class PixelFont {
      * @param color ARGB, the alpha also applies to the outline and the accent colour
      */
     public static void draw(GuiGraphics g, String text, int x, int y, int color) {
-        draw(g, text, x, y, color, Texts.OUTLINE);
+        draw(g, text, x, y, color, ThemeManager.colors().textOutline());
     }
 
     /** @param outline its alpha is ignored */

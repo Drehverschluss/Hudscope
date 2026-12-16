@@ -4,8 +4,13 @@ import com.drehverschluss.hudscope.Constants;
 import com.drehverschluss.hudscope.config.HudscopeConfig;
 import com.drehverschluss.hudscope.config.OrbEffects;
 import com.drehverschluss.hudscope.hud.Layout;
+import com.drehverschluss.hudscope.hud.ThemeDraw;
 import com.drehverschluss.hudscope.platform.ClientServices;
 import com.drehverschluss.hudscope.state.HudState;
+import com.drehverschluss.hudscope.theme.Graphic;
+import com.drehverschluss.hudscope.theme.Theme;
+import com.drehverschluss.hudscope.theme.ThemeManager;
+import com.drehverschluss.hudscope.theme.ThemePart;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
@@ -18,8 +23,6 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.ShaderInstance;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import org.joml.Matrix4f;
 
@@ -39,24 +42,8 @@ import org.joml.Matrix4f;
  * </ul>
  */
 public final class OrbRenderer {
-    public static final ResourceLocation FRAME = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hud/orb_frame");
-    /** Temperature overlays of the frame (81 x 81 like it, mirrored on the right): frost, icicles, soot, glow (grey, tinted here). */
-    public static final ResourceLocation FRAME_FROST = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hud/orb_frame_frost");
-    public static final ResourceLocation FRAME_ICICLES = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hud/orb_frame_icicles");
-    public static final ResourceLocation FRAME_SOOT = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hud/orb_frame_soot");
-    public static final ResourceLocation FRAME_GLOW = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hud/orb_frame_glow");
-    /** Lava in cracks of the frame (in colour; redder from the damage threshold on). */
-    public static final ResourceLocation FRAME_LAVA = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hud/orb_frame_lava");
-    /**
-     * The same creeping from the orbs onto both ends of the belt: own textures as large as the belt (wider than 2:1, so not in the GUI
-     * atlas, like the belt itself); the left half follows the left orb, the right half the right one.
-     */
-    private static final ResourceLocation[] BELT_FX = {beltTexture("belt_frost"), beltTexture("belt_soot"), beltTexture("belt_glow"),
-            beltTexture("belt_lava"), beltTexture("belt_icicles")};
-    /** Stages in the belt textures (Konzept/Werkzeuge/BeltOverlays.java). */
+    /** Stages in the belt overlays of a theme (Konzept/Werkzeuge/ThemeOverlays.java). */
     static final int BELT_STAGES = 10;
-    private static final ResourceLocation[] BELT_FLAT_FX = {beltTexture("belt_flat_frost"), beltTexture("belt_flat_soot"),
-            beltTexture("belt_flat_glow"), beltTexture("belt_flat_lava"), beltTexture("belt_flat_icicles")};
 
     /** Liquid and groove quad: 71 x 71 GUI pixels, the orb centre is pixel 35 (groove outer edge r 35.5). */
     static final int QUAD_SIZE = 71;
@@ -65,11 +52,12 @@ public final class OrbRenderer {
     static final int FRAME_SIZE = 81;
     static final int FRAME_CENTER = 40;
 
-    /** Groove fill from 55 degrees (bottom, above the claw) to 175 degrees (just before the top). */
-    static final float GROOVE_START = 55f;
-    static final float GROOVE_SPAN = 120f;
-    /** End angle for a full groove: a little past 175, so the last pixel row under the end cap is filled too. */
-    static final float GROOVE_FULL = 176f;
+    /**
+     * The groove is filled between the angles of the theme (0 = bottom, 180 = top; "Forge" 55 to 175 degrees). It is drawn one degree
+     * further at both ends, under the end caps or the decorations, and a full groove reaches that far, so the last pixel row under the cap
+     * is filled too.
+     */
+    static final float GROOVE_OVERHANG = 1f;
 
     /** One calm pulse in this many seconds (low health, low stamina). */
     static final long PULSE_MS = 1600;
@@ -506,7 +494,8 @@ public final class OrbRenderer {
         if (!(level > 0f)) {
             return 0f;
         }
-        return level >= 0.999f ? GROOVE_FULL : GROOVE_START + level * GROOVE_SPAN;
+        Theme theme = ThemeManager.active();
+        return level >= 0.999f ? theme.grooveTo() + GROOVE_OVERHANG : theme.grooveFrom() + level * (theme.grooveTo() - theme.grooveFrom());
     }
 
     private static float fade(float amount, boolean on, float dt) {
@@ -586,7 +575,9 @@ public final class OrbRenderer {
         color(shader, "ColorGlass", v.style().glass());
         color(shader, "GrooveFill", v.grooveFill());
         color(shader, "GrooveLine", v.grooveLine());
-        color(shader, "GrooveEmpty", OrbStyle.GROOVE_EMPTY);
+        Theme theme = ThemeManager.active();
+        color(shader, "GrooveEmpty", theme.colors().grooveEmpty());
+        shader.safeGetUniform("GrooveRange").set(theme.grooveFrom() - GROOVE_OVERHANG, theme.grooveTo() + GROOVE_OVERHANG);
         OrbView.Cold cold = v.cold();
         shader.safeGetUniform("Cold").set(cold.rime(), cold.crystals(), cold.frost(), (float) cold.deck());
         int f = cold.flashColor();
@@ -614,42 +605,55 @@ public final class OrbRenderer {
     }
 
     /**
-     * The frame graphic over both orbs; the right one is the same sprite mirrored (u swapped). Then the temperature overlays on each
-     * frame (under the numbers and the steam): soot, glow, frost, icicles.
+     * The frame graphic of the theme over both orbs; the right one is the left one mirrored (u swapped), or a file of its own. Then the
+     * temperature overlays on each frame (under the numbers and the steam): soot, glow, lava, frost, icicles. Without decorations only the
+     * 81 x 81 box of each frame is drawn.
      */
     private static void frames(GuiGraphics g, Layout l) {
+        Theme theme = ThemeManager.active();
+        Graphic frame = theme.part(ThemePart.ORB_FRAME);
+        if (frame == null) {
+            return;
+        }
         int y = l.orbY() - FRAME_CENTER;
         int left = l.leftOrbX() - FRAME_CENTER;
         int right = l.rightOrbX() - FRAME_CENTER;
+        ThemeDraw.Clip clip = Layout.orbClip();
+        boolean mirror = theme.rightFrame() == null;
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        g.blitSprite(FRAME, left, y, FRAME_SIZE, FRAME_SIZE);
-        sprite(g, FRAME, right, y, true);
-        overlays(g, left, y, false, leftFrame);
-        overlays(g, right, y, true, rightFrame);
+        ThemeDraw.canvas(g, frame, left, y, clip, 0, frame.height());
+        ThemeDraw.quad(g, mirror ? frame : theme.rightFrame(), right, y, FRAME_SIZE, clip, mirror);
+        overlays(g, theme, left, y, false, false, leftFrame, clip);
+        overlays(g, theme, right, y, true, mirror, rightFrame, clip);
         RenderSystem.disableBlend();
     }
 
     /**
-     * Frost, soot and glow creeping onto the ends of the belt (drawn on the belt, under the frames and the items). The textures hold
-     * {@link #BELT_STAGES} stages one below the other, each reaching further towards the middle; the stage follows the strength of the
-     * crystals (frost) or of the soot (soot and glow): at full strength both sides nearly meet. The next stage fades in between two.
+     * Frost, soot and glow creeping onto the ends of the belt (drawn on the belt, under the frames and the items). The overlays of the
+     * belt of the theme hold {@link #BELT_STAGES} stages one below the other, each reaching further towards the middle; the stage follows
+     * the strength of the crystals (frost) or of the soot (soot and glow): at full strength both sides nearly meet. The next stage fades
+     * in between two. The left half (up to the middle of the box) follows the left orb, the right half the right one.
      */
     private static void beltEnds(GuiGraphics g, Layout l) {
         if (!leftFrame.any() && !rightFrame.any() || !HudscopeConfig.temperatureBeltEffects()) {
             return;
         }
-        ResourceLocation[] fx = l.skillRow() ? BELT_FX : BELT_FLAT_FX;
+        Theme theme = ThemeManager.active();
+        ThemePart[] fx = l.skillRow() ? ThemePart.BELT_OVERLAYS : ThemePart.BELT_FLAT_OVERLAYS;
         int half = Layout.BELT_WIDTH / 2;
-        int h = l.beltHeight();
+        ThemeDraw.Clip all = l.beltClip();
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         for (int side = 0; side < 2; side++) {
             FrameFx f = side == 0 ? leftFrame : rightFrame;
+            ThemeDraw.Clip clip = all.and(side == 0 ? new ThemeDraw.Clip(ThemeDraw.Clip.NONE.x0(), ThemeDraw.Clip.NONE.y0(), half, ThemeDraw.Clip.NONE.y1())
+                    : new ThemeDraw.Clip(half, ThemeDraw.Clip.NONE.y0(), ThemeDraw.Clip.NONE.x1(), ThemeDraw.Clip.NONE.y1()));
             // frost, soot, glow, lava, icicles
             float[] reach = {f.frost(), f.soot(), f.glow() > 0f ? f.soot() : 0f, f.lava(), f.beltIcicles()};
             for (int i = 0; i < fx.length; i++) {
-                if (reach[i] <= 0f) {
+                Graphic overlay = theme.overlay(fx[i], false);
+                if (reach[i] <= 0f || overlay == null) {
                     continue;
                 }
                 int color = i == 2 ? f.glowColor() : i == 3 ? f.lavaTint() : 0xFFFFFFFF;
@@ -659,9 +663,9 @@ public final class OrbRenderer {
                 float next = stage - low;
                 // the first stage fades in from nothing
                 float first = Math.min(1f, reach[i] * BELT_STAGES);
-                beltStage(g, fx[i], l, side, half, h, low, color, alpha * first);
+                beltStage(g, overlay, l, clip, low, color, alpha * first);
                 if (next > 0f && low + 1 < BELT_STAGES) {
-                    beltStage(g, fx[i], l, side, half, h, low + 1, color, alpha * next);
+                    beltStage(g, overlay, l, clip, low + 1, color, alpha * next);
                 }
             }
         }
@@ -669,56 +673,41 @@ public final class OrbRenderer {
         RenderSystem.disableBlend();
     }
 
-    private static void beltStage(GuiGraphics g, ResourceLocation texture, Layout l, int side, int half, int h, int stage, int color, float alpha) {
+    private static void beltStage(GuiGraphics g, Graphic overlay, Layout l, ThemeDraw.Clip clip, int stage, int color, float alpha) {
         RenderSystem.setShaderColor((color >> 16 & 255) / 255f, (color >> 8 & 255) / 255f, (color & 255) / 255f, Mth.clamp(alpha, 0f, 1f));
-        g.blit(texture, l.beltLeft() + side * half, l.beltTop(), side * half, stage * h, half, h, Layout.BELT_WIDTH, h * BELT_STAGES);
+        ThemeDraw.canvas(g, overlay, l.beltLeft(), l.beltTop(), clip, stage, overlay.height() / BELT_STAGES);
     }
 
-    private static ResourceLocation beltTexture(String name) {
-        return ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/hud/" + name + ".png");
-    }
-
-    private static void overlays(GuiGraphics g, int x, int y, boolean mirrored, FrameFx fx) {
+    /** @param right the right orb; @param mirrored its frame is the left one mirrored */
+    private static void overlays(GuiGraphics g, Theme theme, int x, int y, boolean right, boolean mirrored, FrameFx fx, ThemeDraw.Clip clip) {
         if (!fx.any()) {
             return;
         }
         if (fx.soot() > 0f) {
-            tinted(g, FRAME_SOOT, x, y, mirrored, 0xFFFFFFFF, fx.soot());
+            tinted(g, theme.overlay(ThemePart.ORB_FRAME_SOOT, right), x, y, mirrored, clip, 0xFFFFFFFF, fx.soot());
         }
         if (fx.glow() > 0f) {
-            tinted(g, FRAME_GLOW, x, y, mirrored, fx.glowColor(), fx.glow());
+            tinted(g, theme.overlay(ThemePart.ORB_FRAME_GLOW, right), x, y, mirrored, clip, fx.glowColor(), fx.glow());
         }
         if (fx.lavaAlpha() > 0f) {
-            tinted(g, FRAME_LAVA, x, y, mirrored, fx.lavaTint(), fx.lavaAlpha());
+            tinted(g, theme.overlay(ThemePart.ORB_FRAME_LAVA, right), x, y, mirrored, clip, fx.lavaTint(), fx.lavaAlpha());
         }
         if (fx.frost() > 0f) {
-            tinted(g, FRAME_FROST, x, y, mirrored, 0xFFFFFFFF, fx.frost());
+            tinted(g, theme.overlay(ThemePart.ORB_FRAME_FROST, right), x, y, mirrored, clip, 0xFFFFFFFF, fx.frost());
         }
         if (fx.icicles() > 0f) {
-            tinted(g, FRAME_ICICLES, x, y, mirrored, 0xFFFFFFFF, fx.icicles());
+            tinted(g, theme.overlay(ThemePart.ORB_FRAME_ICICLES, right), x, y, mirrored, clip, 0xFFFFFFFF, fx.icicles());
         }
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
     }
 
-    private static void tinted(GuiGraphics g, ResourceLocation id, int x, int y, boolean mirrored, int color, float alpha) {
+    /** One overlay of a frame with the shader colour, drawn at once; nothing if the theme has none. */
+    private static void tinted(GuiGraphics g, Graphic overlay, int x, int y, boolean mirrored, ThemeDraw.Clip clip, int color, float alpha) {
+        if (overlay == null) {
+            return;
+        }
         RenderSystem.setShaderColor((color >> 16 & 255) / 255f, (color >> 8 & 255) / 255f, (color & 255) / 255f, Mth.clamp(alpha, 0f, 1f));
-        sprite(g, id, x, y, mirrored);
-    }
-
-    /** One 81 x 81 frame sprite of the GUI atlas, mirrored by swapping u; drawn at once with the shader colour in effect. */
-    private static void sprite(GuiGraphics g, ResourceLocation id, int x, int y, boolean mirrored) {
-        TextureAtlasSprite sprite = Minecraft.getInstance().getGuiSprites().getSprite(id);
-        float u0 = mirrored ? sprite.getU1() : sprite.getU0();
-        float u1 = mirrored ? sprite.getU0() : sprite.getU1();
-        RenderSystem.setShaderTexture(0, sprite.atlasLocation());
-        RenderSystem.setShader(GameRenderer::getPositionTexShader);
-        Matrix4f m = g.pose().last().pose();
-        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-        bb.addVertex(m, x, y, 0f).setUv(u0, sprite.getV0());
-        bb.addVertex(m, x, y + FRAME_SIZE, 0f).setUv(u0, sprite.getV1());
-        bb.addVertex(m, x + FRAME_SIZE, y + FRAME_SIZE, 0f).setUv(u1, sprite.getV1());
-        bb.addVertex(m, x + FRAME_SIZE, y, 0f).setUv(u1, sprite.getV0());
-        BufferUploader.drawWithShader(bb.buildOrThrow());
+        ThemeDraw.quad(g, overlay, x, y, FRAME_SIZE, clip, mirrored);
     }
 
     // ------------------------------------------------------------------------------------------------ numbers

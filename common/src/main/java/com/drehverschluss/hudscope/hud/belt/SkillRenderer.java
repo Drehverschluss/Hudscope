@@ -1,12 +1,14 @@
 package com.drehverschluss.hudscope.hud.belt;
 
-import com.drehverschluss.hudscope.Constants;
 import com.drehverschluss.hudscope.compat.HudSources;
 import com.drehverschluss.hudscope.compat.SkillSource;
 import com.drehverschluss.hudscope.config.HudscopeConfig;
 import com.drehverschluss.hudscope.hud.Layout;
 import com.drehverschluss.hudscope.hud.PixelFont;
+import com.drehverschluss.hudscope.hud.ThemeDraw;
 import com.drehverschluss.hudscope.state.HudState;
+import com.drehverschluss.hudscope.theme.ThemeManager;
+import com.drehverschluss.hudscope.theme.ThemePart;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
@@ -19,10 +21,6 @@ import net.minecraft.util.Mth;
  * slots are dark and have no keys.
  */
 public final class SkillRenderer {
-    /** Frame and rivets of a skill slot in grey, tinted with the colour of the spell's origin. */
-    public static final ResourceLocation FRAME = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hud/skill_frame");
-    public static final ResourceLocation FRAME_EMPTY = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hud/skill_frame_empty");
-
     private static final int ICON_SIZE = 16;
     private static final int TICKS_PER_SECOND = 20;
 
@@ -70,7 +68,7 @@ public final class SkillRenderer {
         int height = Layout.SLOT_INNER_HEIGHT;
         int rows = Mth.clamp(Mth.ceil(height * cooldown), 0, height);
         if (rows > 0) {
-            g.fill(x, y + height - rows, x + Layout.SLOT_INNER_WIDTH, y + height, BeltStyle.COOLDOWN_VEIL);
+            g.fill(x, y + height - rows, x + Layout.SLOT_INNER_WIDTH, y + height, ThemeManager.colors().cooldownVeil());
         }
     }
 
@@ -89,10 +87,10 @@ public final class SkillRenderer {
             if (i < count) {
                 int color = frameColor(skills, i);
                 g.setColor((color >> 16 & 255) / 255f, (color >> 8 & 255) / 255f, (color & 255) / 255f, 1f);
-                g.blitSprite(FRAME, l.skillX(i), l.skillY(), Layout.SLOT_WIDTH, Layout.SLOT_HEIGHT);
+                ThemeDraw.blit(g, ThemeManager.part(ThemePart.SKILL_FRAME), l.skillX(i), l.skillY());
                 g.setColor(1f, 1f, 1f, 1f);
             } else {
-                g.blitSprite(FRAME_EMPTY, l.skillX(i), l.skillY(), Layout.SLOT_WIDTH, Layout.SLOT_HEIGHT);
+                ThemeDraw.blit(g, ThemeManager.part(ThemePart.SKILL_FRAME_EMPTY), l.skillX(i), l.skillY());
             }
         }
     }
@@ -106,7 +104,7 @@ public final class SkillRenderer {
             PixelFont.draw(g, text, x + (ICON_SIZE - PixelFont.width(text)) / 2, y + Layout.COOLDOWN_TEXT_Y, BeltStyle.COOLDOWN_TEXT);
         }
         if (!slot.key().isEmpty() && key) {
-            PixelFont.draw(g, slot.key(), x + ICON_SIZE - 1 - PixelFont.width(slot.key()), y + ICON_SIZE - 1 - PixelFont.HEIGHT, BeltStyle.KEY_TEXT);
+            PixelFont.draw(g, slot.key(), x + ICON_SIZE - 1 - PixelFont.width(slot.key()), y + ICON_SIZE - 1 - PixelFont.HEIGHT, ThemeManager.colors().keyText());
         }
     }
 
