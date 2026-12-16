@@ -9,6 +9,7 @@
   "message.hudscope.themes.theme": "%s - %s by %s, from %s",
   "message.hudscope.themes.notLoaded": "%s - not loaded, from %s",
   "message.hudscope.themes.noAuthor": "unknown",
+  "message.hudscope.themes.scaled": "  higher resolution: %s",
   "message.hudscope.themes.fine": "  no warnings",
   "message.hudscope.themes.none": "  no themes found, the HUD has no graphics",
   "hudscope.key.left.shift": "SFT",

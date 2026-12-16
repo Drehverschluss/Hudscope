@@ -1,6 +1,7 @@
 package com.drehverschluss.hudscope.hud;
 
 import com.drehverschluss.hudscope.theme.Graphic;
+import com.drehverschluss.hudscope.theme.ScaledTexture;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
@@ -12,7 +13,9 @@ import net.minecraft.client.renderer.GameRenderer;
 import org.joml.Matrix4f;
 
 /**
- * Draws the graphics of a theme 1:1 (each a texture of its own, filtered NEAREST). The shader colour applies as with every blit, for
+ * Draws the graphics of a theme (each a texture of its own): pictures of scale 1 pixel by pixel (NEAREST), pictures with a higher
+ * resolution smoothly shrunk to their size in GUI pixels ({@link ScaledTexture}: linear with mipmaps). Everything here is in GUI pixels,
+ * and texture coordinates are fractions of the picture, so both draw the same way. The shader colour applies as with every blit, for
  * tinting and fading.
  * <p>
  * A canvas (belt, orb frame) is placed by its box; {@link Clip} cuts it to a part of the box coordinates: the box itself when the
@@ -89,7 +92,7 @@ public final class ThemeDraw {
         if (u1 <= u0 || v1 <= v0) {
             return;
         }
-        g.blit(graphic.texture(), boxX + graphic.x() + u0, boxY + graphic.y() + v0, u0, stage * stageHeight + v0, u1 - u0, v1 - v0, graphic.width(),
+        g.blit(ScaledTexture.texture(graphic), boxX + graphic.x() + u0, boxY + graphic.y() + v0, u0, stage * stageHeight + v0, u1 - u0, v1 - v0, graphic.width(),
                 graphic.height());
     }
 
@@ -121,7 +124,7 @@ public final class ThemeDraw {
         float uRight = mirrored ? (float) (w - c1) / w : (float) c1 / w;
         float vTop = (float) v0 / h;
         float vBottom = (float) v1 / h;
-        RenderSystem.setShaderTexture(0, graphic.texture());
+        RenderSystem.setShaderTexture(0, ScaledTexture.texture(graphic));
         RenderSystem.setShader(GameRenderer::getPositionTexShader);
         Matrix4f m = g.pose().last().pose();
         BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);

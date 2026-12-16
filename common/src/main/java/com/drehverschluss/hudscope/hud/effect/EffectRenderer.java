@@ -9,6 +9,7 @@ import com.drehverschluss.hudscope.hud.belt.BeltStyle;
 import com.drehverschluss.hudscope.platform.ClientServices;
 import com.drehverschluss.hudscope.state.HudState;
 import com.drehverschluss.hudscope.theme.Graphic;
+import com.drehverschluss.hudscope.theme.ScaledTexture;
 import com.drehverschluss.hudscope.theme.ThemeManager;
 import com.drehverschluss.hudscope.theme.ThemePart;
 import com.drehverschluss.hudscope.state.SampleEffects;
@@ -219,7 +220,7 @@ public final class EffectRenderer {
         for (Shown effect : shown) {
             int x = effect.x - Layout.EFFECT_FRAME_INSET + frame.x() + c0;
             int y = effect.y - Layout.EFFECT_FRAME_INSET + frame.y() + r0;
-            quads.add(new Quad(frame.texture(), u0, v0, u1, v1, x, y, c1 - c0, r1 - r0,
+            quads.add(new Quad(ScaledTexture.texture(frame), u0, v0, u1, v1, x, y, c1 - c0, r1 - r0,
                     part == ThemePart.EFFECT_FRAME ? 0xFFFFFF : effect.entry.effect.ambient() ? BeltStyle.paleEffect(effect.color) : effect.color, effect.fade));
         }
         draw(g, quads);

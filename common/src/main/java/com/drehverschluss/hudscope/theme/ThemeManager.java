@@ -28,6 +28,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.metadata.MetadataSectionSerializer;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 
@@ -39,7 +40,7 @@ import net.minecraft.server.packs.resources.ResourceManager;
  * resource pack replaces the one below, like any resource; so a pack can also replace a single graphic of a built-in theme.
  * <p>
  * <b>Checks</b> on every resource reload (start, F3+T): the {@code theme.json} must be readable JSON of a known {@code format} with
- * {@code scale} 1, else the theme does not exist. Every graphic that is there must be a readable PNG at least as large as its place
+ * a {@code scale} from 1 to {@link #MAX_SCALE}, else the theme does not exist. Every graphic that is there must be a readable PNG at least as large as its place
  * (box), with the box inside it at its offset; the orb frame must leave the glass free above the claw zone and the groove free between
  * the angles of its {@code groove}. A graphic that fails is replaced by the one of the {@code fallback} theme ("Forge" if it names none),
  * with one warning in the log; a missing one too, without a warning. Graphics drawn on top of each other ({@link ThemePart#GROUPS})
@@ -49,6 +50,13 @@ import net.minecraft.server.packs.resources.ResourceManager;
  * come from the fallback theme like the graphics.
  * The warnings of the last load are kept per theme for {@code /hudscope themes} ({@link #report}).
  * <p>
+ * <b>Scale:</b> a picture may have a higher resolution, s x s PNG pixels per GUI pixel. Its scale is the one of its
+ * {@code <file>.png.mcmeta} ({@code { "hudscope": { "scale": 4 } }}, from the same pack as the PNG, like any texture metadata), else the
+ * {@code scale} of the {@code theme.json} if the PNG comes from the same pack as it, else 1. All sizes, offsets and checks are in GUI
+ * pixels, so a picture of scale s is exactly s times as large as one of scale 1; one whose size is not a whole multiple of s fails.
+ * A pack can so replace a picture of a built-in theme with one of a higher resolution without its own {@code theme.json}. The
+ * {@code .png.mcmeta} of an orb frame may also name ranges of the groove its ornaments cover on purpose ({@code "grooveCovered"}).
+ * <p>
  * <b>Which:</b> {@code theme.default}, or with {@code theme.byDimension} the theme of the current dimension in {@code theme.dimensions}.
  * An id that is not loaded shows "Forge", with one warning in the log and one yellow chat line per game.
  */
@@ -56,6 +64,20 @@ public final class ThemeManager {
     public static final ResourceLocation FORGE = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "forge");
     public static final String FOLDER = "hudscope_themes";
     public static final int FORMAT = 1;
+    /** Highest scale of a picture (PNG pixels per GUI pixel). */
+    public static final int MAX_SCALE = 8;
+    /** The section {@code "hudscope"} of a {@code <file>.png.mcmeta}, read as it is. */
+    private static final MetadataSectionSerializer<JsonObject> SECTION = new MetadataSectionSerializer<>() {
+        @Override
+        public String getMetadataSectionName() {
+            return Constants.MOD_ID;
+        }
+
+        @Override
+        public JsonObject fromJson(JsonObject json) {
+            return json;
+        }
+    };
     /** Glass pixels this many rows or more below the middle of the orb are the claw zone; above it the glass must be free. */
     public static final int CLAW_ROWS = 5;
     /** In the area the code draws on, this many pixels in each corner may be covered (rivets, corner pieces). */
@@ -94,8 +116,9 @@ public final class ThemeManager {
      * @param loaded   false: its {@code theme.json} failed, the theme does not exist
      * @param pack     the resource pack its {@code theme.json} comes from
      * @param messages the warnings of the last load, as in the log
+     * @param scaled   its own pictures with a scale above 1, e.g. "belt.png x4 (file/HD)"
      */
-    public record Found(ResourceLocation id, String name, String author, String pack, boolean loaded, List<String> messages) {}
+    public record Found(ResourceLocation id, String name, String author, String pack, boolean loaded, List<String> messages, List<String> scaled) {}
 
     private ThemeManager() {}
 
@@ -216,6 +239,9 @@ public final class ThemeManager {
             } else {
                 lines.add(Component.translatable("message.hudscope.themes.notLoaded", f.id().toString(), pack).withStyle(ChatFormatting.RED));
             }
+            if (!f.scaled().isEmpty()) {
+                lines.add(Component.translatable("message.hudscope.themes.scaled", String.join(", ", f.scaled())).withStyle(ChatFormatting.AQUA));
+            }
             if (f.messages().isEmpty()) {
                 lines.add(Component.translatable("message.hudscope.themes.fine").withStyle(ChatFormatting.GRAY));
             }
@@ -240,6 +266,10 @@ public final class ThemeManager {
         String name;
         String author = "";
         String pack = "";
+        /** Scale of the pictures from the pack of the theme.json that have no scale of their own. */
+        int scale = 1;
+        /** Own pictures with a scale above 1, for the report. */
+        final List<String> scaled = new ArrayList<>();
         /** Offsets from the theme.json; null: none, the box is in the middle of the picture. */
         int[] belt;
         int[] beltFlat;
@@ -287,6 +317,7 @@ public final class ThemeManager {
         Map<ResourceLocation, Found> folders = new LinkedHashMap<>();
         MESSAGES.clear();
         ONCE.clear();
+        ScaledTexture.releaseAll();
         try {
             Map<ResourceLocation, Resource> files = manager.listResources(FOLDER, path -> path.getPath().endsWith("/theme.json"));
             List<ResourceLocation> sorted = new ArrayList<>(files.keySet());
@@ -297,7 +328,7 @@ public final class ThemeManager {
                 if (raw != null) {
                     raws.put(raw.id, raw);
                 } else if (id != null) {
-                    folders.put(id, new Found(id, id.getPath(), "", files.get(file).sourcePackId(), false, List.of()));
+                    folders.put(id, new Found(id, id.getPath(), "", files.get(file).sourcePackId(), false, List.of(), List.of()));
                 }
             }
             for (Raw raw : raws.values()) {
@@ -322,14 +353,14 @@ public final class ThemeManager {
         }
         for (ResourceLocation id : order) {
             Raw raw = raws.get(id);
-            folders.put(id, new Found(id, raw.name, raw.author, raw.pack, loaded.containsKey(id), List.of()));
+            folders.put(id, new Found(id, raw.name, raw.author, raw.pack, loaded.containsKey(id), List.of(), List.copyOf(raw.scaled)));
         }
         List<ResourceLocation> ids = new ArrayList<>(folders.keySet());
         ids.sort(ORDER);
         Map<ResourceLocation, Found> report = new LinkedHashMap<>();
         for (ResourceLocation id : ids) {
             Found f = folders.get(id);
-            report.put(id, new Found(f.id(), f.name(), f.author(), f.pack(), f.loaded(), List.copyOf(MESSAGES.getOrDefault(id, List.of()))));
+            report.put(id, new Found(f.id(), f.name(), f.author(), f.pack(), f.loaded(), List.copyOf(MESSAGES.getOrDefault(id, List.of())), f.scaled()));
         }
         MESSAGES.clear();
         found = Collections.unmodifiableMap(report);
@@ -381,10 +412,11 @@ public final class ThemeManager {
         }
         if (json.has("scale")) {
             Integer scale = integer(json.get("scale"));
-            if (scale == null || scale != 1) {
-                warn(raw.id, "theme.json has \"scale\": " + json.get("scale") + ", this Hudscope only draws themes with scale 1; the theme is not loaded");
+            if (scale == null || scale < 1 || scale > MAX_SCALE) {
+                warn(raw.id, "theme.json has \"scale\": " + json.get("scale") + ", which must be a whole number from 1 to " + MAX_SCALE + "; the theme is not loaded");
                 return null;
             }
+            raw.scale = scale;
         }
         raw.name = string(json, "name", raw.id.getPath(), problems);
         raw.author = string(json, "author", "", problems);
@@ -562,68 +594,161 @@ public final class ThemeManager {
             return null;
         }
         try (InputStream in = resource.get().open(); NativeImage image = NativeImage.read(in)) {
-            int w = image.getWidth();
-            int h = image.getHeight();
+            String[] problem = new String[1];
+            List<float[]> covered = part == ThemePart.ORB_FRAME ? new ArrayList<>() : null;
+            int scale = scaleOf(raw, resource.get(), file, problem, covered);
+            int pw = image.getWidth();
+            int ph = image.getHeight();
+            if (problem[0] == null && (pw % scale != 0 || ph % scale != 0)) {
+                problem[0] = "is " + pw + " x " + ph + ", which is no whole multiple of its scale " + scale + " (one GUI pixel is " + scale + " x " + scale
+                        + " pixels of the picture)";
+            }
+            if (problem[0] == null && scale > 1 && (part == ThemePart.LEVEL_MEDALLION_RING || part == ThemePart.LEVEL_MEDALLION_FILL
+                    || part == ThemePart.LEVEL_MEDALLION_FILL_TOP)) {
+                problem[0] = "has scale " + scale + ", but the code draws it pixel by pixel; it must have scale 1";
+            }
+            if (problem[0] != null) {
+                warn(raw.id, file + ".png " + problem[0] + "; using the one of " + fallbackOf(raw));
+                return null;
+            }
+            // from here on in GUI pixels
+            int w = pw / scale;
+            int h = ph / scale;
             int[] given = raw.offset(part);
             // without an offset the box is in the middle of the picture
             int[] offset = given != null ? given : new int[] {-((w - part.width()) / 2), -((h - part.height()) / 2)};
             // a right frame of its own sits where the mirror image of the left canvas would be
             int x = right ? part.width() - offset[0] - w : offset[0];
             int y = offset[1];
-            String problem = null;
+            String size = size(pw, ph, scale);
+            String check = null;
             if (x > 0 || y > 0 || x + w < part.width() || y + h < part.height()) {
-                problem = w < part.width() || h < part.height()
-                        ? "is " + w + " x " + h + ", smaller than its place of " + part.width() + " x " + part.height()
-                        : "is " + w + " x " + h + " with its place at " + -x + "," + -y + (given != null ? " (offset " + x + "," + y + " in the theme.json)"
+                check = w < part.width() || h < part.height()
+                        ? "is " + size + ", smaller than its place of " + part.width() + " x " + part.height()
+                        : "is " + size + " with its place at " + -x + "," + -y + (given != null ? " (offset " + x + "," + y + " in the theme.json)"
                                 : " (in the middle, no offset in the theme.json)") + "; the whole place of " + part.width() + " x " + part.height()
                                 + " must be inside the picture";
             }
-            int[] pixels = new int[w * h];
-            for (int py = 0; py < h; py++) {
-                for (int px = 0; px < w; px++) {
+            int[] pixels = new int[pw * ph];
+            for (int py = 0; py < ph; py++) {
+                for (int px = 0; px < pw; px++) {
                     int abgr = image.getPixelRGBA(px, py);
-                    pixels[py * w + px] = abgr & 0xFF00FF00 | (abgr & 0xFF) << 16 | abgr >> 16 & 0xFF;
+                    pixels[py * pw + px] = abgr & 0xFF00FF00 | (abgr & 0xFF) << 16 | abgr >> 16 & 0xFF;
                 }
             }
-            if (problem == null && part == ThemePart.ORB_FRAME) {
-                problem = glass(pixels, w, h, x, y, right, raw.grooveFrom, raw.grooveTo);
+            if (check == null && part == ThemePart.ORB_FRAME) {
+                check = glass(pixels, pw, ph, scale, x, y, right, raw.grooveFrom, raw.grooveTo, covered);
             }
-            if (problem != null) {
-                warn(raw.id, file + ".png " + problem + "; using the one of " + fallbackOf(raw));
+            if (check != null) {
+                warn(raw.id, file + ".png " + check + "; using the one of " + fallbackOf(raw));
                 return null;
             }
-            String covers = covers(pixels, w, h, x, y, part);
+            String covers = covers(pixels, pw, ph, scale, x, y, part);
             if (covers != null) {
                 warn(raw.id, file + ".png " + covers + "; used anyway");
             }
             boolean keep = part == ThemePart.LEVEL_MEDALLION_RING || part == ThemePart.LEVEL_MEDALLION_FILL || part == ThemePart.LEVEL_MEDALLION_FILL_TOP;
-            return new Graphic(location, w, h, x, y, part.width(), part.height(), raw.id, edges(pixels, w, h, x, y, part), keep ? pixels : null);
+            String pack = resource.get().sourcePackId();
+            if (scale > 1) {
+                raw.scaled.add(file + ".png x" + scale + (pack.equals(raw.pack) ? "" : " (" + pack + ")"));
+            }
+            return new Graphic(scale > 1 ? ScaledTexture.location(location) : location, w, h, x, y, part.width(), part.height(), raw.id,
+                    edges(pixels, pw, ph, scale, x, y, part), keep ? pixels : null, location, scale, pack);
         } catch (Exception e) {
             warn(raw.id, file + ".png cannot be read (" + e + "); using the one of " + fallbackOf(raw));
             return null;
         }
     }
 
+    /** "369 x 72", or for a higher scale "369 x 72 GUI pixels (1476 x 288 at scale 4)". */
+    private static String size(int pw, int ph, int scale) {
+        return scale == 1 ? pw + " x " + ph : pw / scale + " x " + ph / scale + " GUI pixels (" + pw + " x " + ph + " at scale " + scale + ")";
+    }
+
+    /**
+     * The scale of a picture: from its {@code .png.mcmeta} (section {@code "hudscope"}, key {@code "scale"}), else the one of the
+     * {@code theme.json} if the picture is from the same pack, else 1. A broken {@code .mcmeta} or scale puts the reason into
+     * {@code problem[0]} (the picture then comes from the fallback theme); unknown keys only give a warning.
+     * <p>
+     * An orb frame ({@code covered} not null) may also say where its ornaments lie in front of the groove on purpose:
+     * {@code "grooveCovered": [[60, 100], ...]}, ranges in degrees like {@code groove}; the groove runs on under them, and the check leaves
+     * them out. A broken entry gives a warning and is left out.
+     */
+    private static int scaleOf(Raw raw, Resource resource, String file, String[] problem, List<float[]> covered) {
+        int scale = resource.sourcePackId().equals(raw.pack) ? raw.scale : 1;
+        Optional<JsonObject> section;
+        try {
+            section = resource.metadata().getSection(SECTION);
+        } catch (Exception e) {
+            problem[0] = "has a " + file + ".png.mcmeta that cannot be read (" + e.getMessage() + ")";
+            return 1;
+        }
+        if (section.isEmpty()) {
+            return scale;
+        }
+        List<String> problems = new ArrayList<>();
+        unknownKeys(file + ".png.mcmeta, section " + Constants.MOD_ID, section.get(), covered != null ? List.of("scale", "grooveCovered") : List.of("scale"),
+                problems);
+        if (covered != null && section.get().has("grooveCovered")) {
+            JsonElement list = section.get().get("grooveCovered");
+            if (!list.isJsonArray()) {
+                problems.add(file + ".png.mcmeta: \"grooveCovered\": " + list + " needs a list of [from, to] in degrees; ignored");
+            } else {
+                for (JsonElement range : list.getAsJsonArray()) {
+                    Double from = range.isJsonArray() && range.getAsJsonArray().size() == 2 ? number(range.getAsJsonArray().get(0)) : null;
+                    Double to = range.isJsonArray() && range.getAsJsonArray().size() == 2 ? number(range.getAsJsonArray().get(1)) : null;
+                    if (from == null || to == null || from < 0 || to > 180 || from >= to) {
+                        problems.add(file + ".png.mcmeta: \"grooveCovered\" has " + range + ", which is no [from, to] with 0 <= from < to <= 180; ignored");
+                    } else {
+                        covered.add(new float[] {from.floatValue(), to.floatValue()});
+                    }
+                }
+            }
+        }
+        problems.forEach(p -> warn(raw.id, p));
+        if (section.get().has("scale")) {
+            Integer own = integer(section.get().get("scale"));
+            if (own == null || own < 1 || own > MAX_SCALE) {
+                problem[0] = "has \"scale\": " + section.get().get("scale") + " in its .png.mcmeta, which must be a whole number from 1 to " + MAX_SCALE;
+                return 1;
+            }
+            scale = own;
+        }
+        return scale;
+    }
+
     /**
      * An overlay of a canvas; null if it is missing or comes from another resource pack than the canvas picture (a pack that replaces
-     * only the canvas of a theme: the overlays of the theme do not fit it), both quietly, or if it is broken (warning).
+     * only the canvas of a theme: the overlays of the theme do not fit it), both quietly, or if it is broken (warning). It may have a
+     * scale of its own; it must be as large as its canvas in GUI pixels (as wide, {@link ThemePart#stages} times as high).
      */
     private static Graphic overlay(ResourceManager manager, Raw raw, ThemePart part, String file, Graphic canvas) {
         ResourceLocation location = raw.location(file);
         Optional<Resource> resource = manager.getResource(location);
-        Optional<Resource> canvasResource = manager.getResource(canvas.texture());
+        Optional<Resource> canvasResource = manager.getResource(canvas.source());
         if (resource.isEmpty() || canvasResource.isEmpty() || !resource.get().sourcePackId().equals(canvasResource.get().sourcePackId())) {
             return null;
         }
         try (InputStream in = resource.get().open(); NativeImage image = NativeImage.read(in)) {
+            String[] problem = new String[1];
+            int scale = scaleOf(raw, resource.get(), file, problem, null);
+            int pw = image.getWidth();
+            int ph = image.getHeight();
             int wanted = canvas.height() * part.stages();
-            if (image.getWidth() != canvas.width() || image.getHeight() != wanted) {
-                warn(raw.id, file + ".png is " + image.getWidth() + " x " + image.getHeight() + ", must be " + canvas.width() + " x " + wanted
-                        + " (as wide as its graphic, " + part.stages() + " times as high); no " + part.name().toLowerCase(Locale.ROOT) + " effect");
+            if (problem[0] == null && (pw % scale != 0 || ph % scale != 0 || pw / scale != canvas.width() || ph / scale != wanted)) {
+                problem[0] = "is " + size(pw, ph, scale) + ", must be " + canvas.width() + " x " + wanted + (scale > 1 || canvas.scale() > 1 ? " GUI pixels" : "")
+                        + " (as wide as its graphic, " + part.stages() + " times as high)";
+            }
+            if (problem[0] != null) {
+                warn(raw.id, file + ".png " + problem[0] + "; no " + part.name().toLowerCase(Locale.ROOT) + " effect");
                 return null;
             }
-            return new Graphic(location, image.getWidth(), image.getHeight(), canvas.x(), canvas.y(), canvas.boxWidth(), canvas.boxHeight(), raw.id,
-                    Graphic.Edges.NONE, null);
+            String pack = resource.get().sourcePackId();
+            if (scale > 1) {
+                raw.scaled.add(file + ".png x" + scale + (pack.equals(raw.pack) ? "" : " (" + pack + ")"));
+            }
+            return new Graphic(scale > 1 ? ScaledTexture.location(location) : location, canvas.width(), wanted, canvas.x(), canvas.y(), canvas.boxWidth(),
+                    canvas.boxHeight(), raw.id, Graphic.Edges.NONE, null, location, scale, pack);
         } catch (Exception e) {
             warn(raw.id, file + ".png cannot be read (" + e + "); no " + part.name().toLowerCase(Locale.ROOT) + " effect");
             return null;
@@ -635,36 +760,40 @@ public final class ThemeManager {
     }
 
     /**
-     * The glass and the groove of an orb frame must be free: no pixel with any alpha in the glass (r < 27.5 around the middle of pixel
-     * 40,40 of the box) above the claw zone, and none in the groove (r 31.5 to 35.5) between {@code from} and {@code to} degrees on the
-     * outer side. null: fine.
+     * The glass and the groove of an orb frame must be free: no pixel with any alpha in the glass (GUI pixels whose middle is at r < 27.5
+     * from the middle of pixel 40,40 of the box) above the claw zone, and none in the groove (r 31.5 to 35.5) between {@code from} and
+     * {@code to} degrees on the outer side. These are the GUI pixels the liquid shader fills; a picture of scale s is checked by the GUI
+     * pixel each of its pixels lies in, so its cut-out is a stair of whole GUI pixels like the liquid (no gap between them). Ranges in
+     * {@code covered} (ornaments in front of the groove on purpose, from the {@code .png.mcmeta}) are left out. null: fine.
      *
+     * @param w     size of the picture in its own pixels
+     * @param x     where it starts in the box, in GUI pixels
      * @param right the frame of the right orb: its outer side is the right one
      */
-    static String glass(int[] pixels, int w, int h, int x, int y, boolean right, float from, float to) {
+    static String glass(int[] pixels, int w, int h, int scale, int x, int y, boolean right, float from, float to, List<float[]> covered) {
         int glass = 0;
         int groove = 0;
         String firstGlass = null;
         String firstGroove = null;
         for (int py = 0; py < h; py++) {
+            int dy = y + Math.floorDiv(py, scale) - 40;
             for (int px = 0; px < w; px++) {
                 if (pixels[py * w + px] >>> 24 == 0) {
                     continue;
                 }
-                int dx = px + x - 40;
-                int dy = py + y - 40;
+                int dx = x + Math.floorDiv(px, scale) - 40;
                 float d2 = dx * dx + dy * dy;
                 if (d2 < 756.25f && dy < CLAW_ROWS) {
                     glass++;
                     if (firstGlass == null) {
-                        firstGlass = (px + x) + "," + (py + y);
+                        firstGlass = (dx + 40) + "," + (dy + 40);
                     }
                 } else if (d2 > 992.25f && d2 < 1260.25f) {
                     float angle = (float) Math.toDegrees(Math.atan2(right ? dx : -dx, dy));
-                    if (angle >= from && angle <= to) {
+                    if (angle >= from && angle <= to && !inside(angle, covered)) {
                         groove++;
                         if (firstGroove == null) {
-                            firstGroove = (px + x) + "," + (py + y);
+                            firstGroove = (dx + 40) + "," + (dy + 40);
                         }
                     }
                 }
@@ -679,29 +808,49 @@ public final class ThemeManager {
                     + "the claws may reach in), first at " + firstGlass);
         }
         if (groove > 0) {
-            parts.add(groove + " pixel(s) in the groove (r 31.5 to 35.5, " + from + " to " + to + " degrees), first at " + firstGroove);
+            parts.add(groove + " pixel(s) in the groove (r 31.5 to 35.5, " + from + " to " + to + " degrees" + (covered != null && !covered.isEmpty()
+                    ? ", outside its grooveCovered" : "") + "), first at " + firstGroove);
         }
-        return "covers the liquid: " + String.join("; ", parts) + " (box coordinates); they must be fully transparent";
+        return "covers the liquid: " + String.join("; ", parts) + " (box coordinates" + (scale > 1 ? " in GUI pixels; pixels of the picture at scale "
+                + scale : "") + "); they must be fully transparent";
+    }
+
+    /** The angle lies in one of the ranges (null or empty: none). */
+    private static boolean inside(float angle, List<float[]> ranges) {
+        if (ranges != null) {
+            for (float[] r : ranges) {
+                if (angle >= r[0] && angle <= r[1]) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**
      * Pixels with any alpha in the area the code draws on under or in this graphic ({@link ThemePart#contentArea}), apart from
-     * {@link #CONTENT_CORNER} pixels in each corner. null: none.
+     * {@link #CONTENT_CORNER} GUI pixels in each corner; each pixel of the picture counts by its middle. null: none.
      */
-    static String covers(int[] pixels, int w, int h, int x, int y, ThemePart part) {
+    static String covers(int[] pixels, int w, int h, int scale, int x, int y, ThemePart part) {
         int[] area = part.contentArea();
         if (area == null) {
             return null;
         }
         int count = 0;
         String first = null;
-        for (int by = area[1]; by < area[1] + area[3]; by++) {
-            for (int bx = area[0]; bx < area[0] + area[2]; bx++) {
+        for (int py = 0; py < h; py++) {
+            int by = (int) Math.floor(y + (py + 0.5) / scale);
+            if (by < area[1] || by >= area[1] + area[3]) {
+                continue;
+            }
+            boolean cornerY = by < area[1] + CONTENT_CORNER || by >= area[1] + area[3] - CONTENT_CORNER;
+            for (int px = 0; px < w; px++) {
+                int bx = (int) Math.floor(x + (px + 0.5) / scale);
+                if (bx < area[0] || bx >= area[0] + area[2] || pixels[py * w + px] >>> 24 == 0) {
+                    continue;
+                }
                 boolean cornerX = bx < area[0] + CONTENT_CORNER || bx >= area[0] + area[2] - CONTENT_CORNER;
-                boolean cornerY = by < area[1] + CONTENT_CORNER || by >= area[1] + area[3] - CONTENT_CORNER;
-                int px = bx - x;
-                int py = by - y;
-                if (cornerX && cornerY || px < 0 || py < 0 || px >= w || py >= h || pixels[py * w + px] >>> 24 == 0) {
+                if (cornerX && cornerY) {
                     continue;
                 }
                 count++;
@@ -714,8 +863,8 @@ public final class ThemeManager {
                 + area[1] + " of its place (only " + CONTENT_CORNER + " x " + CONTENT_CORNER + " in each corner may be covered), first at " + first;
     }
 
-    /** Bounding box of the pixels with any alpha, beyond the box. */
-    private static Graphic.Edges edges(int[] pixels, int w, int h, int x, int y, ThemePart part) {
+    /** Bounding box of the pixels with any alpha, beyond the box, in whole GUI pixels. */
+    private static Graphic.Edges edges(int[] pixels, int w, int h, int scale, int x, int y, ThemePart part) {
         int minX = Integer.MAX_VALUE;
         int minY = Integer.MAX_VALUE;
         int maxX = Integer.MIN_VALUE;
@@ -733,8 +882,11 @@ public final class ThemeManager {
         if (maxX < 0) {
             return Graphic.Edges.NONE;
         }
-        return new Graphic.Edges(Math.max(0, -(minY + y)), Math.max(0, maxY + y + 1 - part.height()), Math.max(0, -(minX + x)),
-                Math.max(0, maxX + x + 1 - part.width()));
+        int left = Math.floorDiv(minX, scale) + x;
+        int top = Math.floorDiv(minY, scale) + y;
+        int right = Math.floorDiv(maxX, scale) + 1 + x;
+        int bottom = Math.floorDiv(maxY, scale) + 1 + y;
+        return new Graphic.Edges(Math.max(0, -top), Math.max(0, bottom - part.height()), Math.max(0, -left), Math.max(0, right - part.width()));
     }
 
     // ------------------------------------------------------------------------------------------------ putting a theme together
