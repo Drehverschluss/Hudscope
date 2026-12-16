@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1 – Cold Sweat readout
+
+- Fixed: the frame of Cold Sweat's temperature readout above the belt (flames when it is hot around you, icicles when it is cold) was drawn behind the body icon and sat 2 pixels off. It is now in front of the icon and in the same place as in Cold Sweat's own HUD.
+
 ## 0.3.0 – Themes
 
 - Themes: a theme changes the look of the HUD (belt, orb frames, slots, frames, cast bar) without changing the layout. Eight are built in: Forge (the look of 0.2.0, unchanged and still the default), Nether Fortress, Archwood, Arcane Purple-Gold, Deepslate with Diamond, Deepslate with Ores, Geode and End. All of them except Forge are made from the HUD designs by The Floofy Poofy.

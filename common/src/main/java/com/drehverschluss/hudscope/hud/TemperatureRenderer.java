@@ -35,6 +35,8 @@ public final class TemperatureRenderer {
     private static final int ICON_STRIP = 90;
     private static final int FRAME = 16;
     private static final int FRAME_STRIP = 144;
+    /** Cold Sweat moves the frame this far up while the surroundings are hot and down while they are cold. */
+    private static final int FRAME_SHIFT = 2;
     /** Cold Sweat's colours of the body number: hot, cold, neutral. */
     private static final int BODY_HOT = 0xFFFF7F3D;
     private static final int BODY_COLD = 0xFF40A5FC;
@@ -89,12 +91,15 @@ public final class TemperatureRenderer {
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         if (!t.thermometer()) {
-            if (t.gauge()) {
-                ResourceLocation frame = t.icon() ? (t.highContrast() ? VAGUE_HC : VAGUE) : (t.highContrast() ? VAGUE_ALONE_HC : VAGUE_ALONE);
-                g.blit(frame, right - FRAME, bottom - FRAME - bob, 0, 64 - Mth.clamp(t.severity(), -4, 4) * FRAME, FRAME, FRAME, FRAME, FRAME_STRIP);
-            }
+            // as Cold Sweat: the frame (flames, icicles) in front of the body icon, 2 px up when hot and 2 px down when cold
             if (t.icon()) {
                 body(g, t, right - FRAME + 3, bottom - FRAME + 3 - bob);
+            }
+            if (t.gauge()) {
+                ResourceLocation frame = t.icon() ? (t.highContrast() ? VAGUE_HC : VAGUE) : (t.highContrast() ? VAGUE_ALONE_HC : VAGUE_ALONE);
+                int severity = Mth.clamp(t.severity(), -4, 4);
+                int shift = Mth.clamp(severity, -1, 1) * FRAME_SHIFT;
+                g.blit(frame, right - FRAME, bottom - FRAME - bob - shift, 0, 64 - severity * FRAME, FRAME, FRAME, FRAME, FRAME_STRIP);
             }
             RenderSystem.disableBlend();
             return;
