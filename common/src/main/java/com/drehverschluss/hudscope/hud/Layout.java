@@ -2,6 +2,8 @@ package com.drehverschluss.hudscope.hud;
 
 import com.drehverschluss.hudscope.theme.Graphic;
 import com.drehverschluss.hudscope.theme.ThemeManager;
+import com.drehverschluss.hudscope.theme.ThemePart;
+import net.minecraft.util.Mth;
 
 /**
  * All measures of the HUD (layout variant A, measurement list {@code Hudscope-Grafik-Massliste.md}, belt 67 px high since
@@ -17,8 +19,11 @@ import com.drehverschluss.hudscope.theme.ThemeManager;
  * @param creative creative layout: belt only (no orbs, no XP, no armor, no level)
  * @param belt     how far the decorations of the belt of the theme reach beyond its box (none with {@code theme.decorations = false})
  * @param orb      the same for the left orb frame (the right one is its mirror image)
+ * @param crown    how far the belt and everything in its fixed places (skill frames, divider, selection, shield, medallion) reach above
+ *                 the upper edge of the belt
+ * @param castbar  how far the frame of the cast bar reaches beyond its place
  */
-public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.Edges belt, Graphic.Edges orb) {
+public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.Edges belt, Graphic.Edges orb, int crown, Graphic.Edges castbar) {
     // ---- orbs (orb_frame.png 81 x 81): the centre of an orb is the middle of the pixel (cx - 195, h - 41) on the left and
     // (cx + 194, h - 41) on the right (mirrored around cx). Radii from there to pixel centres: liquid r < 27.5 (diameter
     // 55), glass rim 27.5-29.5, bronze ring 29.5-31.5, groove 31.5-35.5 on the outer half from 55 to 175 degrees, outer
@@ -217,13 +222,49 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
     private static final int TEXT_HEIGHT = 8;
 
     public static Layout of(int width, int height, boolean skillRow, boolean creative) {
-        return new Layout(width / 2, height, skillRow, creative, ThemeManager.beltEdges(skillRow), ThemeManager.orbEdges());
+        return new Layout(width / 2, height, skillRow, creative, ThemeManager.beltEdges(skillRow), ThemeManager.orbEdges(), crown(skillRow, creative),
+                ThemeManager.edges(ThemePart.CASTBAR));
+    }
+
+    /**
+     * How far the belt reaches above its upper edge: its own crown, and what the graphics in its fixed places have above it (the shield
+     * rises above the flat belt anyway). These places never move; only the texts above the belt do.
+     */
+    private static int crown(boolean skillRow, boolean creative) {
+        int belt = skillRow ? BELT_HEIGHT : BELT_HEIGHT_FLAT;
+        int crown = ThemeManager.beltEdges(skillRow).up();
+        if (skillRow) {
+            crown = Math.max(crown, above(ThemePart.SKILL_FRAME, SKILL_UP, belt));
+            crown = Math.max(crown, above(ThemePart.SKILL_FRAME_EMPTY, SKILL_UP, belt));
+        }
+        crown = Math.max(crown, above(skillRow ? ThemePart.XP_DIVIDER_ENGRAVED : ThemePart.XP_DIVIDER_PLAIN, DIVIDER_UP, belt));
+        if (skillRow) {
+            crown = Math.max(crown, above(ThemePart.XP_DIVIDER_BRONZE, DIVIDER_UP, belt));
+        }
+        crown = Math.max(crown, above(ThemePart.HOTBAR_SELECTION, SELECTION_UP, belt));
+        crown = Math.max(crown, above(ThemePart.HOTBAR_SOCKET_CORNERS, HOTBAR_UP, belt));
+        if (!creative) {
+            crown = Math.max(crown, above(ThemePart.ARMOR_SHIELD, SHIELD_UP, belt));
+            crown = Math.max(crown, above(ThemePart.ARMOR_SHIELD_TOUGH, SHIELD_UP, belt));
+            crown = Math.max(crown, above(ThemePart.LEVEL_MEDALLION, skillRow ? MEDALLION_UP : MEDALLION_UP_FLAT, belt));
+        }
+        return crown;
+    }
+
+    /** How far a graphic whose place begins {@code up} pixels above the bottom edge reaches above a belt this high. */
+    private static int above(ThemePart part, int up, int belt) {
+        return Math.max(0, up + ThemeManager.edges(part).up() - belt);
     }
 
     // ---- decorations of a theme (phase 16): a crown is drawn behind the cast bar line; only what would be covered moves
 
-    /** Free GUI pixels between the crown of the belt and the item name. */
+    /** Free GUI pixels between the crown of the belt (or of the cast bar) and the item name. */
     public static final int CROWN_TEXT_GAP = 10;
+    /**
+     * The furthest the things beside the cast bar move outwards for its decorations: on the left the room from the frame of the temperature
+     * readout to the place of the left orb frame (cx - 154).
+     */
+    public static final int MAX_SIDE_SHIFT = 20;
 
     /**
      * What of the belt canvas is drawn, in coordinates of its box: everything with decorations, else only the box (332 x 67, flat 44); in
@@ -254,9 +295,10 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
      * but only while one pixel stays free at the edge of the screen; the rest may overlap (the effects are in front).
      *
      * @param width screen width in HUD pixels
+     * @param end   outer end of the block from the middle without the shift ({@link #EFFECTS_BESIDE_END} with blocks of 72)
      */
-    public static int besideShift(int width) {
-        return Math.max(0, Math.min(ThemeManager.orbEdges().left(), width / 2 - 1 - EFFECTS_BESIDE_END));
+    public static int besideShift(int width, int end) {
+        return Math.max(0, Math.min(ThemeManager.orbEdges().left(), width / 2 - 1 - end));
     }
 
     public int beltHeight() {
@@ -392,7 +434,7 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
     }
 
     public int attackX(boolean rolls) {
-        return cx + (attackAbove(rolls) ? ATTACK_ABOVE_X : ATTACK_X);
+        return cx + (attackAbove(rolls) ? ATTACK_ABOVE_X - artifactShift() : ATTACK_X);
     }
 
     public int attackY(boolean rolls) {
@@ -400,7 +442,7 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
     }
 
     public int artifactX(int place) {
-        return cx + ARTIFACT_X + place * ARTIFACT_PITCH;
+        return cx + ARTIFACT_X - artifactShift() + place * ARTIFACT_PITCH;
     }
 
     public int artifactY() {
@@ -413,7 +455,7 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
     }
 
     public int resourceX() {
-        return cx + RESOURCE_X;
+        return cx + RESOURCE_X + resourceShift();
     }
 
     /** Lower edge of the icons. */
@@ -433,7 +475,7 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
 
     /** Right edge of the temperature readout. */
     public int temperatureRight() {
-        return cx + TEMPERATURE_RIGHT;
+        return cx + TEMPERATURE_RIGHT - (skillRow ? artifactShift() : 0);
     }
 
     /** Lower edge of the temperature readout. */
@@ -444,6 +486,19 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
     /** Top of the cast bar line, counted from the bottom edge. */
     public int castbarUp() {
         return skillRow ? CASTBAR_UP : CASTBAR_UP - FLAT_SHIFT;
+    }
+
+    /**
+     * The artifacts left of the cast bar (with the temperature readout on their line and the attack indicator) move outwards by what the
+     * frame of the cast bar has beyond its place on the left, at most {@link #MAX_SIDE_SHIFT}; the rest may overlap.
+     */
+    public int artifactShift() {
+        return Mth.clamp(castbar.left(), 0, MAX_SIDE_SHIFT);
+    }
+
+    /** The class resources right of the cast bar move outwards the same way. */
+    public int resourceShift() {
+        return Mth.clamp(castbar.right(), 0, MAX_SIDE_SHIFT);
     }
 
     public int castbarX() {
@@ -477,6 +532,7 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
 
     /** Top of the item name outside creative, in GUI pixels from the bottom edge. */
     private int itemNameUp(HudScale scale) {
-        return Math.max(scale.toGui(castbarUp()) + TEXT_ABOVE_CASTBAR, scale.toGui(beltHeight() + belt.up()) + CROWN_TEXT_GAP);
+        int crowns = Math.max(scale.toGui(beltHeight() + crown), scale.toGui(castbarUp() + castbar.up())) + CROWN_TEXT_GAP;
+        return Math.max(scale.toGui(castbarUp()) + TEXT_ABOVE_CASTBAR, crowns);
     }
 }

@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "Arcane Purple-Gold",
+  "author": "The Floofy Poofy",
+  "scale": 1,
+  "belt": { "x": -28, "y": -6 },
+  "beltFlat": { "x": -28, "y": -6 },
+  "orbFrame": { "x": -14, "y": -1, "right": "mirror" },
+  "groove": { "from": 40, "to": 170 },
+  "colors": {
+    "grooveEmpty": "#27112B"
+  }
+}

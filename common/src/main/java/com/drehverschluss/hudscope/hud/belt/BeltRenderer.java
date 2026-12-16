@@ -4,6 +4,7 @@ import com.drehverschluss.hudscope.compat.HudSources;
 import com.drehverschluss.hudscope.compat.RaritySource;
 import com.drehverschluss.hudscope.compat.RollSource;
 import com.drehverschluss.hudscope.config.HudscopeConfig;
+import com.drehverschluss.hudscope.hud.CastRenderer;
 import com.drehverschluss.hudscope.hud.Layout;
 import com.drehverschluss.hudscope.hud.PixelFont;
 import com.drehverschluss.hudscope.hud.Texts;
@@ -39,11 +40,12 @@ public final class BeltRenderer {
 
     // ------------------------------------------------------------------------------------------------ belt
 
-    /** Belt graphic, divider or fill of the XP groove, skills, selection frame. */
+    /** Belt graphic, what the other graphics have beyond their places, divider or fill of the XP groove, skills, selection frame. */
     public static void belt(GuiGraphics g, Layout l, HudState s, float partialTick) {
         blend();
         Graphic belt = ThemeManager.part(l.skillRow() ? ThemePart.BELT : ThemePart.BELT_FLAT);
         ThemeDraw.canvas(g, belt, l.beltLeft(), l.beltTop(), l.beltClip(), 0, belt != null ? belt.height() : 0);
+        overhangs(g, l, s);
         if (XpRenderer.inMedallion() && !s.vehicle().jumpShown()) {
             XpRenderer.divider(g, l);
         }
@@ -54,6 +56,44 @@ public final class BeltRenderer {
         blend();
         ThemeDraw.blit(g, ThemeManager.part(ThemePart.HOTBAR_SELECTION), l.selectionX(Mth.clamp(s.selected(), 0, 8)), l.selectionY());
         RenderSystem.disableBlend();
+    }
+
+    /**
+     * What the graphics on and above the belt have beyond their places (a crown on the divider, gems on the shield ...), right after the
+     * belt: behind the places themselves and behind every item, icon and number, also of the neighbouring places. Nothing without
+     * decorations, and nothing for graphics as large as their places ("Forge").
+     */
+    private static void overhangs(GuiGraphics g, Layout l, HudState s) {
+        if (!ThemeManager.decorations() || !ThemeManager.active().oversized()) {
+            return;
+        }
+        ThemeDraw.Clip all = ThemeDraw.Clip.NONE;
+        if (XpRenderer.inMedallion() && !s.vehicle().jumpShown()) {
+            ThemeDraw.overhang(g, ThemeManager.part(XpRenderer.dividerPart(l)), l.dividerX(), l.dividerY(), all);
+        }
+        if (l.skillRow()) {
+            SkillRenderer.overhangs(g, l, s.skills());
+            blend();
+        }
+        ThemeDraw.overhang(g, ThemeManager.part(ThemePart.HOTBAR_SELECTION), l.selectionX(Mth.clamp(s.selected(), 0, 8)), l.selectionY(), all);
+        if (HudSources.rarity().active()) {
+            Graphic corners = ThemeManager.part(ThemePart.HOTBAR_SOCKET_CORNERS);
+            forEachItem(l, s, (stack, x, y, seed) -> ThemeDraw.overhang(g, corners, x - Layout.SOCKET_MARGIN, y - Layout.SOCKET_MARGIN, all));
+        }
+        if (!l.creative()) {
+            ThemeDraw.overhang(g, ThemeManager.part(ThemePart.ARMOR_SHIELD), l.shieldX(), l.shieldY(), all);
+            int dark = toughnessRows(s.toughness(), HudscopeConfig.toughnessFull());
+            if (dark > 0) {
+                int skip = Layout.SHIELD_HEIGHT - dark;
+                ThemeDraw.overhang(g, ThemeManager.part(ThemePart.ARMOR_SHIELD_TOUGH), l.shieldX(), l.shieldY(),
+                        new ThemeDraw.Clip(all.x0(), skip == 0 ? all.y0() : skip, all.x1(), all.y1()));
+            }
+            ThemeDraw.overhang(g, ThemeManager.part(ThemePart.LEVEL_MEDALLION), l.medallionX(), l.medallionY(), all);
+        }
+        CastRenderer.overhang(g, l);
+        blend();
+        // ImmediatelyFast would draw these together with the places of the same graphics, in front of the icons
+        g.flush();
     }
 
     /** XP ({@code xp.style = BAR}), or the jump strength while riding a mount that can jump (also in creative, as vanilla). */

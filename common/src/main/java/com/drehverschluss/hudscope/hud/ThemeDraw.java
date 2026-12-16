@@ -37,18 +37,39 @@ public final class ThemeDraw {
         }
     }
 
-    /** A whole graphic at {@code (x, y)}, like {@code blitSprite}; nothing if it is missing. */
+    /**
+     * The place (box) of a graphic at {@code (x, y)}, like {@code blitSprite}; what reaches beyond it is drawn earlier by
+     * {@link #overhang}. Nothing if the graphic is missing.
+     */
     public static void blit(GuiGraphics g, Graphic graphic, int x, int y) {
         if (graphic != null) {
-            g.blit(graphic.texture(), x, y, 0, 0, graphic.width(), graphic.height(), graphic.width(), graphic.height());
+            canvas(g, graphic, x, y, Clip.box(graphic.boxWidth(), graphic.boxHeight()), 0, graphic.height());
         }
     }
 
-    /** The rows from {@code skip} on, at their place (the dark shield from below). */
+    /** The rows of the place from {@code skip} on, at their place (the dark shield from below). */
     public static void blitRows(GuiGraphics g, Graphic graphic, int x, int y, int skip, int rows) {
         if (graphic != null && rows > 0) {
-            g.blit(graphic.texture(), x, y + skip, 0, skip, graphic.width(), rows, graphic.width(), graphic.height());
+            canvas(g, graphic, x, y, new Clip(0, skip, graphic.boxWidth(), skip + rows), 0, graphic.height());
         }
+    }
+
+    /**
+     * What of a graphic reaches beyond its place at {@code (x, y)}, cut to {@code clip} (box coordinates): above, below, left and
+     * right of the box. Drawn behind everything the code draws on the belt, so items, icons and numbers stay in front of it.
+     */
+    public static void overhang(GuiGraphics g, Graphic graphic, int x, int y, Clip clip) {
+        if (graphic == null || !graphic.oversized()) {
+            return;
+        }
+        int w = graphic.boxWidth();
+        int h = graphic.boxHeight();
+        int far = Clip.NONE.x1();
+        int near = Clip.NONE.x0();
+        canvas(g, graphic, x, y, clip.and(new Clip(near, near, far, 0)), 0, graphic.height());
+        canvas(g, graphic, x, y, clip.and(new Clip(near, h, far, far)), 0, graphic.height());
+        canvas(g, graphic, x, y, clip.and(new Clip(near, 0, 0, h)), 0, graphic.height());
+        canvas(g, graphic, x, y, clip.and(new Clip(w, 0, far, h)), 0, graphic.height());
     }
 
     /**

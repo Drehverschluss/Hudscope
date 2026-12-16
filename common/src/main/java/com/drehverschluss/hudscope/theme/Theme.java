@@ -38,9 +38,19 @@ public record Theme(ResourceLocation id, String name, String author, Map<ThemePa
         return right && rightFrame != null ? rightOverlays.get(part) : overlays.get(part);
     }
 
-    /** How far the opaque pixels of a canvas reach beyond its box; {@link Graphic.Edges#NONE} if it is missing. */
-    public Graphic.Edges edges(ThemePart canvas) {
-        Graphic g = parts.get(canvas);
+    /** A graphic other than belt and orb frame is larger than its place. */
+    public boolean oversized() {
+        for (Map.Entry<ThemePart, Graphic> e : parts.entrySet()) {
+            if (e.getKey().kind() == ThemePart.Kind.PART && e.getValue().oversized()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** How far the opaque pixels of a graphic reach beyond its place; {@link Graphic.Edges#NONE} if it is missing. */
+    public Graphic.Edges edges(ThemePart part) {
+        Graphic g = parts.get(part);
         return g != null ? g.edges() : Graphic.Edges.NONE;
     }
 }

@@ -8,9 +8,14 @@ import com.drehverschluss.hudscope.config.EffectTime;
 import com.drehverschluss.hudscope.config.HudscopeConfig;
 import com.drehverschluss.hudscope.hud.HudScale;
 import com.drehverschluss.hudscope.hud.Layout;
+import com.drehverschluss.hudscope.theme.Graphic;
+import com.drehverschluss.hudscope.theme.ThemeManager;
+import com.drehverschluss.hudscope.theme.ThemePart;
 
 /**
- * Where the effects of one side are drawn, in HUD pixels: a block of 4 places per row (3 with frames), 72 px wide.
+ * Where the effects of one side are drawn, in HUD pixels: a block of 4 places per row (3 with frames), 72 px wide. Frames of a theme
+ * that reach beyond their 24 x 24 place make every place (cell) and the block larger by that much, so no frame reaches into its
+ * neighbour.
  * <ul>
  *     <li>Above the orb: from left to right, rows grow upwards. As many rows as start below the top of vanilla's subtitle, at least 2.</li>
  *     <li>Beside the orb: the first place is next to the orb, the rows fill outwards and grow upwards, at most 3. Without enough room
@@ -34,6 +39,10 @@ public record EffectBlock(int x, int y, int step, int columns, int rows, boolean
     private static final int MAX_ROWS_FRAMED = 3;
     /** Rows above the left orb that the lifted chat leaves free. */
     private static final int CHAT_ROWS = 2;
+    /** Middle of the blocks above the orbs, from the middle of the screen. */
+    private static final int ABOVE_MIDDLE = Layout.EFFECTS_RIGHT_X + Layout.EFFECTS_WIDTH / 2;
+    /** Inner end of the blocks beside the orbs: 4 px from the frame of the orb. */
+    private static final int BESIDE_INNER = Layout.EFFECTS_BESIDE_END - Layout.EFFECTS_WIDTH;
 
     public static EffectBlock of(boolean left, HudScale scale) {
         int cx = scale.width() / 2;
@@ -42,8 +51,8 @@ public record EffectBlock(int x, int y, int step, int columns, int rows, boolean
         int columns = framed() ? Layout.EFFECTS_PER_ROW_FRAMED : Layout.EFFECTS_PER_ROW;
         int rows = rows(left, scale);
         return switch (position(left, scale)) {
-            case ABOVE_ORB -> new EffectBlock(cx + (left ? Layout.EFFECTS_LEFT_X : Layout.EFFECTS_RIGHT_X), h - aboveUp(), -pitch, columns, rows, false);
-            case BESIDE_ORB -> new EffectBlock(cx + (left ? -besideEnd(scale) : besideEnd(scale) - Layout.EFFECTS_WIDTH),
+            case ABOVE_ORB -> new EffectBlock(cx + (left ? -ABOVE_MIDDLE : ABOVE_MIDDLE) - width() / 2, h - aboveUp(), -pitch, columns, rows, false);
+            case BESIDE_ORB -> new EffectBlock(cx + (left ? -besideEnd(scale) : besideEnd(scale) - width()),
                     h - besideUp(), -pitch, columns, rows, left);
             case SCREEN_CORNER -> corner(left, scale, columns, rows);
         };
@@ -53,8 +62,32 @@ public record EffectBlock(int x, int y, int step, int columns, int rows, boolean
         return columns * rows;
     }
 
-    int pitch() {
-        return Layout.EFFECTS_WIDTH / columns;
+    /** Distance of the places in a row: an icon of 18, a frame of 24 and what the frames of the theme reach beyond it. */
+    static int pitch() {
+        if (!framed()) {
+            return Layout.EFFECTS_WIDTH / Layout.EFFECTS_PER_ROW;
+        }
+        Graphic.Edges e = frameEdges();
+        return Layout.EFFECT_FRAME + e.left() + e.right();
+    }
+
+    /** Width of a block. */
+    static int width() {
+        return pitch() * (framed() ? Layout.EFFECTS_PER_ROW_FRAMED : Layout.EFFECTS_PER_ROW);
+    }
+
+    /** From the corner of a place to its icon. */
+    static int insetX() {
+        return framed() ? Layout.EFFECT_FRAME_INSET + frameEdges().left() : 0;
+    }
+
+    static int insetY() {
+        return framed() ? Layout.EFFECT_FRAME_INSET + frameEdges().up() : 0;
+    }
+
+    /** How far the frames reach beyond their place (both graphics); nothing without frames or decorations. */
+    static Graphic.Edges frameEdges() {
+        return framed() ? ThemeManager.edges(ThemePart.EFFECT_FRAME).max(ThemeManager.edges(ThemePart.EFFECT_FRAME_TINT)) : Graphic.Edges.NONE;
     }
 
     int x(int place) {
@@ -90,8 +123,8 @@ public record EffectBlock(int x, int y, int step, int columns, int rows, boolean
 
     private static EffectPosition position(boolean left, HudScale scale) {
         EffectPosition position = left ? HudscopeConfig.goodEffectsPosition() : HudscopeConfig.badEffectsPosition();
-        // one more pixel for the outline of the times
-        boolean noRoom = scale.width() / 2 < Layout.EFFECTS_BESIDE_END + 1;
+        // one more pixel for the outline of the times; 624 HUD px with blocks of 72
+        boolean noRoom = scale.width() / 2 < BESIDE_INNER + width() + 1;
         return position == EffectPosition.BESIDE_ORB && noRoom ? EffectPosition.ABOVE_ORB : position;
     }
 
@@ -109,9 +142,10 @@ public record EffectBlock(int x, int y, int step, int columns, int rows, boolean
         return Math.min(max, fitting);
     }
 
-    /** Height of an effect with its time. */
+    /** Height of an effect with its time (with frames: the frame and what it reaches above and below its place). */
     private static int height() {
-        int size = framed() ? Layout.EFFECT_FRAME : Layout.EFFECT_ICON;
+        Graphic.Edges e = frameEdges();
+        int size = framed() ? Layout.EFFECT_FRAME + e.up() + e.down() : Layout.EFFECT_ICON;
         EffectTime time = HudscopeConfig.effectTime();
         if (time == EffectTime.TEXT) {
             return size + (framed() ? Layout.EFFECT_TEXT_HEIGHT : Layout.EFFECT_TEXT_HEIGHT + 1);
@@ -130,7 +164,8 @@ public record EffectBlock(int x, int y, int step, int columns, int rows, boolean
 
     /** Outer end of the block beside an orb, from the middle: 4 px from the frame, further out with the decorations of a theme. */
     private static int besideEnd(HudScale scale) {
-        return Layout.EFFECTS_BESIDE_END + Layout.besideShift(scale.width());
+        int end = BESIDE_INNER + width();
+        return end + Layout.besideShift(scale.width(), end);
     }
 
     private static int besideUp() {
@@ -139,7 +174,7 @@ public record EffectBlock(int x, int y, int step, int columns, int rows, boolean
 
     private static EffectBlock corner(boolean left, HudScale scale, int columns, int rows) {
         int margin = Layout.EFFECTS_CORNER_MARGIN;
-        int width = Layout.EFFECTS_WIDTH;
+        int width = width();
         int pitch = rowPitch();
         int x = left ? margin : scale.width() - margin - width;
         EffectBlock atEdge = new EffectBlock(x, margin, pitch, columns, rows, !left);

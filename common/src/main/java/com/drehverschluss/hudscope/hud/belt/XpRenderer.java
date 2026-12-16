@@ -50,10 +50,13 @@ public final class XpRenderer {
     }
 
     static void divider(GuiGraphics g, Layout l) {
-        // only stone with the flat belt: its groove is right below its upper edge, there is nothing to divide
-        ThemePart part = !l.skillRow() ? ThemePart.XP_DIVIDER_PLAIN : HudscopeConfig.xpDivider() == XpDivider.ENGRAVED ? ThemePart.XP_DIVIDER_ENGRAVED
+        ThemeDraw.blit(g, ThemeManager.part(dividerPart(l)), l.dividerX(), l.dividerY());
+    }
+
+    /** Only stone with the flat belt: its groove is right below its upper edge, there is nothing to divide. */
+    static ThemePart dividerPart(Layout l) {
+        return !l.skillRow() ? ThemePart.XP_DIVIDER_PLAIN : HudscopeConfig.xpDivider() == XpDivider.ENGRAVED ? ThemePart.XP_DIVIDER_ENGRAVED
                 : ThemePart.XP_DIVIDER_BRONZE;
-        ThemeDraw.blit(g, ThemeManager.part(part), l.dividerX(), l.dividerY());
     }
 
     /** Ring or fill, on top of the medallion and below the level. */
@@ -101,14 +104,24 @@ public final class XpRenderer {
     }
 
     private static void run(GuiGraphics g, Layout l, Run r, float light, float alpha) {
-        int x = l.medallionX() + r.x;
+        int x0 = r.x;
+        int x1 = r.x + r.length;
+        if (!ThemeManager.decorations()) {
+            // cut to the place of the medallion
+            x0 = Math.max(x0, 0);
+            x1 = Math.min(x1, Layout.MEDALLION_SIZE);
+            if (x1 <= x0 || r.y < 0 || r.y >= Layout.MEDALLION_SIZE) {
+                return;
+            }
+        }
         int y = l.medallionY() + r.y;
         int color = light > 0f ? BeltStyle.mix(r.color, BeltStyle.XP_FLASH, light) : r.color;
-        g.fill(x, y, x + r.length, y + 1, FastColor.ARGB32.color(Math.round(255 * alpha), color));
+        g.fill(l.medallionX() + x0, y, l.medallionX() + x1, y + 1, FastColor.ARGB32.color(Math.round(255 * alpha), color));
     }
 
     /**
-     * Pixels of one colour in a row, relative to the medallion.
+     * Pixels of one colour in a row, relative to the place of the medallion (a larger picture reaches beyond it, with the offset of the
+     * medallion).
      *
      * @param angle of a single pixel around the middle of the medallion in degrees, 0 = top, clockwise
      */
@@ -122,7 +135,7 @@ public final class XpRenderer {
             return new Graphics(ring, read(theme.part(ThemePart.LEVEL_MEDALLION_FILL), true), read(theme.part(ThemePart.LEVEL_MEDALLION_FILL_TOP), true));
         }
 
-        /** All visible pixels of a medallion graphic (ARGB, read by the theme); empty if the theme has none. */
+        /** All visible pixels of a medallion graphic (ARGB, read by the theme), in coordinates of its place; empty if the theme has none. */
         private static List<Run> read(Graphic graphic, boolean join) {
             List<Run> runs = new ArrayList<>();
             if (graphic == null || graphic.pixels() == null) {
@@ -130,16 +143,17 @@ public final class XpRenderer {
             }
             int[] pixels = graphic.pixels();
             int w = graphic.width();
-            int width = Math.min(w, Layout.MEDALLION_SIZE);
-            for (int y = 0; y < Math.min(graphic.height(), Layout.MEDALLION_SIZE); y++) {
-                for (int x = 0; x < width; ) {
+            for (int y = 0; y < graphic.height(); y++) {
+                for (int x = 0; x < w; ) {
                     int start = x;
                     int color = pixels[y * w + x++];
-                    while (join && x < width && pixels[y * w + x] == color) {
+                    while (join && x < w && pixels[y * w + x] == color) {
                         x++;
                     }
                     if (color >>> 24 != 0) {
-                        runs.add(new Run(start, y, x - start, color, angle(start, y)));
+                        int bx = start + graphic.x();
+                        int by = y + graphic.y();
+                        runs.add(new Run(bx, by, x - start, color, angle(bx, by)));
                     }
                 }
             }

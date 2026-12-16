@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "Deepslate with Diamond",
+  "author": "The Floofy Poofy",
+  "scale": 1,
+  "belt": { "x": -22, "y": -5 },
+  "beltFlat": { "x": -22, "y": -5 },
+  "orbFrame": { "x": -15, "y": -3, "right": "mirror" },
+  "groove": { "from": 20, "to": 170 },
+  "colors": {
+    "grooveEmpty": "#202530"
+  }
+}

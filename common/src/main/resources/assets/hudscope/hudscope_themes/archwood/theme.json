@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "name": "Archwood",
+  "author": "The Floofy Poofy",
+  "scale": 1,
+  "belt": { "x": -19, "y": -5 },
+  "beltFlat": { "x": -19, "y": -5 },
+  "orbFrame": { "x": -14, "y": -4, "right": "mirror" },
+  "offsets": {
+    "hotbar_selection": { "x": -2, "y": -2 },
+    "level_medallion": { "x": -4, "y": -5 },
+    "level_medallion_ring": { "x": -4, "y": -5 },
+    "level_medallion_fill": { "x": -4, "y": -5 },
+    "level_medallion_fill_top": { "x": -4, "y": -5 },
+    "castbar": { "x": -26, "y": -12 }
+  },
+  "groove": { "from": 12, "to": 170 },
+  "colors": {
+    "grooveEmpty": "#1F1429"
+  }
+}

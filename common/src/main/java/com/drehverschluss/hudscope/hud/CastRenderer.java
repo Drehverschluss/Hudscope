@@ -34,8 +34,11 @@ public final class CastRenderer {
 
     // ------------------------------------------------------------------------------------------------ cast bar
 
-    /** Fades in quickly; after the cast it fades out with its last fill, unless a message needs the line. */
-    public static void bar(GuiGraphics g, Layout l, HudState.Skills skills, float partialTick) {
+    /**
+     * Every frame before the HUD is drawn: fades in quickly; after the cast it fades out with its last fill, unless a message needs the
+     * line.
+     */
+    public static void update(HudState.Skills skills, float partialTick) {
         long now = Util.getMillis();
         float elapsed = Math.min(now - lastFrame, 100L);
         lastFrame = now;
@@ -46,6 +49,22 @@ public final class CastRenderer {
         } else {
             alpha = skills.message() != null ? 0f : Math.max(0f, alpha - elapsed / FADE_OUT_MS);
         }
+    }
+
+    /** What the frame of the bar has beyond its place (horns ...), behind everything on the belt and the artifacts. */
+    public static void overhang(GuiGraphics g, Layout l) {
+        if (shown == null || alpha <= 0f) {
+            return;
+        }
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        g.setColor(1f, 1f, 1f, alpha);
+        ThemeDraw.overhang(g, ThemeManager.part(ThemePart.CASTBAR), l.castbarX(), l.castbarY(), ThemeDraw.Clip.NONE);
+        g.setColor(1f, 1f, 1f, 1f);
+    }
+
+    /** The frame in its place and the fill ({@link #update} first). */
+    public static void bar(GuiGraphics g, Layout l) {
         if (shown == null || alpha <= 0f) {
             return;
         }
@@ -98,7 +117,7 @@ public final class CastRenderer {
 
     /** Free GUI pixels on the line of the cast bar from the middle to the nearest thing beside it. */
     private static double messageRoom(Layout l, HudScale scale, HudState s) {
-        int right = ResourceRenderer.visible() ? Layout.RESOURCE_X : Integer.MAX_VALUE;
+        int right = ResourceRenderer.visible() ? l.resourceX() - l.cx() : Integer.MAX_VALUE;
         int temperature = TemperatureRenderer.shown(s) ? l.cx() - l.temperatureRight() : Integer.MAX_VALUE;
         return Math.min(Math.min(BeltRenderer.roomLeft(l, s.artifacts()), temperature), right) * scale.hud() / scale.gui();
     }

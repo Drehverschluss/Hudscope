@@ -1,12 +1,16 @@
 package com.drehverschluss.hudscope.client;
 
 import com.drehverschluss.hudscope.HudscopeClient;
+import com.drehverschluss.hudscope.theme.ThemeManager;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
-/** Client commands: {@code /hudscope config} opens the config screen, {@code /hudscope reload} reads the config files again. */
+/**
+ * Client commands: {@code /hudscope config} opens the config screen, {@code /hudscope reload} reads the config files again, {@code /hudscope themes}
+ * lists the loaded themes with the warnings of their last load.
+ */
 public final class ClientCommands {
     private ClientCommands() {}
 
@@ -17,6 +21,11 @@ public final class ClientCommands {
                     return 1;
                 })).then(Commands.literal("reload").executes(context -> {
                     for (Component line : HudscopeClient.reloadCommand()) {
+                        context.getSource().sendSuccess(() -> line, false);
+                    }
+                    return 1;
+                })).then(Commands.literal("themes").executes(context -> {
+                    for (Component line : ThemeManager.report()) {
                         context.getSource().sendSuccess(() -> line, false);
                     }
                     return 1;

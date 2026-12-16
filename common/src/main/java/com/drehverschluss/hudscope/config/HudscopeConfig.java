@@ -38,13 +38,14 @@ public final class HudscopeConfig {
     public static final String THEME_SECTION = "theme";
     public static final ConfigKey.ThemeId THEME_DEFAULT = new ConfigKey.ThemeId(THEME_SECTION, "default",
             ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "forge"),
-            "The look of the HUD: belt, orb frames, slots and frames, as a theme id. Built in: \"hudscope:forge\" (stone and bronze) and",
-            "\"hudscope:nether_fortress\". Resource packs can add themes in assets/<namespace>/hudscope_themes/<id>/ (the id is",
+            "The look of the HUD: belt, orb frames, slots and frames, as a theme id. Built in: \"hudscope:forge\" (stone and bronze),",
+            "\"hudscope:nether_fortress\", \"hudscope:archwood\", \"hudscope:arcane\", \"hudscope:deepslate_diamond\", \"hudscope:deepslate_ores\",",
+            "\"hudscope:geode\" and \"hudscope:end\". Resource packs can add themes in assets/<namespace>/hudscope_themes/<id>/ (the id is",
             "\"<namespace>:<id>\"). A theme that is not loaded shows hudscope:forge. Changed themes are read again with F3+T.");
     public static final ConfigKey.Bool THEME_BY_DIMENSION = new ConfigKey.Bool(THEME_SECTION, "byDimension", true,
             "true: in a dimension listed in dimensions the HUD shows its theme, elsewhere the default one. false: always the default theme.");
     public static final ConfigKey.ThemeMap THEME_DIMENSIONS = new ConfigKey.ThemeMap(THEME_SECTION, "dimensions",
-            java.util.Map.of(ResourceLocation.withDefaultNamespace("the_nether"), ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "nether_fortress")),
+            pairs("the_nether", "nether_fortress", "the_end", "end"),
             "Theme of a dimension, as pairs \"dimension id\": \"theme id\", e.g. {\"minecraft:the_nether\": \"hudscope:nether_fortress\"}.",
             "Dimensions of other mods work the same way. Unknown dimensions and themes are kept (a theme that is not loaded shows hudscope:forge).");
     public static final ConfigKey.Bool THEME_DECORATIONS = new ConfigKey.Bool(THEME_SECTION, "decorations", true,
@@ -144,6 +145,15 @@ public final class HudscopeConfig {
                     SHOW_KEYS, SHOW_COOLDOWN_NUMBERS,
                     GOOD_EFFECTS_POSITION, BAD_EFFECTS_POSITION, EFFECT_FRAME, EFFECT_TIME, MAX_EFFECT_ROWS, NEUTRAL_EFFECTS_SIDE, SHOW_HIDDEN_EFFECTS,
                     HIDDEN_EFFECTS, TEMPERATURE_ENABLED, TEMPERATURE_ORB_EFFECTS, TEMPERATURE_BELT_EFFECTS, TEMPERATURE_INDICATOR, CHAT_LIFT, HIDDEN_LAYERS));
+
+    /** Ordered pairs "minecraft:<dimension>" = "hudscope:<theme>" for the default of theme.dimensions. */
+    private static java.util.Map<ResourceLocation, ResourceLocation> pairs(String... dimensionAndTheme) {
+        java.util.Map<ResourceLocation, ResourceLocation> map = new java.util.LinkedHashMap<>();
+        for (int i = 0; i + 1 < dimensionAndTheme.length; i += 2) {
+            map.put(ResourceLocation.withDefaultNamespace(dimensionAndTheme[i]), ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, dimensionAndTheme[i + 1]));
+        }
+        return map;
+    }
 
     private static final JsonConfigFile FILE = new JsonConfigFile(SPEC);
     private static final List<Runnable> CHANGE_LISTENERS = new ArrayList<>();

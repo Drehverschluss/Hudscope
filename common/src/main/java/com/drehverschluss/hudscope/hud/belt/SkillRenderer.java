@@ -7,6 +7,7 @@ import com.drehverschluss.hudscope.hud.Layout;
 import com.drehverschluss.hudscope.hud.PixelFont;
 import com.drehverschluss.hudscope.hud.ThemeDraw;
 import com.drehverschluss.hudscope.state.HudState;
+import com.drehverschluss.hudscope.theme.Graphic;
 import com.drehverschluss.hudscope.theme.ThemeManager;
 import com.drehverschluss.hudscope.theme.ThemePart;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -91,6 +92,27 @@ public final class SkillRenderer {
                 g.setColor(1f, 1f, 1f, 1f);
             } else {
                 ThemeDraw.blit(g, ThemeManager.part(ThemePart.SKILL_FRAME_EMPTY), l.skillX(i), l.skillY());
+            }
+        }
+    }
+
+    /** What the frames have beyond their places, tinted like the frames; drawn before every icon ({@code BeltRenderer.belt}). */
+    static void overhangs(GuiGraphics g, Layout l, HudState.Skills skills) {
+        int count = Math.min(skills.slots().size(), Layout.SKILLS);
+        Graphic frame = ThemeManager.part(ThemePart.SKILL_FRAME);
+        Graphic empty = ThemeManager.part(ThemePart.SKILL_FRAME_EMPTY);
+        if ((frame == null || !frame.oversized()) && (empty == null || !empty.oversized())) {
+            return;
+        }
+        blend();
+        for (int i = 0; i < Layout.SKILLS; i++) {
+            if (i < count) {
+                int color = frameColor(skills, i);
+                g.setColor((color >> 16 & 255) / 255f, (color >> 8 & 255) / 255f, (color & 255) / 255f, 1f);
+                ThemeDraw.overhang(g, frame, l.skillX(i), l.skillY(), ThemeDraw.Clip.NONE);
+                g.setColor(1f, 1f, 1f, 1f);
+            } else {
+                ThemeDraw.overhang(g, empty, l.skillX(i), l.skillY(), ThemeDraw.Clip.NONE);
             }
         }
     }

@@ -61,10 +61,10 @@ public final class EffectRenderer {
     /** An effect in this frame. {@code (x, y)}: corner of the icon, 18 px; {@code color}: of its category. */
     private record Shown(EffectPlaces.Entry entry, int x, int y, float fade, int color, boolean rowStart) {}
 
-    /** One square of a texture: an icon of the effect atlas or a frame of the theme (its edge and rivets in grey are tinted). */
-    private record Quad(ResourceLocation texture, float u0, float v0, float u1, float v1, int x, int y, int size, int color, float alpha) {
+    /** A rectangle of a texture: an icon of the effect atlas or a frame of the theme (its edge and rivets in grey are tinted). */
+    private record Quad(ResourceLocation texture, float u0, float v0, float u1, float v1, int x, int y, int width, int height, int color, float alpha) {
         static Quad of(TextureAtlasSprite sprite, int x, int y, int size, int color, float alpha) {
-            return new Quad(sprite.atlasLocation(), sprite.getU0(), sprite.getV0(), sprite.getU1(), sprite.getV1(), x, y, size, color, alpha);
+            return new Quad(sprite.atlasLocation(), sprite.getU0(), sprite.getV0(), sprite.getU1(), sprite.getV1(), x, y, size, size, color, alpha);
         }
     }
 
@@ -141,15 +141,14 @@ public final class EffectRenderer {
         if (right.isEmpty()) {
             return;
         }
-        int inset = EffectBlock.framed() ? Layout.EFFECT_FRAME_INSET : 0;
-        int size = EffectBlock.framed() ? Layout.EFFECT_FRAME : Layout.EFFECT_ICON;
+        int size = EffectBlock.pitch();
         int x0 = Integer.MAX_VALUE;
         int y0 = Integer.MAX_VALUE;
         int x1 = Integer.MIN_VALUE;
         for (Shown effect : right) {
-            x0 = Math.min(x0, effect.x - inset);
-            y0 = Math.min(y0, effect.y - inset);
-            x1 = Math.max(x1, effect.x - inset + size);
+            x0 = Math.min(x0, effect.x - EffectBlock.insetX());
+            y0 = Math.min(y0, effect.y - EffectBlock.insetY());
+            x1 = Math.max(x1, effect.x - EffectBlock.insetX() + size);
         }
         rightBox = new int[]{x0, y0, x1};
     }
@@ -166,25 +165,26 @@ public final class EffectRenderer {
 
     private static void side(EffectBlock block, EffectPlaces places, List<HudState.Effect> effects, long now, List<Shown> shown, List<Text> texts) {
         places.update(effects, block.capacity(), now);
-        int inset = EffectBlock.framed() ? Layout.EFFECT_FRAME_INSET : 0;
+        int insetX = EffectBlock.insetX();
+        int insetY = EffectBlock.insetY();
         // also after a free place the time beside it is not wide
         boolean afterGap = true;
         for (int i = 0; i < places.places().size(); i++) {
             EffectPlaces.Entry entry = places.places().get(i);
             if (entry.active()) {
-                shown.add(place(entry, i, block, inset, now, afterGap || i % block.columns() == 0));
+                shown.add(place(entry, i, block, insetX, insetY, now, afterGap || i % block.columns() == 0));
             }
             afterGap = !entry.active();
         }
         if (places.waiting() > 0) {
             String more = "+" + places.waiting();
             int last = block.capacity() - 1;
-            texts.add(new Text(more, block.x(last) + inset + (Layout.EFFECT_ICON - PixelFont.width(more)) / 2,
-                    block.y(last) + inset + (Layout.EFFECT_ICON - PixelFont.HEIGHT) / 2, ThemeManager.colors().smallText()));
+            texts.add(new Text(more, block.x(last) + insetX + (Layout.EFFECT_ICON - PixelFont.width(more)) / 2,
+                    block.y(last) + insetY + (Layout.EFFECT_ICON - PixelFont.HEIGHT) / 2, ThemeManager.colors().smallText()));
         }
     }
 
-    private static Shown place(EffectPlaces.Entry entry, int place, EffectBlock block, int inset, long now, boolean rowStart) {
+    private static Shown place(EffectPlaces.Entry entry, int place, EffectBlock block, int insetX, int insetY, long now, boolean rowStart) {
         if (entry.lastPlace != place) {
             // slides within a row; a new effect, or one that changes the row, fades in
             boolean sameRow = entry.lastPlace >= 0 && block.y(entry.lastPlace) == block.y(place);
@@ -193,7 +193,7 @@ public final class EffectRenderer {
             entry.lastPlace = place;
         }
         float moved = Math.min(1f, (now - entry.movedAt) / MOVE_MS);
-        return new Shown(entry, block.x(place) + inset + Math.round(entry.slide * (1f - moved)), block.y(place) + inset,
+        return new Shown(entry, block.x(place) + insetX + Math.round(entry.slide * (1f - moved)), block.y(place) + insetY,
                 entry.slide != 0 ? 1f : moved, BeltStyle.effect(entry.effect.effect().value().getCategory()), rowStart);
     }
 
@@ -205,9 +205,21 @@ public final class EffectRenderer {
         if (frame == null) {
             return;
         }
+        // the whole picture, or without decorations only its place
+        boolean all = ThemeManager.decorations();
+        int c0 = all ? 0 : -frame.x();
+        int r0 = all ? 0 : -frame.y();
+        int c1 = all ? frame.width() : c0 + Layout.EFFECT_FRAME;
+        int r1 = all ? frame.height() : r0 + Layout.EFFECT_FRAME;
+        float u0 = (float) c0 / frame.width();
+        float u1 = (float) c1 / frame.width();
+        float v0 = (float) r0 / frame.height();
+        float v1 = (float) r1 / frame.height();
         List<Quad> quads = new ArrayList<>(shown.size());
         for (Shown effect : shown) {
-            quads.add(new Quad(frame.texture(), 0f, 0f, 1f, 1f, effect.x - Layout.EFFECT_FRAME_INSET, effect.y - Layout.EFFECT_FRAME_INSET, Layout.EFFECT_FRAME,
+            int x = effect.x - Layout.EFFECT_FRAME_INSET + frame.x() + c0;
+            int y = effect.y - Layout.EFFECT_FRAME_INSET + frame.y() + r0;
+            quads.add(new Quad(frame.texture(), u0, v0, u1, v1, x, y, c1 - c0, r1 - r0,
                     part == ThemePart.EFFECT_FRAME ? 0xFFFFFF : effect.entry.effect.ambient() ? BeltStyle.paleEffect(effect.color) : effect.color, effect.fade));
         }
         draw(g, quads);
@@ -260,7 +272,7 @@ public final class EffectRenderer {
         boolean wide = !framed && width >= Layout.EFFECT_ICON - 1;
         boolean darker = wide && besideWide;
         // one free pixel (with frames: the frame) between the icon and the outline
-        int y = effect.y + Layout.EFFECT_ICON + (framed ? Layout.EFFECT_FRAME_INSET : 1) + 1;
+        int y = effect.y + Layout.EFFECT_ICON + (framed ? Layout.EFFECT_FRAME_INSET + EffectBlock.frameEdges().down() : 1) + 1;
         texts.add(new Text(time, effect.x + (Layout.EFFECT_ICON - width) / 2, y,
                 opacity(effect) | (darker ? BeltStyle.EFFECT_TIME_DARK_TEXT : ThemeManager.colors().smallText()) & 0xFFFFFF));
         return wide && !darker;
@@ -331,12 +343,11 @@ public final class EffectRenderer {
         Matrix4f m = g.pose().last().pose();
         BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
         for (Quad quad : quads) {
-            int size = quad.size;
             int color = Math.round(Mth.clamp(quad.alpha, 0f, 1f) * 255f) << 24 | quad.color & 0xFFFFFF;
             bb.addVertex(m, quad.x, quad.y, 0f).setUv(quad.u0, quad.v0).setColor(color);
-            bb.addVertex(m, quad.x, quad.y + size, 0f).setUv(quad.u0, quad.v1).setColor(color);
-            bb.addVertex(m, quad.x + size, quad.y + size, 0f).setUv(quad.u1, quad.v1).setColor(color);
-            bb.addVertex(m, quad.x + size, quad.y, 0f).setUv(quad.u1, quad.v0).setColor(color);
+            bb.addVertex(m, quad.x, quad.y + quad.height, 0f).setUv(quad.u0, quad.v1).setColor(color);
+            bb.addVertex(m, quad.x + quad.width, quad.y + quad.height, 0f).setUv(quad.u1, quad.v1).setColor(color);
+            bb.addVertex(m, quad.x + quad.width, quad.y, 0f).setUv(quad.u1, quad.v0).setColor(color);
         }
         BufferUploader.drawWithShader(bb.buildOrThrow());
     }

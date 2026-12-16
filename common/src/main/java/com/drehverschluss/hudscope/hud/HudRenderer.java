@@ -48,6 +48,7 @@ public final class HudRenderer {
 
     private static void draw(GuiGraphics g, Layout l, HudScale scale, HudState s, float partialTick) {
         Minecraft mc = Minecraft.getInstance();
+        CastRenderer.update(s.skills(), partialTick);
         BeltRenderer.belt(g, l, s, partialTick);
         if (!l.creative()) {
             OrbRenderer.render(g, mc.font, l, s);
@@ -59,7 +60,7 @@ public final class HudRenderer {
         BeltRenderer.attackIndicator(g, l);
         BeltRenderer.artifacts(g, l, s.artifacts(), camera, partialTick);
         TemperatureRenderer.render(g, l, s, camera.tickCount);
-        CastRenderer.bar(g, l, s.skills(), partialTick);
+        CastRenderer.bar(g, l);
         List<HudState.Resource> resources = ResourceRenderer.fitting(l, s);
         ResourceRenderer.render(g, l, s, resources);
         EffectRenderer.render(g, scale, s, resources.stream().map(HudState.Resource::effect).collect(Collectors.toSet()));

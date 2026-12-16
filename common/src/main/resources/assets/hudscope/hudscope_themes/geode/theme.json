@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "name": "Geode",
+  "author": "The Floofy Poofy",
+  "scale": 1,
+  "belt": { "x": -23, "y": -6 },
+  "beltFlat": { "x": -23, "y": -6 },
+  "orbFrame": { "x": -20, "y": -4, "right": "mirror" },
+  "groove": { "from": 36, "to": 168 },
+  "colors": {
+    "grooveEmpty": "#1E1020"
+  }
+}
