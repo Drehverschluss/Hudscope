@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0 – Themes
+
+- Themes: a theme changes the look of the HUD (belt, orb frames, slots, frames, cast bar) without changing the layout. Eight are built in: Forge (the look of 0.2.0, unchanged and still the default), Nether Fortress, Archwood, Arcane Purple-Gold, Deepslate with Diamond, Deepslate with Ores, Geode and End. All of them except Forge are made from the HUD designs by The Floofy Poofy.
+- The HUD switches its theme by dimension: Nether Fortress in the Nether and End in the End by default. New config section `theme`: `default`, `byDimension`, `dimensions` (pairs of dimension and theme, also for dimensions of other mods) and `decorations`. The config screen has a button that switches through the loaded themes and a field for the pairs with Tab completion.
+- Themes may have decorations beyond the belt and the orbs (battlements, lanterns, crystals, a crown on the cast bar). They lie behind items, icons and numbers; the item name, the effects and the chat move up or aside only where a decoration needs it. `theme.decorations = false` cuts every graphic to its place.
+- Resource packs can add their own themes in `assets/<namespace>/hudscope_themes/<id>/` with a `theme.json`, or replace single graphics of a built-in theme. Every graphic may be larger than its place (`offsets`). Every file is checked when resources load: a broken file falls back to the theme's fallback with a warning in the log, and an unknown theme shows Forge with a note in the chat.
+- New command `/hudscope themes`: every theme found with its author, the pack it comes from and the warnings of the last resource load.
+- Theme kit for resource pack makers: templates of every graphic with guides, an overview of all parts and the example resource pack "Hudscope Example Theme", in `theme-kit/` of the repository and on the GitHub release. The wiki page "Creating a theme" explains it step by step.
+- Changed: all graphics of the HUD moved to `assets/hudscope/hudscope_themes/forge/`. Resource packs that replaced files in `textures/gui/hud/` or `textures/gui/sprites/hud/` need the new place.
+
 ## 0.2.0 – Cold Sweat
 
 - Cold Sweat support (optional, 2.4.5 or newer). Both orbs show your body temperature in their glass. When you get cold, rime grows at the rim, ice crystals spread with the strength of Cold Sweat's frozen hearts, and at the damage threshold the whole glass frosts over. When you get hot, a glowing rim appears, soot and flickering embers grow inwards, the liquid boils with bigger bubbles, splashes and steam, and at the damage threshold the glass is sooted with glowing cracks.

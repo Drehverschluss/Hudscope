@@ -11,7 +11,7 @@
   <img alt="Client-side" src="https://img.shields.io/badge/Side-Client-8a5cc2">
 </p>
 
-🔮 **One HUD instead of ten.** Hudscope is a client-side NeoForge mod for Minecraft 1.21.1 (Java 21) that replaces the vanilla HUD with one fixed layout inspired by Diablo: a health orb on the left, a mana orb on the right and a belt between them with the hotbar, nine skill slots, armor and level. Mana, spells, cooldowns, roll charges, stamina, class resources and status effects all have their place in that one HUD instead of being spread across the screen by different mods.
+🔮 **One HUD instead of ten.** Hudscope is a client-side NeoForge mod for Minecraft 1.21.1 (Java 21) that replaces the vanilla HUD with one fixed layout inspired by Diablo: a health orb on the left, a mana orb on the right and a belt between them with the hotbar, nine skill slots, armor and level. Mana, spells, cooldowns, roll charges, stamina, class resources and status effects all have their place in that one HUD instead of being spread across the screen by different mods. Eight themes change its look, by dimension if you like, and resource packs can add their own.
 
 I built Hudscope mainly for my modpack [ImmersiveRPG & MineColonies](https://www.curseforge.com/minecraft/modpacks/immersiverpg-minecolonies), but it works in any pack and on its own.
 
@@ -57,7 +57,7 @@ The config screen shows every change on the real HUD at once:
 
 Once per client tick, Hudscope collects the values of the player and of the installed mods into one state; every frame it draws that state in its own HUD layer. The vanilla layers it replaces (hotbar, health, armor, food, air, XP, effects and so on) are wrapped, not removed: with the HUD switched off or in spectator mode, the originals are drawn again. HUD parts of other mods that Hudscope replaces are hidden only while its HUD is on.
 
-The liquid in the orbs is drawn by a small shader in whole GUI pixels. If the shader cannot be loaded, the same picture is drawn without it. The belt, frames and slots are textures at their real size, one texture pixel per GUI pixel.
+The liquid in the orbs is drawn by a small shader in whole GUI pixels. If the shader cannot be loaded, the same picture is drawn without it. The belt, frames and slots come from the active theme: textures at their real size, one texture pixel per GUI pixel. Themes are loaded like any other resource, from the mod and from resource packs, and every file is checked when resources load; what is broken or missing comes from the theme's fallback, at the end from Forge.
 
 Hudscope raises Minecraft's `leftHeight` and `rightHeight`, so the item name, the action bar and displays of other mods that follow these values move above the HUD by themselves. One small optional mixin lifts the chat above the left orb.
 
@@ -66,7 +66,7 @@ Optional mods are only touched from Hudscope's own `compat` classes, which are l
 ## Installation
 
 1. Install NeoForge `21.1.265` or newer for Minecraft `1.21.1`.
-2. Put `hudscope-neoforge-0.2.0+1.21.1.jar` into the `mods` folder of your **client**. A server does not need it.
+2. Put `hudscope-neoforge-0.3.0+1.21.1.jar` into the `mods` folder of your **client**. A server does not need it.
 3. Optional: any of the mods below; Hudscope picks them up automatically.
 
 | Mod | Lowest version | What it adds |
@@ -130,6 +130,17 @@ Good effects on the left, harmful and neutral ones on the right, each with icon,
 
 ![Temperature readout without and with a thermometer](docs/images/temperature-readout.png)
 
+### Themes
+
+![The eight built-in themes](docs/images/themes-overview.png)
+
+- **Eight themes are built in:** Forge (stone and bronze, the default), Nether Fortress, Archwood, Arcane Purple-Gold, Deepslate with Diamond, Deepslate with Ores, Geode and End. A theme changes how the belt, the orb frames, the slots and the frames look; the layout stays the same.
+- **By dimension:** Nether Fortress in the Nether and End in the End by default, any theme for any dimension (also of other mods) in the config. The HUD switches the moment you change dimension.
+- **Decorations** such as battlements, lanterns or crystals may reach beyond the belt and the orbs. They lie behind items, icons and numbers, and the item name and the effects move only where a decoration needs it. Switch them off and every graphic is cut to its place.
+- **Your own themes** come in resource packs (see [Data-driven customization](#data-driven-customization)). `/hudscope themes` lists every theme found, the pack it comes from and the warnings of the last resource load.
+
+![The HUD switches its theme by dimension](docs/images/themes-by-dimension.png)
+
 ### Special cases
 
 - **Riding:** the jump bar appears between skills and hotbar.
@@ -141,6 +152,8 @@ Good effects on the left, harmful and neutral ones on the right, each with icon,
 
 Open the config screen from the mod list, with `/hudscope config` or with the key *Open settings* (*Options → Controls → Hudscope*, not bound by default). In a world, every change shows on the HUD at once. The file is `config/hudscope/client.json`; `/hudscope reload` or F3+T reads it again.
 
+![The theme settings in the config screen](docs/images/config-themes.png)
+
 | Section | Option | Meaning |
 |---|---|---|
 | `hud` | `enabled` | Hudscope replaces the vanilla HUD (default `true`) |
@@ -149,6 +162,10 @@ Open the config screen from the mod list, with `/hudscope config` or with the ke
 | `orbs` | `damageTrail` | Lost health and spent mana stay bright for a moment (default `true`) |
 | `orbs` | `slosh` | The liquid sloshes when values change, when you turn quickly, jump or land (default `true`) |
 | `belt` | `toughnessFull` | Armor toughness at which the shield is completely dark (default `12`) |
+| `theme` | `default` | Theme id, for example `hudscope:geode` (default `hudscope:forge`). A theme that is not loaded shows Forge |
+| `theme` | `byDimension` | In a dimension of `dimensions` the HUD shows its theme (default `true`) |
+| `theme` | `dimensions` | Pairs of dimension and theme (default `minecraft:the_nether` = `hudscope:nether_fortress`, `minecraft:the_end` = `hudscope:end`) |
+| `theme` | `decorations` | Draw the decorations of a theme beyond the belt and the orbs (default `true`) |
 | `xp` | `style` | `MEDALLION` (default) or `BAR` |
 | `xp` | `medallion` | `FILL` (default) or `RING` |
 | `xp` | `divider` | `ENGRAVED` (default) or `BRONZE` |
@@ -191,6 +208,29 @@ Both files are in `config/hudscope/`, so a modpack can ship them as its defaults
 
 **Hiding effects:** `effects.hiddenEffects`, for example `["minecraft:night_vision"]`.
 
+**Your own themes:** a resource pack adds a theme in `assets/<namespace>/hudscope_themes/<id>/`: a `theme.json` and one PNG per graphic, at one texture pixel per GUI pixel. Every graphic you leave out comes from the fallback theme (Forge unless you name another one), and every graphic may be larger than its place for decorations. A pack can also replace single graphics of a built-in theme.
+
+```json
+{
+  "format": 1,
+  "name": "My Theme",
+  "author": "me",
+  "belt": { "x": 0, "y": -8 },
+  "offsets": { "castbar": { "x": -4, "y": -6 } },
+  "groove": { "from": 55, "to": 175 },
+  "colors": { "grooveEmpty": "#10201E" },
+  "fallback": "hudscope:forge"
+}
+```
+
+Every file, size, area that must stay transparent and key is explained on the wiki page [Creating a theme](https://github.com/Drehverschluss/Hudscope/wiki/Creating-a-theme). Templates of every graphic and the example resource pack "Hudscope Example Theme" are in [theme-kit/](theme-kit/).
+
+![The theme of the example resource pack](docs/images/example-theme.png)
+
+`/hudscope themes` shows whether your theme loaded and what is wrong with it; the same lines are in the log:
+
+![/hudscope themes](docs/images/hudscope-themes-command.png)
+
 ## Mod compatibility
 
 - **Spell Engine:** its spell hotbar and cast bar are replaced. Keys and order stay Spell Engine's own. The row turns dark while the keys go to the hotbar (bypass key or sneaking option).
@@ -225,10 +265,13 @@ The project uses the MultiLoader layout: shared code in `common`, loader-specifi
 | `common` → `state` | Collects the values once per tick (`HudState`, `StateCollector`) |
 | `common` → `hud` | Layout, scaling and drawing: `orb` (liquid, shader and fallback), `belt`, `effect` |
 | `common` → `compat` | Optional integrations, one package per mod, only used when the mod is installed |
+| `common` → `theme` | Loading and checking the themes (`ThemeManager`), the list of all graphics (`ThemePart`) |
 | `common` → `config`, `screen` | JSON config and config screen |
 | `common` → `mixin` | The optional chat mixin |
 | `neoforge` | Entry points, HUD layers, commands, the NeoForge side of the platform services |
 | `buildSrc` | Shared Gradle setup of the modules |
+| `common/src/main/resources/assets/hudscope/hudscope_themes/` | The eight built-in themes |
+| `theme-kit/` | Templates and the example resource pack for theme makers (not in the jar) |
 
 ## Development
 
@@ -251,13 +294,15 @@ Requires Java 21.
 4. `/hudscope config`: switch on the example effects and try positions, frame and time.
 5. GUI scale 2, 3 and 4, a small window, riding, creative and spectator mode.
 6. With Cold Sweat: `/temp set @s -120`, `-60`, `0`, `60` and `120` for ice and heat in the orbs, frames and belt; a thermometer in the hotbar for the numbers in the readout.
-7. Turn the HUD off in the config: the vanilla HUD and the displays of the other mods are back.
-8. `runServer`: the server starts, Hudscope does nothing there.
+7. Switch through the themes in the config screen, go to the Nether and the End, and run `/hudscope themes`; with the example resource pack from `theme-kit/` its theme loads without warnings.
+8. Turn the HUD off in the config: the vanilla HUD and the displays of the other mods are back.
+9. `runServer`: the server starts, Hudscope does nothing there.
 
 ## License and credits
 
 MIT, see [LICENSE](LICENSE). Details on all mods Hudscope works with are in [CREDITS.md](CREDITS.md).
 
+- Theme designs: The Floofy Poofy designed the looks the themes are based on and allowed me to use them.
 - The look is inspired by the HUD of the Diablo games. Hudscope is not affiliated with Blizzard Entertainment, uses no graphics, fonts or logos of these games, and all trademarks belong to their owners.
 - The roll arrows and the key cap are drawn at runtime from the textures of the installed [Combat Roll](https://www.curseforge.com/minecraft/mc-mods/combat-roll) by Daedelus (GPL-3.0). They are not part of Hudscope.
 - The temperature icons are drawn at runtime from the textures of the installed [Cold Sweat](https://www.curseforge.com/minecraft/mc-mods/cold-sweat) by iMikul, chubbymomo and skinnymomo (GPL-3). They are not part of Hudscope.

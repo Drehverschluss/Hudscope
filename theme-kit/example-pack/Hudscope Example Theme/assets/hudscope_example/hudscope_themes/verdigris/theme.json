@@ -1,0 +1,46 @@
+{
+  "format": 1,
+  "name": "Verdigris (Example)",
+  "author": "Drehverschluss",
+  "belt": {
+    "x": 0,
+    "y": -8
+  },
+  "beltFlat": {
+    "x": 0,
+    "y": -8
+  },
+  "orbFrame": {
+    "x": 0,
+    "y": -6,
+    "right": "mirror"
+  },
+  "offsets": {
+    "castbar": {
+      "x": -4,
+      "y": -6
+    },
+    "xp_divider_engraved": {
+      "x": 0,
+      "y": -2
+    },
+    "armor_shield": {
+      "x": 0,
+      "y": -4
+    },
+    "armor_shield_tough": {
+      "x": 0,
+      "y": -4
+    }
+  },
+  "groove": {
+    "from": 55,
+    "to": 175
+  },
+  "colors": {
+    "grooveEmpty": "#10201E",
+    "keyText": "#CFE8DC",
+    "effectLevelText": "#9FF5D8"
+  },
+  "fallback": "hudscope:forge"
+}

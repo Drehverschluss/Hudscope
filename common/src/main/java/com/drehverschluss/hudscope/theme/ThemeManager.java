@@ -44,7 +44,9 @@ import net.minecraft.server.packs.resources.ResourceManager;
  * the angles of its {@code groove}. A graphic that fails is replaced by the one of the {@code fallback} theme ("Forge" if it names none),
  * with one warning in the log; a missing one too, without a warning. Graphics drawn on top of each other ({@link ThemePart#GROUPS})
  * must have the same size and offset, else the whole group comes from the fallback theme. A graphic that covers what the code draws in
- * its box ({@link ThemePart#contentArea}) only gets a warning. Overlays (Cold Sweat) always come from the theme of their canvas.
+ * its box ({@link ThemePart#contentArea}) only gets a warning. Overlays (Cold Sweat) always come from the theme of their canvas, and only
+ * from the same resource pack as the canvas picture (a pack that replaces only the belt of a theme gets no frost on it). Missing colours
+ * come from the fallback theme like the graphics.
  * The warnings of the last load are kept per theme for {@code /hudscope themes} ({@link #report}).
  * <p>
  * <b>Which:</b> {@code theme.default}, or with {@code theme.byDimension} the theme of the current dimension in {@code theme.dimensions}.
@@ -246,7 +248,8 @@ public final class ThemeManager {
         String right;
         float grooveFrom = Theme.FORGE_GROOVE_FROM;
         float grooveTo = Theme.FORGE_GROOVE_TO;
-        ThemeColors colors = ThemeColors.FORGE;
+        /** The colours the theme.json sets, null where it sets none ({@link ThemeColors#resolve}). */
+        Integer[] colors = ThemeColors.read(null, new ArrayList<>());
         ResourceLocation fallback;
         final Map<ThemePart, Graphic> own = new EnumMap<>(ThemePart.class);
         final Map<ThemePart, Graphic> overlays = new EnumMap<>(ThemePart.class);
@@ -385,9 +388,9 @@ public final class ThemeManager {
         }
         raw.name = string(json, "name", raw.id.getPath(), problems);
         raw.author = string(json, "author", "", problems);
-        raw.belt = offset(json, "belt", null, problems);
-        raw.beltFlat = json.has("beltFlat") ? offset(json, "beltFlat", raw.belt, problems) : null;
-        raw.orbFrame = offset(json, "orbFrame", null, problems);
+        raw.belt = offset(json, "belt", null, problems, XY);
+        raw.beltFlat = json.has("beltFlat") ? offset(json, "beltFlat", raw.belt, problems, XY) : null;
+        raw.orbFrame = offset(json, "orbFrame", null, problems, XY_RIGHT);
         if (json.has("orbFrame") && json.get("orbFrame").isJsonObject() && json.getAsJsonObject("orbFrame").has("right")) {
             String right = string(json.getAsJsonObject("orbFrame"), "right", "mirror", problems);
             raw.right = right.equals("mirror") ? null : right.endsWith(".png") ? right.substring(0, right.length() - 4) : right;
@@ -403,6 +406,9 @@ public final class ThemeManager {
             JsonElement groove = json.get("groove");
             Double from = groove.isJsonObject() ? number(groove.getAsJsonObject().get("from")) : null;
             Double to = groove.isJsonObject() ? number(groove.getAsJsonObject().get("to")) : null;
+            if (groove.isJsonObject()) {
+                unknownKeys("groove", groove.getAsJsonObject(), List.of("from", "to"), problems);
+            }
             if (from == null || to == null || from < 0 || to > 180 || from >= to) {
                 problems.add("\"groove\": " + groove + " needs \"from\" and \"to\" in degrees, 0 <= from < to <= 180; using 55 to 175");
             } else {
@@ -442,7 +448,7 @@ public final class ThemeManager {
             } else if (part.kind() == ThemePart.Kind.CANVAS) {
                 problems.add("\"offsets\" has \"" + key + "\": belt, flat belt and orb frame take their offset from \"belt\", \"beltFlat\" and \"orbFrame\"; ignored");
             } else {
-                int[] offset = offset(object, key, null, problems);
+                int[] offset = offset(object, key, null, problems, XY);
                 if (offset != null) {
                     raw.offsets.put(part, offset);
                 }
@@ -475,11 +481,27 @@ public final class ThemeManager {
         return otherwise;
     }
 
+    private static final List<String> XY = List.of("x", "y");
+    private static final List<String> XY_RIGHT = List.of("x", "y", "right");
+
+    /** A warning for keys of an object in the theme.json that Hudscope does not know (typing errors); the theme loads anyway. */
+    private static void unknownKeys(String where, JsonObject object, List<String> known, List<String> problems) {
+        Set<String> unknown = new LinkedHashSet<>(object.keySet());
+        known.forEach(unknown::remove);
+        unknown.remove("_comment");
+        if (!unknown.isEmpty()) {
+            problems.add("\"" + where + "\" has unknown keys " + unknown + " (known: " + String.join(", ", known) + ")");
+        }
+    }
+
     /** {@code { "x": -4, "y": -6 }}: where the picture starts, from the corner of the place (0 or less). */
-    private static int[] offset(JsonObject json, String key, int[] otherwise, List<String> problems) {
+    private static int[] offset(JsonObject json, String key, int[] otherwise, List<String> problems, List<String> known) {
         JsonElement e = json.get(key);
         if (e == null) {
             return otherwise;
+        }
+        if (e.isJsonObject()) {
+            unknownKeys(key, e.getAsJsonObject(), known, problems);
         }
         Integer x = e.isJsonObject() ? integer(e.getAsJsonObject().get("x")) : null;
         Integer y = e.isJsonObject() ? integer(e.getAsJsonObject().get("y")) : null;
@@ -499,6 +521,11 @@ public final class ThemeManager {
                 if (g != null) {
                     raw.own.put(part, g);
                 }
+            }
+        }
+        for (ThemePart part : raw.offsets.keySet()) {
+            if (manager.getResource(raw.location(part.file())).isEmpty()) {
+                warn(raw.id, "theme.json: \"offsets\" has \"" + part.file() + "\", but the theme has no " + part.file() + ".png; that offset is not used");
             }
         }
         for (ThemePart part : ThemePart.values()) {
@@ -577,10 +604,15 @@ public final class ThemeManager {
         }
     }
 
+    /**
+     * An overlay of a canvas; null if it is missing or comes from another resource pack than the canvas picture (a pack that replaces
+     * only the canvas of a theme: the overlays of the theme do not fit it), both quietly, or if it is broken (warning).
+     */
     private static Graphic overlay(ResourceManager manager, Raw raw, ThemePart part, String file, Graphic canvas) {
         ResourceLocation location = raw.location(file);
         Optional<Resource> resource = manager.getResource(location);
-        if (resource.isEmpty()) {
+        Optional<Resource> canvasResource = manager.getResource(canvas.texture());
+        if (resource.isEmpty() || canvasResource.isEmpty() || !resource.get().sourcePackId().equals(canvasResource.get().sourcePackId())) {
             return null;
         }
         try (InputStream in = resource.get().open(); NativeImage image = NativeImage.read(in)) {
@@ -732,8 +764,28 @@ public final class ThemeManager {
         }
         Graphic frame = parts.get(ThemePart.ORB_FRAME);
         Raw frameOwner = frame != null ? raws.get(frame.theme()) : raw;
+        List<Integer[]> colors = new ArrayList<>();
+        for (Raw r : chain(raw, raws)) {
+            colors.add(r.colors);
+        }
         return new Theme(raw.id, raw.name, raw.author, parts, overlays, frameOwner.rightFrame, frameOwner.rightOverlays, frameOwner.grooveFrom,
-                frameOwner.grooveTo, raw.colors);
+                frameOwner.grooveTo, ThemeColors.resolve(colors));
+    }
+
+    /** The theme, its fallback, the fallback of that ..., "Forge" at the end (unknown fallbacks and circles go to "Forge", as in {@link #find}). */
+    private static List<Raw> chain(Raw raw, Map<ResourceLocation, Raw> raws) {
+        List<Raw> chain = new ArrayList<>();
+        Set<ResourceLocation> visited = new HashSet<>();
+        Raw current = raw;
+        while (current != null && visited.add(current.id)) {
+            chain.add(current);
+            if (current.id.equals(FORGE)) {
+                break;
+            }
+            ResourceLocation next = current.fallback != null ? current.fallback : FORGE;
+            current = raws.containsKey(next) && !visited.contains(next) ? raws.get(next) : raws.get(FORGE);
+        }
+        return chain;
     }
 
     /**

@@ -4,9 +4,16 @@
 
 Hudscope by Drehverschluss, licensed under the [MIT License](LICENSE). The license text is also in the root of the mod jar.
 
+## Theme designs
+
+Theme designs: The Floofy Poofy designed the looks the themes are based on and allowed me to use them.
+
+The themes Nether Fortress, Archwood, Arcane Purple-Gold, Deepslate with Diamond, Deepslate with Ores, Geode and End are made from these designs: I brought the belts and orb frames to Hudscope's layout at one texture pixel per GUI pixel and made the parts the designs did not have (slots, frames, shield, medallion, cast bar, dividers) and the Cold Sweat overlays in their colors and shapes. For Archwood, The Floofy Poofy also drew a sheet of parts; the selection frame, the wreath of the level medallion and the cast bar come from it.
+
 ## Assets
 
-- The textures of the HUD (orb frame, belt, slots, shield, medallion, cast bar, effect frame, the frost, icicles, soot and glow on the frames and the belt) and the mod logo were made for Hudscope. The frame and magnifying glass of the logo are the same as in the logos of my mods Perilscope, Gearscope, Packscope and Statscope, so they belong together.
+- The textures of the theme Forge (orb frame, belt, slots, shield, medallion, cast bar, effect frame, the frost, icicles, soot and glow on the frames and the belt) and the mod logo were made for Hudscope. The frame and magnifying glass of the logo are the same as in the logos of my mods Perilscope, Gearscope, Packscope and Statscope, so they belong together.
+- The theme kit in `theme-kit/` (templates and the example resource pack "Hudscope Example Theme") is made from the theme Forge and is under the MIT license like the rest of the repository.
 - The small numbers and key names are drawn with a pixel font in Hudscope's own code.
 - Hudscope ships no textures, fonts, sounds or other files of other mods, resource packs or games. Icons of spells, effects and items come from the game and the installed mods at runtime.
 

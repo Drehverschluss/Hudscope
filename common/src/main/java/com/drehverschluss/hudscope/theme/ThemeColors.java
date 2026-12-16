@@ -9,7 +9,7 @@ import java.util.Locale;
 /**
  * The colours of the code that belong to the look of a theme (ARGB). Colours with a meaning (skill origin, good and bad effects, the
  * liquids, XP, temperature) are the same in every theme. Keys in the {@code theme.json} ({@code "colors"}): {@code "#RRGGBB"} or
- * {@code "#AARRGGBB"}; a missing key keeps the value of the theme "Forge".
+ * {@code "#AARRGGBB"}; a missing key takes the value of the fallback theme (and its fallback ...), at the end the one of "Forge".
  *
  * @param grooveEmpty        empty groove around the orbs
  * @param armorText          number in the armor shield
@@ -38,18 +38,18 @@ public record ThemeColors(int grooveEmpty, int armorText, int levelText, int lev
     }
 
     /**
-     * Reads the {@code "colors"} object; missing keys keep the Forge value.
+     * Reads the {@code "colors"} object: one value per key in the order of {@link #KEYS}, null where the theme sets none.
      *
      * @param problems gets one line per wrong or unknown key
      */
-    static ThemeColors read(JsonElement element, List<String> problems) {
-        int[] v = FORGE.values();
+    static Integer[] read(JsonElement element, List<String> problems) {
+        Integer[] v = new Integer[KEYS.size()];
         if (element == null) {
-            return FORGE;
+            return v;
         }
         if (!element.isJsonObject()) {
             problems.add("\"colors\" is not an object");
-            return FORGE;
+            return v;
         }
         JsonObject object = element.getAsJsonObject();
         List<String> unknown = new ArrayList<>(object.keySet());
@@ -68,6 +68,23 @@ public record ThemeColors(int grooveEmpty, int armorText, int levelText, int lev
         }
         if (!unknown.isEmpty()) {
             problems.add("unknown colours " + unknown);
+        }
+        return v;
+    }
+
+    /**
+     * The colours of a theme: for each key the first value set along {@code chain} (the theme, its fallback, ...), else the one of
+     * {@link #FORGE}.
+     */
+    static ThemeColors resolve(List<Integer[]> chain) {
+        int[] v = FORGE.values();
+        for (int i = 0; i < v.length; i++) {
+            for (Integer[] set : chain) {
+                if (set[i] != null) {
+                    v[i] = set[i];
+                    break;
+                }
+            }
         }
         return new ThemeColors(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10]);
     }
