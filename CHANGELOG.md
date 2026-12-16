@@ -7,7 +7,7 @@
 - Themes may have decorations beyond the belt and the orbs (battlements, lanterns, crystals, a crown on the cast bar). They lie behind items, icons and numbers; the item name, the effects and the chat move up or aside only where a decoration needs it. `theme.decorations = false` cuts every graphic to its place.
 - Resource packs can add their own themes in `assets/<namespace>/hudscope_themes/<id>/` with a `theme.json`, or replace single graphics of a built-in theme. Every graphic may be larger than its place (`offsets`). Every file is checked when resources load: a broken file falls back to the theme's fallback with a warning in the log, and an unknown theme shows Forge with a note in the chat.
 - New command `/hudscope themes`: every theme found with its author, the pack it comes from and the warnings of the last resource load.
-- Theme kit for resource pack makers: templates of every graphic with guides, an overview of all parts and the example resource pack "Hudscope Example Theme", in `theme-kit/` of the repository and on the GitHub release. The wiki page "Creating a theme" explains it step by step.
+- Theme kit for resource pack makers: templates of every graphic with guides, an overview of all parts and the example resource pack "Hudscope Example Theme", in `theme-kit/` of the repository. The wiki page "Creating a theme" explains it step by step.
 - Changed: all graphics of the HUD moved to `assets/hudscope/hudscope_themes/forge/`. Resource packs that replaced files in `textures/gui/hud/` or `textures/gui/sprites/hud/` need the new place.
 
 ## 0.2.0 – Cold Sweat
