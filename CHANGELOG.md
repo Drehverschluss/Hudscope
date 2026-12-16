@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 (unreleased)
+
+- Theme pictures may have a higher resolution. A file `<picture>.png.mcmeta` next to the picture says how many picture pixels make one GUI pixel: `{ "hudscope": { "scale": 4 } }` (1 to 8). Sizes, offsets and every check stay in GUI pixels, so an HD picture is exactly scale times as large as its 1:1 version. HD pictures are drawn smoothly scaled down with mipmaps and stay sharp at every usual GUI scale; pictures with scale 1 are drawn exactly as before.
+- The `scale` of a `theme.json` is now allowed (1 to 8) and is the default scale for the pictures of that theme from the same resource pack. Before, any value other than 1 made the theme invalid.
+- An orb frame may cover parts of its groove with ornaments on purpose: `"grooveCovered": [[from, to], ...]` in its `.png.mcmeta`, in degrees like `groove`. The check leaves these ranges out, and the hunger and stamina bars run on under the ornament.
+- The glass and the groove of an orb frame are checked by whole GUI pixels, the way the liquid is drawn. For pictures with scale 1 nothing changes.
+- New messages for broken scales (a picture whose size is no whole multiple of its scale, a scale outside 1 to 8, a `.png.mcmeta` that cannot be read, a scaled ring or fill of the level medallion, unknown keys in the `.png.mcmeta`), and `/hudscope themes` lists the pictures with a higher resolution of each theme.
+- Cold Sweat overlays may have a scale of their own; they must match their canvas in GUI pixels.
+
 ## 0.3.1 – Cold Sweat readout
 
 - Fixed: the frame of Cold Sweat's temperature readout above the belt (flames when it is hot around you, icicles when it is cold) was drawn behind the body icon and sat 2 pixels off. It is now in front of the icon and in the same place as in Cold Sweat's own HUD.
