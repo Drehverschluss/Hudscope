@@ -74,18 +74,17 @@ public final class EffectRenderer {
     private record Bar(int x, int y, int width, int color, int opacity) {}
 
     /**
-     * What the effects of the right side covered in the last frame, in HUD pixels: left edge, top, right edge; null: nothing. For
-     * other displays in the lower right corner that have to move up (Cold Sweat's food effects).
+     * What the effects of each side covered in the last frame, in HUD pixels: left edge, top, right edge; null: nothing. For other
+     * displays in the lower right corner that have to move up (Cold Sweat's food effects).
      */
-    private static volatile int[] rightBox;
+    private static volatile int[][] boxes = new int[2][];
 
-    public static int[] rightBox() {
-        return rightBox;
+    public static int[][] boxes() {
+        return boxes;
     }
 
     /** @param elsewhere effects that are shown as class resources in this frame */
-    public static void render(GuiGraphics g, HudScale scale, HudState s, Set<Holder<MobEffect>> elsewhere) {
-        rightBox = null;
+    public static void render(GuiGraphics g, Layout l, HudScale scale, HudState s, Set<Holder<MobEffect>> elsewhere) {
         Object current = Minecraft.getInstance().getConnection();
         if (current != connection) {
             connection = current;
@@ -100,11 +99,10 @@ public final class EffectRenderer {
         long now = Util.getMillis();
         List<Shown> shown = new ArrayList<>();
         List<Text> texts = new ArrayList<>();
-        side(EffectBlock.of(true, scale), samples ? SAMPLE_LEFT : LEFT, effects(s, true, elsewhere), now, shown, texts);
+        side(EffectBlock.of(true, scale, l), samples ? SAMPLE_LEFT : LEFT, effects(s, true, elsewhere), now, shown, texts);
         int leftCount = shown.size();
-        EffectBlock rightBlock = EffectBlock.of(false, scale);
-        side(rightBlock, samples ? SAMPLE_RIGHT : RIGHT, effects(s, false, elsewhere), now, shown, texts);
-        box(shown.subList(leftCount, shown.size()));
+        side(EffectBlock.of(false, scale, l), samples ? SAMPLE_RIGHT : RIGHT, effects(s, false, elsewhere), now, shown, texts);
+        boxes = new int[][] {box(shown.subList(0, leftCount)), box(shown.subList(leftCount, shown.size()))};
         if (shown.isEmpty()) {
             return;
         }
@@ -138,20 +136,20 @@ public final class EffectRenderer {
         });
     }
 
-    private static void box(List<Shown> right) {
-        if (right.isEmpty()) {
-            return;
+    private static int[] box(List<Shown> side) {
+        if (side.isEmpty()) {
+            return null;
         }
         int size = EffectBlock.pitch();
         int x0 = Integer.MAX_VALUE;
         int y0 = Integer.MAX_VALUE;
         int x1 = Integer.MIN_VALUE;
-        for (Shown effect : right) {
+        for (Shown effect : side) {
             x0 = Math.min(x0, effect.x - EffectBlock.insetX());
             y0 = Math.min(y0, effect.y - EffectBlock.insetY());
             x1 = Math.max(x1, effect.x - EffectBlock.insetX() + size);
         }
-        rightBox = new int[]{x0, y0, x1};
+        return new int[]{x0, y0, x1};
     }
 
     private static List<HudState.Effect> effects(HudState s, boolean left, Set<Holder<MobEffect>> elsewhere) {
@@ -164,7 +162,12 @@ public final class EffectRenderer {
         return effects;
     }
 
+    /** @param block null: the block is hidden in the layout */
     private static void side(EffectBlock block, EffectPlaces places, List<HudState.Effect> effects, long now, List<Shown> shown, List<Text> texts) {
+        if (block == null) {
+            places.clear();
+            return;
+        }
         places.update(effects, block.capacity(), now);
         int insetX = EffectBlock.insetX();
         int insetY = EffectBlock.insetY();

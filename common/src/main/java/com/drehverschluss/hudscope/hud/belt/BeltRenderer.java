@@ -80,7 +80,8 @@ public final class BeltRenderer {
             Graphic corners = ThemeManager.part(ThemePart.HOTBAR_SOCKET_CORNERS);
             forEachItem(l, s, (stack, x, y, seed) -> ThemeDraw.overhang(g, corners, x - Layout.SOCKET_MARGIN, y - Layout.SOCKET_MARGIN, all));
         }
-        if (!l.creative()) {
+        // a shield or medallion that is not attached to the belt draws its overhang with its place (badges)
+        if (l.shieldShown() && l.shieldOnBelt()) {
             ThemeDraw.overhang(g, ThemeManager.part(ThemePart.ARMOR_SHIELD), l.shieldX(), l.shieldY(), all);
             int dark = toughnessRows(s.toughness(), HudscopeConfig.toughnessFull());
             if (dark > 0) {
@@ -88,9 +89,13 @@ public final class BeltRenderer {
                 ThemeDraw.overhang(g, ThemeManager.part(ThemePart.ARMOR_SHIELD_TOUGH), l.shieldX(), l.shieldY(),
                         new ThemeDraw.Clip(all.x0(), skip == 0 ? all.y0() : skip, all.x1(), all.y1()));
             }
+        }
+        if (l.medallionShown() && l.medallionOnBelt()) {
             ThemeDraw.overhang(g, ThemeManager.part(ThemePart.LEVEL_MEDALLION), l.medallionX(), l.medallionY(), all);
         }
-        CastRenderer.overhang(g, l);
+        if (l.castbarOnBelt()) {
+            CastRenderer.overhang(g, l);
+        }
         blend();
         // ImmediatelyFast would draw these together with the places of the same graphics, in front of the icons
         g.flush();
@@ -124,26 +129,56 @@ public final class BeltRenderer {
 
     // ------------------------------------------------------------------------------------------------ badges
 
-    /** Armor shield with toughness and number, level medallion with number (not in creative). */
+    /**
+     * Armor shield with toughness and number, level medallion with number (not in creative, each unless hidden). Attached to the belt they
+     * draw their places here (the overhang came right after the belt); detached they draw overhang and place in one piece.
+     */
     public static void badges(GuiGraphics g, Font font, Layout l, HudState s) {
         blend();
-        ThemeDraw.blit(g, ThemeManager.part(ThemePart.ARMOR_SHIELD), l.shieldX(), l.shieldY());
         int dark = toughnessRows(s.toughness(), HudscopeConfig.toughnessFull());
-        if (dark > 0) {
+        if (l.shieldShown()) {
+            Graphic shield = ThemeManager.part(ThemePart.ARMOR_SHIELD);
+            Graphic tough = ThemeManager.part(ThemePart.ARMOR_SHIELD_TOUGH);
             int skip = Layout.SHIELD_HEIGHT - dark;
-            ThemeDraw.blitRows(g, ThemeManager.part(ThemePart.ARMOR_SHIELD_TOUGH), l.shieldX(), l.shieldY(), skip, dark);
+            if (l.shieldOnBelt()) {
+                ThemeDraw.blit(g, shield, l.shieldX(), l.shieldY());
+                if (dark > 0) {
+                    ThemeDraw.blitRows(g, tough, l.shieldX(), l.shieldY(), skip, dark);
+                }
+            } else {
+                ThemeDraw.Clip all = whole(shield);
+                ThemeDraw.canvas(g, shield, l.shieldX(), l.shieldY(), all, 0, shield != null ? shield.height() : 0);
+                if (dark > 0) {
+                    ThemeDraw.canvas(g, tough, l.shieldX(), l.shieldY(), new ThemeDraw.Clip(all.x0(), skip == 0 ? all.y0() : skip, all.x1(), all.y1()), 0,
+                            tough != null ? tough.height() : 0);
+                }
+            }
         }
-        ThemeDraw.blit(g, ThemeManager.part(ThemePart.LEVEL_MEDALLION), l.medallionX(), l.medallionY());
+        if (l.medallionShown()) {
+            Graphic medallion = ThemeManager.part(ThemePart.LEVEL_MEDALLION);
+            if (l.medallionOnBelt()) {
+                ThemeDraw.blit(g, medallion, l.medallionX(), l.medallionY());
+            } else {
+                ThemeDraw.canvas(g, medallion, l.medallionX(), l.medallionY(), whole(medallion), 0, medallion != null ? medallion.height() : 0);
+            }
+        }
         RenderSystem.disableBlend();
-        if (XpRenderer.inMedallion()) {
+        if (l.medallionShown() && XpRenderer.inMedallion()) {
             XpRenderer.medallion(g, l, s);
         }
 
-        Texts.outlined(g, font, String.valueOf(s.armor()), l.shieldX() + Layout.SHIELD_WIDTH / 2, l.shieldY() + Layout.SHIELD_TEXT_Y, ThemeManager.colors().armorText());
+        if (l.shieldShown()) {
+            Texts.outlined(g, font, String.valueOf(s.armor()), l.shieldX() + Layout.SHIELD_WIDTH / 2, l.shieldY() + Layout.SHIELD_TEXT_Y,
+                    ThemeManager.colors().armorText());
+        }
         // vanilla hides the level together with the XP bar on a mount that can jump; the medallion keeps both
-        if (XpRenderer.inMedallion() || !s.vehicle().jumpShown()) {
+        if (l.medallionShown() && (XpRenderer.inMedallion() || !s.vehicle().jumpShown())) {
             level(g, font, l, s.xpLevel());
         }
+    }
+
+    private static ThemeDraw.Clip whole(Graphic graphic) {
+        return ThemeDraw.whole(graphic);
     }
 
     private static void level(GuiGraphics g, Font font, Layout l, int level) {
@@ -259,14 +294,21 @@ public final class BeltRenderer {
 
     // ------------------------------------------------------------------------------------------------ artifacts
 
-    /** Distance from the middle to the artifacts or the attack indicator left of the cast bar, {@code Integer.MAX_VALUE}: nothing there. */
-    public static int roomLeft(Layout l, List<ItemStack> artifacts) {
+    /**
+     * What is drawn in the place of the artifacts (artifacts, or the attack indicator on their third place) from its left to its right
+     * edge, for the room of a message on the line of the cast bar; null: nothing there.
+     */
+    public static int[] artifactsSpan(Layout l, List<ItemStack> artifacts) {
         boolean rolls = hasRolls();
         int places = l.artifactPlaces(hotbarAttackIndicator(), rolls);
         if (places < Layout.ARTIFACTS) {
-            return l.cx() - l.attackX(rolls) - Layout.ATTACK_SIZE;
+            int right = l.attackX(rolls) + Layout.ATTACK_SIZE;
+            return new int[] {l.artifactsShown() && !artifacts.isEmpty() ? l.artifactX(0) : l.attackX(rolls), right};
         }
-        return artifacts.isEmpty() ? Integer.MAX_VALUE : l.cx() - l.artifactX(Math.min(artifacts.size(), places) - 1) - Layout.ARTIFACT_SIZE;
+        if (artifacts.isEmpty() || !l.artifactsShown()) {
+            return null;
+        }
+        return new int[] {l.artifactX(0), l.artifactX(Math.min(artifacts.size(), places) - 1) + Layout.ARTIFACT_SIZE};
     }
 
     /**
@@ -274,6 +316,9 @@ public final class BeltRenderer {
      * More than there are places: the last place counts the others.
      */
     public static void artifacts(GuiGraphics g, Layout l, List<ItemStack> artifacts, Player player, float partialTick) {
+        if (!l.artifactsShown()) {
+            return;
+        }
         int places = l.artifactPlaces(hotbarAttackIndicator(), hasRolls());
         int shown = artifacts.size() > places ? places - 1 : artifacts.size();
         for (int i = 0; i < shown; i++) {

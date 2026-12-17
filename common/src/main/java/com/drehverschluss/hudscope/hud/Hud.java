@@ -63,10 +63,19 @@ public final class Hud {
         return state != null ? state.skills().rowVisible() : HudSources.skills() != SkillSource.NONE;
     }
 
-    /** Value for {@code Gui.leftHeight/rightHeight} while active, so the item name and the action bar sit above the HUD. */
+    /**
+     * Value for {@code Gui.leftHeight/rightHeight} while active, so the item name and the action bar sit above the HUD; 0 if no part of the
+     * HUD is where vanilla draws them (the vanilla height stays).
+     */
     public static int textHeight() {
+        HudScale scale = HudScale.current();
+        return layout(scale).textHeight(scale);
+    }
+
+    /** The layout of this moment outside the drawing of the HUD (texts, chat). */
+    static Layout layout(HudScale scale) {
         Minecraft mc = Minecraft.getInstance();
         boolean creative = mc.gameMode != null && !mc.gameMode.canHurtPlayer();
-        return Layout.of(0, 0, skillRow(), creative).textHeight(HudScale.current());
+        return Layout.of(scale.width(), scale.height(), skillRow(), creative);
     }
 }

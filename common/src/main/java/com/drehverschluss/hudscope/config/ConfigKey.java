@@ -71,6 +71,11 @@ public abstract class ConfigKey<T> {
      */
     public abstract Checked<T> read(JsonElement element);
 
+    /** Written to the file only when it differs from the default (the layout: only what the player moved). */
+    public boolean sparse() {
+        return false;
+    }
+
     /** The value as text, for log lines. */
     public String show(T value) {
         return String.valueOf(value);
@@ -439,6 +444,119 @@ public abstract class ConfigKey<T> {
         @Override
         public String show(Map<ResourceLocation, ResourceLocation> value) {
             return "{" + String.join(", ", value.entrySet().stream().map(e -> e.getKey() + " = " + e.getValue()).toList()) + "}";
+        }
+    }
+
+    /**
+     * Where a part of the HUD is ({@code layout.<part>}, phase 21): {@code {}} or missing is the default layout; {@code "x"}, {@code "y"}
+     * the deviation from the default place (attached) or, with {@code "anchor"}, the offset from that screen anchor (detached);
+     * {@code "hidden": true} for parts that may be hidden. Written only when it differs from the default ({@link #sparse}).
+     */
+    public static final class PlacementKey extends ConfigKey<com.drehverschluss.hudscope.layout.Placement> {
+        private static final List<String> KNOWN = List.of("anchor", "x", "y", "hidden");
+        private final boolean hideable;
+
+        public PlacementKey(String section, String name, boolean hideable, String... comment) {
+            super(section, name, com.drehverschluss.hudscope.layout.Placement.DEFAULT, comment);
+            this.hideable = hideable;
+        }
+
+        @Override
+        public boolean sparse() {
+            return true;
+        }
+
+        @Override
+        public String defaultAndRange() {
+            return hideable ? "Default {} (on its place); anchor, x, y, hidden." : "Default {} (on its place); anchor, x, y.";
+        }
+
+        @Override
+        public JsonElement toJson(com.drehverschluss.hudscope.layout.Placement value) {
+            JsonObject object = new JsonObject();
+            if (value.anchor() != null) {
+                object.addProperty("anchor", value.anchor().name());
+            }
+            if (value.x() != 0 || value.anchor() != null) {
+                object.addProperty("x", value.x());
+            }
+            if (value.y() != 0 || value.anchor() != null) {
+                object.addProperty("y", value.y());
+            }
+            if (value.hidden()) {
+                object.addProperty("hidden", true);
+            }
+            return object;
+        }
+
+        @Override
+        public Checked<com.drehverschluss.hudscope.layout.Placement> read(JsonElement element) {
+            if (element == null || !element.isJsonObject()) {
+                return wrongType(element, "a place ({\"x\": 0, \"y\": 0} or {\"anchor\": \"BOTTOM_LEFT\", \"x\": 4, \"y\": 0})");
+            }
+            JsonObject object = element.getAsJsonObject();
+            List<String> problems = new ArrayList<>();
+            for (String key : object.keySet()) {
+                if (!KNOWN.contains(key) && !key.equals(ConfigSpec.COMMENT)) {
+                    problems.add("unknown entry \"" + key + "\" removed (known: " + String.join(", ", KNOWN) + ")");
+                }
+            }
+            com.drehverschluss.hudscope.layout.HudAnchor anchor = null;
+            if (object.has("anchor")) {
+                JsonPrimitive p = primitive(object.get("anchor"));
+                String text = p != null && p.isString() ? p.getAsString().trim().toUpperCase(java.util.Locale.ROOT) : "";
+                for (com.drehverschluss.hudscope.layout.HudAnchor a : com.drehverschluss.hudscope.layout.HudAnchor.values()) {
+                    if (a.name().equals(text)) {
+                        anchor = a;
+                    }
+                }
+                if (anchor == null) {
+                    problems.add("anchor " + object.get("anchor") + " is none of " + Arrays.toString(com.drehverschluss.hudscope.layout.HudAnchor.values())
+                            + ", using the place on its parent");
+                }
+            }
+            int x = whole(object, "x", problems);
+            int y = whole(object, "y", problems);
+            if (anchor == null && object.has("anchor")) {
+                x = 0;
+                y = 0;
+            }
+            boolean hidden = false;
+            if (object.has("hidden")) {
+                JsonPrimitive p = primitive(object.get("hidden"));
+                if (p == null || !p.isBoolean()) {
+                    problems.add("hidden = " + object.get("hidden") + " is not true or false, using false");
+                } else if (p.getAsBoolean() && !hideable) {
+                    problems.add("this part cannot be hidden, hidden removed");
+                } else {
+                    hidden = p.getAsBoolean();
+                }
+            }
+            com.drehverschluss.hudscope.layout.Placement value = new com.drehverschluss.hudscope.layout.Placement(anchor, x, y, hidden);
+            return problems.isEmpty() ? Checked.ok(value) : Checked.warn(value, dotted() + ": " + String.join("; ", problems));
+        }
+
+        /** A whole number of GUI pixels (at most 10000 either way); else 0 with a problem. */
+        private static int whole(JsonObject object, String key, List<String> problems) {
+            if (!object.has(key)) {
+                return 0;
+            }
+            JsonPrimitive p = primitive(object.get(key));
+            if (p == null || !p.isNumber()) {
+                problems.add(key + " = " + object.get(key) + " is not a whole number, using 0");
+                return 0;
+            }
+            double v = p.getAsDouble();
+            if (v != Math.rint(v) || Math.abs(v) > 10000) {
+                problems.add(key + " = " + object.get(key) + " is not a whole number of pixels (-10000 to 10000), using 0");
+                return 0;
+            }
+            return (int) v;
+        }
+
+        @Override
+        public String show(com.drehverschluss.hudscope.layout.Placement value) {
+            return toJson(value).toString();
         }
     }
 

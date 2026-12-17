@@ -1,14 +1,15 @@
 package com.drehverschluss.hudscope.hud;
 
+import com.drehverschluss.hudscope.layout.HudLayout;
 import com.mojang.blaze3d.platform.Window;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.util.Mth;
 
 /**
- * The GUI scale the HUD is drawn with. Normally the one of the game. If the GUI is narrower than {@link #MIN_WIDTH}
- * (for example 1366 x 768 with GUI scale 3 = 455), the HUD does not fit and is drawn as if the GUI scale were one step
- * smaller, if needed more steps: the pose is scaled by {@code hud / gui} around the screen origin and the {@link Layout}
+ * The GUI scale the HUD is drawn with. Normally the one of the game. If the GUI is narrower than the belt with everything attached to it
+ * ({@link HudLayout#groupWidth()}, {@link #MIN_WIDTH} in the default layout; for example 1366 x 768 with GUI scale 3 = 455), the HUD does
+ * not fit and is drawn as if the GUI scale were one step smaller, if needed more steps. Detached parts are only kept on the screen: the pose is scaled by {@code hud / gui} around the screen origin and the {@link Layout}
  * gets the GUI size of the smaller scale, computed like vanilla does. So every HUD pixel stays a whole number of screen
  * pixels on the screen pixel grid, and the HUD stays at the middle of the bottom edge.
  *
@@ -18,7 +19,7 @@ import net.minecraft.util.Mth;
  * @param height screen height in HUD pixels
  */
 public record HudScale(double gui, double hud, int width, int height) {
-    /** The HUD is 470 wide (orb frames from cx - 235 to cx + 234), plus 2 px on both sides. */
+    /** In the default layout the HUD is 470 wide (orb frames from cx - 235 to cx + 234), plus 2 px on both sides. */
     public static final int MIN_WIDTH = 474;
 
     public static HudScale current() {
@@ -29,7 +30,8 @@ public record HudScale(double gui, double hud, int width, int height) {
     /** @param screenWidth screen size in screen pixels */
     public static HudScale of(int screenWidth, int screenHeight, double gui) {
         double hud = gui;
-        while (hud > 1 && Mth.ceil(screenWidth / hud) < MIN_WIDTH) {
+        int min = HudLayout.groupWidth();
+        while (hud > 1 && Mth.ceil(screenWidth / hud) < min) {
             // the next smaller whole number (also from a fractional scale some mods allow)
             hud = Math.max(1, Math.ceil(hud) - 1);
         }

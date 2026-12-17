@@ -1,6 +1,8 @@
 package com.drehverschluss.hudscope.config;
 
 import com.drehverschluss.hudscope.Constants;
+import com.drehverschluss.hudscope.layout.HudPart;
+import com.drehverschluss.hudscope.layout.Placement;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.resources.ResourceLocation;
@@ -52,6 +54,36 @@ public final class HudscopeConfig {
             "true: the decorations of a theme around the belt and the orbs (battlements, lanterns) are drawn; the item name, the effects and the",
             "chat move up where a crown needs it. false: everything outside the belt (332 x 67) and the orb frames (81 x 81) is cut off.");
 
+    public static final String LAYOUT_SECTION = "layout";
+    public static final ConfigKey.PlacementKey LAYOUT_BELT = new ConfigKey.PlacementKey(LAYOUT_SECTION, HudPart.BELT.key(), false,
+            "The belt with hotbar, offhand, skill row and XP; everything attached to it moves along.");
+    public static final ConfigKey.PlacementKey LAYOUT_LEFT_ORB = new ConfigKey.PlacementKey(LAYOUT_SECTION, HudPart.LEFT_ORB.key(), false,
+            "The health orb with its groove. Attached to the lower left corner of the belt.");
+    public static final ConfigKey.PlacementKey LAYOUT_RIGHT_ORB = new ConfigKey.PlacementKey(LAYOUT_SECTION, HudPart.RIGHT_ORB.key(), false,
+            "The mana (or hunger) orb with its groove. Attached to the lower right corner of the belt.");
+    public static final ConfigKey.PlacementKey LAYOUT_SHIELD = new ConfigKey.PlacementKey(LAYOUT_SECTION, HudPart.SHIELD.key(), true,
+            "The armor shield. Attached to the lower left corner of the belt.");
+    public static final ConfigKey.PlacementKey LAYOUT_MEDALLION = new ConfigKey.PlacementKey(LAYOUT_SECTION, HudPart.MEDALLION.key(), true,
+            "The level medallion. Attached to the upper left corner of the belt.");
+    public static final ConfigKey.PlacementKey LAYOUT_CAST_BAR = new ConfigKey.PlacementKey(LAYOUT_SECTION, HudPart.CAST_BAR.key(), false,
+            "The cast bar of Spell Engine with its messages above it. Attached to the middle of the upper edge of the belt.");
+    public static final ConfigKey.PlacementKey LAYOUT_ARTIFACTS = new ConfigKey.PlacementKey(LAYOUT_SECTION, HudPart.ARTIFACTS.key(), true,
+            "The artifacts on cooldown (and the attack indicator if it has to leave the belt). Attached to the lower left corner of the cast bar.");
+    public static final ConfigKey.PlacementKey LAYOUT_CLASS_RESOURCES = new ConfigKey.PlacementKey(LAYOUT_SECTION, HudPart.CLASS_RESOURCES.key(), true,
+            "The class resources. Attached to the lower right corner of the cast bar; detached at most 5, the others go to the effects.");
+    public static final ConfigKey.PlacementKey LAYOUT_TEMPERATURE = new ConfigKey.PlacementKey(LAYOUT_SECTION, HudPart.TEMPERATURE.key(), true,
+            "The temperature readout of Cold Sweat. Attached to the lower left corner of the artifacts (above the shield with the flat belt).");
+    public static final ConfigKey.PlacementKey LAYOUT_GOOD_EFFECTS = new ConfigKey.PlacementKey(LAYOUT_SECTION, HudPart.GOOD_EFFECTS.key(), true,
+            "The good effects. Attached: where effects.goodPosition puts them, moved by x and y. With an anchor they are free (FREE).");
+    public static final ConfigKey.PlacementKey LAYOUT_BAD_EFFECTS = new ConfigKey.PlacementKey(LAYOUT_SECTION, HudPart.BAD_EFFECTS.key(), true,
+            "The harmful effects, the same with effects.badPosition.");
+    private static final java.util.Map<HudPart, ConfigKey.PlacementKey> PLACEMENTS = java.util.Map.ofEntries(java.util.Map.entry(HudPart.BELT, LAYOUT_BELT),
+            java.util.Map.entry(HudPart.LEFT_ORB, LAYOUT_LEFT_ORB), java.util.Map.entry(HudPart.RIGHT_ORB, LAYOUT_RIGHT_ORB),
+            java.util.Map.entry(HudPart.SHIELD, LAYOUT_SHIELD), java.util.Map.entry(HudPart.MEDALLION, LAYOUT_MEDALLION),
+            java.util.Map.entry(HudPart.CAST_BAR, LAYOUT_CAST_BAR), java.util.Map.entry(HudPart.ARTIFACTS, LAYOUT_ARTIFACTS),
+            java.util.Map.entry(HudPart.CLASS_RESOURCES, LAYOUT_CLASS_RESOURCES), java.util.Map.entry(HudPart.TEMPERATURE, LAYOUT_TEMPERATURE),
+            java.util.Map.entry(HudPart.GOOD_EFFECTS, LAYOUT_GOOD_EFFECTS), java.util.Map.entry(HudPart.BAD_EFFECTS, LAYOUT_BAD_EFFECTS));
+
     public static final String XP_SECTION = "xp";
     public static final ConfigKey.Choice<XpStyle> XP_STYLE = new ConfigKey.Choice<>(XP_SECTION, "style", XpStyle.MEDALLION,
             "MEDALLION: the level medallion shows the progress to the next level, with a thin divider between the skill slots and the hotbar.",
@@ -78,11 +110,12 @@ public final class HudscopeConfig {
     public static final ConfigKey.Choice<EffectPosition> GOOD_EFFECTS_POSITION = new ConfigKey.Choice<>(EFFECTS_SECTION, "goodPosition",
             EffectPosition.BESIDE_ORB,
             "Where the effects of the left side (good ones) are. ABOVE_ORB: above the health orb. BESIDE_ORB: to the left of it; if the",
-            "screen is too narrow, above it. SCREEN_CORNER: in the upper left corner of the screen.");
+            "screen is too narrow, above it. SCREEN_CORNER: in the upper left corner of the screen. FREE: where layout.goodEffects puts",
+            "them (the layout editor sets this).");
     public static final ConfigKey.Choice<EffectPosition> BAD_EFFECTS_POSITION = new ConfigKey.Choice<>(EFFECTS_SECTION, "badPosition",
             EffectPosition.BESIDE_ORB,
             "The same for the effects of the right side (harmful ones): above the mana orb, to the right of it, or in the upper right",
-            "corner of the screen (beside or below the minimap of JourneyMap if it is there).");
+            "corner of the screen (beside or below the minimap of JourneyMap if it is there). FREE: where layout.badEffects puts them.");
     public static final ConfigKey.Choice<EffectFrame> EFFECT_FRAME = new ConfigKey.Choice<>(EFFECTS_SECTION, "frame", EffectFrame.COLORED,
             "NONE: only the icons. COLORED: a frame around every effect, green for good, red for harmful and grey for neutral ones.");
     public static final ConfigKey.Choice<EffectTime> EFFECT_TIME = new ConfigKey.Choice<>(EFFECTS_SECTION, "time", EffectTime.BAR,
@@ -134,6 +167,12 @@ public final class HudscopeConfig {
                     new ConfigSpec.Section(ORBS_SECTION, "The health and mana orbs and their grooves."),
                     new ConfigSpec.Section(BELT_SECTION, "The belt between the orbs."),
                     new ConfigSpec.Section(THEME_SECTION, "The look of the HUD (themes)."),
+                    new ConfigSpec.Section(LAYOUT_SECTION, "Where the parts of the HUD are. Empty: the default layout. Only parts that were moved are listed:",
+                            "attached to their part with \"x\" and \"y\" as the distance from their default place, e.g. {\"x\": 0, \"y\": -20};",
+                            "or detached with \"anchor\" (TOP_LEFT, TOP_CENTER, TOP_RIGHT, CENTER_LEFT, CENTER, CENTER_RIGHT, BOTTOM_LEFT,",
+                            "BOTTOM_CENTER, BOTTOM_RIGHT) and \"x\", \"y\" from that edge of the screen, e.g. {\"anchor\": \"BOTTOM_LEFT\", \"x\": 4, \"y\": 0}.",
+                            "GUI pixels; positive x moves right, positive y down. \"hidden\": true hides a part that may be hidden.",
+                            "A part is always kept on the screen. The layout editor (planned) writes this section for you."),
                     new ConfigSpec.Section(XP_SECTION, "The experience: progress to the next level."),
                     new ConfigSpec.Section(SKILLS_SECTION, "The skill slots in the belt (only with Spell Engine)."),
                     new ConfigSpec.Section(EFFECTS_SECTION, "The status effects: good ones left, harmful ones right."),
@@ -141,7 +180,8 @@ public final class HudscopeConfig {
                     new ConfigSpec.Section(CHAT_SECTION, "The chat."),
                     new ConfigSpec.Section(LAYERS_SECTION, "HUD layers of other mods.")),
             List.of(ENABLED, SHOW_NUMBERS, LOW_HEALTH_PULSE, DAMAGE_TRAIL, SLOSH, TOUGHNESS_FULL, THEME_DEFAULT, THEME_BY_DIMENSION, THEME_DIMENSIONS,
-                    THEME_DECORATIONS, XP_STYLE, XP_MEDALLION, XP_DIVIDER,
+                    THEME_DECORATIONS, LAYOUT_BELT, LAYOUT_LEFT_ORB, LAYOUT_RIGHT_ORB, LAYOUT_SHIELD, LAYOUT_MEDALLION,
+                    LAYOUT_CAST_BAR, LAYOUT_ARTIFACTS, LAYOUT_CLASS_RESOURCES, LAYOUT_TEMPERATURE, LAYOUT_GOOD_EFFECTS, LAYOUT_BAD_EFFECTS, XP_STYLE, XP_MEDALLION, XP_DIVIDER,
                     SHOW_KEYS, SHOW_COOLDOWN_NUMBERS,
                     GOOD_EFFECTS_POSITION, BAD_EFFECTS_POSITION, EFFECT_FRAME, EFFECT_TIME, MAX_EFFECT_ROWS, NEUTRAL_EFFECTS_SIDE, SHOW_HIDDEN_EFFECTS,
                     HIDDEN_EFFECTS, TEMPERATURE_ENABLED, TEMPERATURE_ORB_EFFECTS, TEMPERATURE_BELT_EFFECTS, TEMPERATURE_INDICATOR, CHAT_LIFT, HIDDEN_LAYERS));
@@ -221,12 +261,28 @@ public final class HudscopeConfig {
         return values.get(MAX_EFFECT_ROWS);
     }
 
+    /** Where the good effects are: FREE while {@code layout.goodEffects} has an anchor of its own, else the setting (FREE without one: BESIDE_ORB). */
     public static EffectPosition goodEffectsPosition() {
-        return values.get(GOOD_EFFECTS_POSITION);
+        return effectPosition(values, GOOD_EFFECTS_POSITION, HudPart.GOOD_EFFECTS);
     }
 
     public static EffectPosition badEffectsPosition() {
-        return values.get(BAD_EFFECTS_POSITION);
+        return effectPosition(values, BAD_EFFECTS_POSITION, HudPart.BAD_EFFECTS);
+    }
+
+    /** The position the settings {@code v} give for a block: a detached block is FREE, else the option (FREE alone means BESIDE_ORB). */
+    public static EffectPosition effectPosition(ConfigValues v, ConfigKey.Choice<EffectPosition> key, HudPart part) {
+        if (!v.get(PLACEMENTS.get(part)).attached()) {
+            return EffectPosition.FREE;
+        }
+        EffectPosition position = v.get(key);
+        return position == EffectPosition.FREE ? EffectPosition.BESIDE_ORB : position;
+    }
+
+    /** The layout key of the block whose position option this is; null for other keys. */
+    public static ConfigKey.PlacementKey effectsLayoutKey(ConfigKey<?> positionKey) {
+        return positionKey == GOOD_EFFECTS_POSITION ? PLACEMENTS.get(HudPart.GOOD_EFFECTS)
+                : positionKey == BAD_EFFECTS_POSITION ? PLACEMENTS.get(HudPart.BAD_EFFECTS) : null;
     }
 
     public static EffectFrame effectFrame() {
@@ -268,6 +324,11 @@ public final class HudscopeConfig {
 
     public static ChatLiftMode chatLift() {
         return values.get(CHAT_LIFT);
+    }
+
+    /** Where the player put this part of the HUD ({@link Placement#DEFAULT}: the default layout). */
+    public static Placement placement(HudPart part) {
+        return values.get(PLACEMENTS.get(part));
     }
 
     public static List<ResourceLocation> hiddenLayers() {

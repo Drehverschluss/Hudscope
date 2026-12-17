@@ -2,9 +2,13 @@ package com.drehverschluss.hudscope.hud;
 
 import com.drehverschluss.hudscope.config.HudscopeConfig;
 import com.drehverschluss.hudscope.hud.effect.EffectRenderer;
+import com.drehverschluss.hudscope.layout.HudLayout;
+import com.drehverschluss.hudscope.layout.HudPart;
 import com.drehverschluss.hudscope.state.HudState;
 import com.drehverschluss.hudscope.state.StateCollector;
 import com.mojang.blaze3d.systems.RenderSystem;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -46,13 +50,15 @@ public final class TemperatureRenderer {
     /** Where Cold Sweat draws its food effects: 10 px from the lower right corner, 76 wide. */
     private static final int FOOD_MARGIN = 10;
     private static final int FOOD_WIDTH = 76;
+    /** Height of a row of food effects, for what lies under them. */
+    private static final int FOOD_ROW = 10;
 
     private TemperatureRenderer() {}
 
     /** The readout is drawn in this frame (Cold Sweat shows its icons only to a player who can be hurt, in creative only the world gauge). */
     public static boolean shown(HudState s) {
         HudState.Temperature t = s.temperature();
-        if (!t.present() || !HudscopeConfig.temperatureIndicator()) {
+        if (!t.present() || !HudscopeConfig.temperatureIndicator() || !HudLayout.shown(HudPart.TEMPERATURE)) {
             return false;
         }
         if (s.creativeLayout()) {
@@ -184,8 +190,9 @@ public final class TemperatureRenderer {
     // ------------------------------------------------------------------------------------------------ Cold Sweat's food effects
 
     /**
-     * How many GUI pixels Cold Sweat's food effects (lower right corner) have to move up so they are not under the right orb or the
-     * effects beside it; 0: they are free.
+     * How many GUI pixels Cold Sweat's food effects (lower right corner) have to move up so they are not on a shown part of the HUD below
+     * them (the right orb with the decorations at its outer side, the effects as they were drawn, a moved or detached part) or on what is
+     * right above that; 0: they are free. Their row is taken as {@link #FOOD_ROW} high.
      */
     public static int foodLift(int guiWidth, int guiHeight) {
         HudState s = StateCollector.latest();
@@ -197,20 +204,37 @@ public final class TemperatureRenderer {
         double toGui = scale.hud() / scale.gui();
         int left = guiWidth - FOOD_MARGIN - FOOD_WIDTH;
         int right = guiWidth - FOOD_MARGIN;
-        int top = guiHeight;
-        if (!l.creative()) {
-            int orbLeft = (int) Math.floor((l.rightOrbX() - Layout.ORB_UP / 2) * toGui);
-            // with the decorations at the outer side of the frame and its crown
-            int orbRight = (int) Math.ceil((l.rightOrbX() + Layout.ORB_UP / 2 + 1 + l.orb().left()) * toGui);
-            if (right > orbLeft && left < orbRight) {
-                top = Math.min(top, guiHeight - scale.toGui(Layout.ORB_UP + l.orb().up()));
+        // x0, top, x1, bottom in GUI pixels
+        List<double[]> below = new ArrayList<>();
+        // of the parts at their standard places only the right orb and the effects drawn beside it count, as before the layout could be
+        // changed, so the food effects stay where they were in the standard layout
+        for (PartBoxes.Box b : PartBoxes.of(l, scale, s, !l.creative(), false, false)) {
+            if (b.y1() > scale.height() / 2 && (!b.standard() || b.unit() == HudPart.RIGHT_ORB)) {
+                below.add(new double[] {Math.floor(b.x0() * toGui), guiHeight - scale.toGui(scale.height() - b.y0()), Math.ceil(b.x1() * toGui),
+                        guiHeight - scale.toGui(scale.height() - b.y1())});
             }
         }
-        int[] box = EffectRenderer.rightBox();
-        if (box != null && right > box[0] * toGui && left < box[2] * toGui) {
-            top = Math.min(top, (int) Math.floor(box[1] * toGui));
+        int[][] drawn = EffectRenderer.boxes();
+        for (int i = 0; i < drawn.length; i++) {
+            int[] box = drawn[i];
+            if (box != null && (i == 1 || !PartBoxes.standard(l.parts(), HudPart.GOOD_EFFECTS))) {
+                below.add(new double[] {box[0] * toGui, Math.floor(box[1] * toGui), box[2] * toGui, guiHeight});
+            }
         }
         int bottom = guiHeight - FOOD_MARGIN;
+        int top = guiHeight;
+        // up over what is under them, then over what is under them there
+        boolean moved = true;
+        while (moved) {
+            moved = false;
+            int rowBottom = top >= guiHeight ? bottom : top - FOOD_GAP;
+            for (double[] b : below) {
+                if (right > b[0] && left < b[2] && b[1] < rowBottom + FOOD_GAP && b[3] > rowBottom - FOOD_ROW && b[1] < top) {
+                    top = (int) b[1];
+                    moved = true;
+                }
+            }
+        }
         return top >= guiHeight ? 0 : Math.max(0, bottom - (top - FOOD_GAP));
     }
 

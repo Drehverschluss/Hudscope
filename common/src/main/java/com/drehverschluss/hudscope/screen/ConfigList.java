@@ -2,7 +2,10 @@ package com.drehverschluss.hudscope.screen;
 
 import com.drehverschluss.hudscope.config.ConfigKey;
 import com.drehverschluss.hudscope.config.ConfigSpec;
+import com.drehverschluss.hudscope.config.ConfigValues;
+import com.drehverschluss.hudscope.config.EffectPosition;
 import com.drehverschluss.hudscope.config.HudscopeConfig;
+import com.drehverschluss.hudscope.layout.HudPart;
 import com.drehverschluss.hudscope.platform.ClientServices;
 import com.drehverschluss.hudscope.theme.ThemeManager;
 import java.util.ArrayList;
@@ -46,6 +49,10 @@ final class ConfigList extends ContainerObjectSelectionList<ConfigList.Row> {
         super(minecraft, width, height, y, ROW_HEIGHT);
         setX(x);
         for (ConfigSpec.Section section : HudscopeConfig.SPEC.sections()) {
+            if (section.name().equals(HudscopeConfig.LAYOUT_SECTION)) {
+                // the layout has an editor of its own (phase 22); "Defaults" resets it with the rest
+                continue;
+            }
             addEntry(new Heading(ConfigTexts.section(section)));
             HudscopeConfig.SPEC.keysOf(section.name()).forEach(this::addSetting);
         }
@@ -99,8 +106,34 @@ final class ConfigList extends ContainerObjectSelectionList<ConfigList.Row> {
     }
 
     private <E extends Enum<E>> CycleButton<E> choice(ConfigKey.Choice<E> key, Component name) {
+        ConfigKey.PlacementKey block = HudscopeConfig.effectsLayoutKey(key);
+        if (block != null) {
+            @SuppressWarnings("unchecked")
+            CycleButton<E> effects = (CycleButton<E>) effectPosition((ConfigKey.Choice<EffectPosition>) key, block, name);
+            return effects;
+        }
         return CycleButton.<E>builder(ConfigTexts::choice).withValues(key.allowed()).withInitialValue(HudscopeConfig.get(key)).displayOnlyValue()
                 .create(0, 0, WIDGET_WIDTH, WIDGET_HEIGHT, name, (button, value) -> set(key, value));
+    }
+
+    /**
+     * Position of an effect block: "Free (editor)" only while the block has a place of its own in the layout (only the editor detaches
+     * it); another value attaches it again where that value puts it.
+     */
+    private CycleButton<EffectPosition> effectPosition(ConfigKey.Choice<EffectPosition> key, ConfigKey.PlacementKey block, Component name) {
+        EffectPosition current = HudscopeConfig.effectPosition(HudscopeConfig.values(), key, HudPart.byKey(block.name()));
+        List<EffectPosition> values = new ArrayList<>(key.allowed());
+        if (current != EffectPosition.FREE) {
+            values.remove(EffectPosition.FREE);
+        }
+        return CycleButton.<EffectPosition>builder(ConfigTexts::choice).withValues(values).withInitialValue(current).displayOnlyValue()
+                .create(0, 0, WIDGET_WIDTH, WIDGET_HEIGHT, name, (button, value) -> {
+                    ConfigValues next = HudscopeConfig.values().with(key, value);
+                    if (value != EffectPosition.FREE) {
+                        next = next.with(block, next.get(block).attach());
+                    }
+                    HudscopeConfig.preview(next);
+                });
     }
 
     /** The loaded themes by their name, "Forge" first; an id of the file that is not loaded stays selectable. */

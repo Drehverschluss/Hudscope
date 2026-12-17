@@ -1,5 +1,7 @@
 package com.drehverschluss.hudscope.hud;
 
+import com.drehverschluss.hudscope.layout.HudLayout;
+import com.drehverschluss.hudscope.layout.HudPart;
 import com.drehverschluss.hudscope.theme.Graphic;
 import com.drehverschluss.hudscope.theme.ThemeManager;
 import com.drehverschluss.hudscope.theme.ThemePart;
@@ -8,13 +10,15 @@ import net.minecraft.util.Mth;
 /**
  * All measures of the HUD (layout variant A, measurement list {@code Hudscope-Grafik-Massliste.md}, belt 67 px high since
  * phase 7.6) in HUD pixels (= GUI pixels unless {@link HudScale} draws the HUD smaller), in one place. Reference
- * point: {@code cx} = middle of the screen (half the width), {@code h} = bottom edge; "up" values count from the bottom
- * edge. A new {@code Layout} is made every frame, so window size and GUI scale changes apply at once.
+ * point: {@code cx} = middle of the belt, {@code h} = its bottom edge; "up" values count from there. In the default layout
+ * that is the middle of the screen and its bottom edge. Since phase 21 the belt, the orbs, the shield and the medallion are
+ * placed by the anchor tree of {@link HudLayout} (the player may move them); everything in the belt moves with it. A new
+ * {@code Layout} is made every frame, so window size, GUI scale and config changes apply at once.
  * <p>
  * The HUD is 470 wide (cx - 235 to cx + 234). Everything below the skill row is in the same place with and without it.
  *
- * @param cx       middle of the screen
- * @param h        bottom edge of the screen
+ * @param cx       middle of the belt
+ * @param h        bottom edge of the belt
  * @param skillRow the belt has the skill row (Spell Engine); false: flat belt without it
  * @param creative creative layout: belt only (no orbs, no XP, no armor, no level)
  * @param belt     how far the decorations of the belt of the theme reach beyond its box (none with {@code theme.decorations = false})
@@ -22,8 +26,10 @@ import net.minecraft.util.Mth;
  * @param crown    how far the belt and everything in its fixed places (skill frames, divider, selection, shield, medallion) reach above
  *                 the upper edge of the belt
  * @param castbar  how far the frame of the cast bar reaches beyond its place
+ * @param parts    the places of the movable parts
  */
-public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.Edges belt, Graphic.Edges orb, int crown, Graphic.Edges castbar) {
+public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.Edges belt, Graphic.Edges orb, int crown, Graphic.Edges castbar,
+        HudLayout parts) {
     // ---- orbs (orb_frame.png 81 x 81): the centre of an orb is the middle of the pixel (cx - 195, h - 41) on the left and
     // (cx + 194, h - 41) on the right (mirrored around cx). Radii from there to pixel centres: liquid r < 27.5 (diameter
     // 55), glass rim 27.5-29.5, bronze ring 29.5-31.5, groove 31.5-35.5 on the outer half from 55 to 175 degrees, outer
@@ -32,6 +38,8 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
     public static final int ORB_LEFT_X = -195;
     public static final int ORB_RIGHT_X = 194;
     public static final int ORB_CENTER_UP = 41;
+    /** The middle of an orb in its 81 x 81 box (frame box). */
+    public static final int ORB_CENTER = 40;
     /** Top of the orb frames. */
     public static final int ORB_UP = 81;
     /** Left end of the left orb without the spikes and claws. */
@@ -163,6 +171,12 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
     public static final int RESOURCE_TEXT_WIDTH = 9;
     /** Free pixels between two resources. */
     public static final int RESOURCE_GAP = 2;
+    /** Their place next to the cast bar, up to the right column. */
+    public static final int RESOURCES_WIDTH = RIGHT_COLUMN_END - RESOURCE_X;
+    /** Detached from the cast bar: at most this many, the others go to the effects; the place is wide enough for them with 18 px icons. */
+    public static final int RESOURCES_DETACHED = 5;
+    public static final int RESOURCES_DETACHED_WIDTH = RESOURCES_DETACHED * (Layout.EFFECT_ICON + 1 + RESOURCE_TEXT_GAP + RESOURCE_TEXT_WIDTH)
+            + (RESOURCES_DETACHED - 1) * RESOURCE_GAP;
 
     // ---- artifacts on cooldown (items 16 x 16): three places left of the cast bar, over the left end of the skill row and right of
     // the shield (which rises above the flat belt). Same lower edge as the class resources.
@@ -170,6 +184,8 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
     public static final int ARTIFACT_PITCH = 18;
     public static final int ARTIFACTS = 3;
     public static final int ARTIFACT_SIZE = 16;
+    /** Their place: three items. */
+    public static final int ARTIFACTS_WIDTH = (ARTIFACTS - 1) * ARTIFACT_PITCH + ARTIFACT_SIZE;
 
     // ---- temperature readout (Cold Sweat, hud.TemperatureRenderer): left of the artifacts, its right edge 2 px before them, as high
     // as an item. With the flat belt the shield is there, so it stands above the shield.
@@ -221,16 +237,21 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
     public static final int RAISED_TEXT_PITCH = 12;
     private static final int TEXT_HEIGHT = 8;
 
+    /** @param width screen width in HUD pixels; @param height its height */
     public static Layout of(int width, int height, boolean skillRow, boolean creative) {
-        return new Layout(width / 2, height, skillRow, creative, ThemeManager.beltEdges(skillRow), ThemeManager.orbEdges(), crown(skillRow, creative),
-                ThemeManager.edges(ThemePart.CASTBAR));
+        Graphic.Edges castbar = ThemeManager.edges(ThemePart.CASTBAR);
+        HudLayout parts = HudLayout.of(width, height, skillRow, sideShift(castbar.left()), sideShift(castbar.right()));
+        HudLayout.Rect belt = parts.place(HudPart.BELT);
+        return new Layout(belt.x() + BELT_WIDTH / 2, belt.bottom(), skillRow, creative, ThemeManager.beltEdges(skillRow), ThemeManager.orbEdges(),
+                crown(parts, skillRow, creative), castbar, parts);
     }
 
     /**
      * How far the belt reaches above its upper edge: its own crown, and what the graphics in its fixed places have above it (the shield
-     * rises above the flat belt anyway). These places never move; only the texts above the belt do.
+     * rises above the flat belt anyway). Shield and medallion count while they are shown and attached to the belt, where they are; only
+     * the texts above the belt move for the crown.
      */
-    private static int crown(boolean skillRow, boolean creative) {
+    private static int crown(HudLayout parts, boolean skillRow, boolean creative) {
         int belt = skillRow ? BELT_HEIGHT : BELT_HEIGHT_FLAT;
         int crown = ThemeManager.beltEdges(skillRow).up();
         if (skillRow) {
@@ -244,11 +265,25 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
         crown = Math.max(crown, above(ThemePart.HOTBAR_SELECTION, SELECTION_UP, belt));
         crown = Math.max(crown, above(ThemePart.HOTBAR_SOCKET_CORNERS, HOTBAR_UP, belt));
         if (!creative) {
-            crown = Math.max(crown, above(ThemePart.ARMOR_SHIELD, SHIELD_UP, belt));
-            crown = Math.max(crown, above(ThemePart.ARMOR_SHIELD_TOUGH, SHIELD_UP, belt));
-            crown = Math.max(crown, above(ThemePart.LEVEL_MEDALLION, skillRow ? MEDALLION_UP : MEDALLION_UP_FLAT, belt));
+            HudLayout.Rect bottom = parts.place(HudPart.BELT);
+            if (counts(parts, HudPart.SHIELD)) {
+                int up = bottom.bottom() - parts.place(HudPart.SHIELD).y();
+                crown = Math.max(crown, above(ThemePart.ARMOR_SHIELD, up, belt));
+                crown = Math.max(crown, above(ThemePart.ARMOR_SHIELD_TOUGH, up, belt));
+            }
+            if (counts(parts, HudPart.MEDALLION)) {
+                crown = Math.max(crown, above(ThemePart.LEVEL_MEDALLION, bottom.bottom() - parts.place(HudPart.MEDALLION).y(), belt));
+            }
         }
         return crown;
+    }
+
+    /**
+     * A part counts for the crown of the belt while it is shown and at its default place on it. Moved, it counts for the texts on its own,
+     * if it is where vanilla draws them ({@link #textHeight}).
+     */
+    private static boolean counts(HudLayout parts, HudPart part) {
+        return HudLayout.shown(part) && HudLayout.inBeltGroup(part) && parts.atDefault(part);
     }
 
     /** How far a graphic whose place begins {@code up} pixels above the bottom edge reaches above a belt this high. */
@@ -267,12 +302,19 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
     public static final int MAX_SIDE_SHIFT = 20;
 
     /**
-     * What of the belt canvas is drawn, in coordinates of its box: everything with decorations, else only the box (332 x 67, flat 44); in
-     * creative (no orbs) the ends that are otherwise under the orbs are cut off at the width of the box, the crown stays.
+     * What of the belt canvas is drawn, in coordinates of its box: everything with decorations, else only the box (332 x 67, flat 44). An
+     * end of the belt that is not under its orb (creative, or the orb is not at its default place on the belt) is cut off at the width of
+     * the box, the crown stays.
      */
     public ThemeDraw.Clip beltClip() {
         ThemeDraw.Clip clip = ThemeManager.decorations() ? ThemeDraw.Clip.NONE : ThemeDraw.Clip.box(BELT_WIDTH, beltHeight());
-        return creative ? clip.and(new ThemeDraw.Clip(0, ThemeDraw.Clip.NONE.y0(), BELT_WIDTH, ThemeDraw.Clip.NONE.y1())) : clip;
+        boolean left = creative || !parts.atDefault(HudPart.LEFT_ORB);
+        boolean right = creative || !parts.atDefault(HudPart.RIGHT_ORB);
+        if (!left && !right) {
+            return clip;
+        }
+        return clip.and(new ThemeDraw.Clip(left ? 0 : ThemeDraw.Clip.NONE.x0(), ThemeDraw.Clip.NONE.y0(), right ? BELT_WIDTH : ThemeDraw.Clip.NONE.x1(),
+                ThemeDraw.Clip.NONE.y1()));
     }
 
     /** What of an orb frame canvas is drawn: everything with decorations, else only its 81 x 81 box. */
@@ -290,17 +332,6 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
         return Math.max(EFFECTS_BOTTOM_UP, ORB_UP + ThemeManager.orbEdges().up() + 1);
     }
 
-    /**
-     * How far the effects beside the orbs move outwards, away from the decorations at the outer side of the frames: as far as they reach,
-     * but only while one pixel stays free at the edge of the screen; the rest may overlap (the effects are in front).
-     *
-     * @param width screen width in HUD pixels
-     * @param end   outer end of the block from the middle without the shift ({@link #EFFECTS_BESIDE_END} with blocks of 72)
-     */
-    public static int besideShift(int width, int end) {
-        return Math.max(0, Math.min(ThemeManager.orbEdges().left(), width / 2 - 1 - end));
-    }
-
     public int beltHeight() {
         return skillRow ? BELT_HEIGHT : BELT_HEIGHT_FLAT;
     }
@@ -315,17 +346,22 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
 
     /** Left edge of the middle pixel of the left orb. */
     public int leftOrbX() {
-        return cx + ORB_LEFT_X;
+        return parts.place(HudPart.LEFT_ORB).x() + ORB_CENTER;
+    }
+
+    /** Top edge of the middle pixel row of the left orb. */
+    public int leftOrbY() {
+        return parts.place(HudPart.LEFT_ORB).y() + ORB_CENTER;
     }
 
     /** Left edge of the middle pixel of the right orb. */
     public int rightOrbX() {
-        return cx + ORB_RIGHT_X;
+        return parts.place(HudPart.RIGHT_ORB).x() + ORB_CENTER;
     }
 
-    /** Top edge of the middle pixel row of both orbs. */
-    public int orbY() {
-        return h - ORB_CENTER_UP;
+    /** Top edge of the middle pixel row of the right orb. */
+    public int rightOrbY() {
+        return parts.place(HudPart.RIGHT_ORB).y() + ORB_CENTER;
     }
 
     /** Slot frame of skill {@code slot} (only with the skill row). */
@@ -386,19 +422,39 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
     }
 
     public int shieldX() {
-        return cx + SHIELD_X;
+        return parts.place(HudPart.SHIELD).x();
     }
 
     public int shieldY() {
-        return h - SHIELD_UP;
+        return parts.place(HudPart.SHIELD).y();
+    }
+
+    /** The shield is drawn (not in creative, not hidden). */
+    public boolean shieldShown() {
+        return !creative && HudLayout.shown(HudPart.SHIELD);
+    }
+
+    /** Its overhang lies behind everything on the belt, as before; a detached shield is drawn in one piece. */
+    public boolean shieldOnBelt() {
+        return HudLayout.inBeltGroup(HudPart.SHIELD);
     }
 
     public int medallionX() {
-        return cx + MEDALLION_X;
+        return parts.place(HudPart.MEDALLION).x();
     }
 
     public int medallionY() {
-        return h - (skillRow ? MEDALLION_UP : MEDALLION_UP_FLAT);
+        return parts.place(HudPart.MEDALLION).y();
+    }
+
+    /** The medallion is drawn (not in creative, not hidden). */
+    public boolean medallionShown() {
+        return !creative && HudLayout.shown(HudPart.MEDALLION);
+    }
+
+    /** Its overhang lies behind everything on the belt; a detached medallion is drawn in one piece. */
+    public boolean medallionOnBelt() {
+        return HudLayout.inBeltGroup(HudPart.MEDALLION);
     }
 
     /** Background of the arrow at place {@code i} (0-3). */
@@ -433,20 +489,21 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
         return rolls || medallionBelow();
     }
 
+    /** In the right column of the belt; if it has to leave it, on the third place of the artifacts, wherever they are. */
     public int attackX(boolean rolls) {
-        return cx + (attackAbove(rolls) ? ATTACK_ABOVE_X - artifactShift() : ATTACK_X);
+        return attackAbove(rolls) ? artifacts().x() + ATTACK_ABOVE_X - ARTIFACT_X : cx + ATTACK_X;
     }
 
     public int attackY(boolean rolls) {
-        return h - (attackAbove(rolls) ? ATTACK_ABOVE_UP - (skillRow ? 0 : FLAT_SHIFT) : ATTACK_UP);
+        return attackAbove(rolls) ? artifacts().bottom() + RESOURCE_BOTTOM_UP - ATTACK_ABOVE_UP : h - ATTACK_UP;
     }
 
     public int artifactX(int place) {
-        return cx + ARTIFACT_X - artifactShift() + place * ARTIFACT_PITCH;
+        return artifacts().x() + place * ARTIFACT_PITCH;
     }
 
     public int artifactY() {
-        return resourceBottom() - ARTIFACT_SIZE;
+        return artifacts().y();
     }
 
     /** Places for artifacts. @param attackIndicator the attack indicator of the hotbar is in use; @param rolls the belt shows roll charges */
@@ -454,66 +511,127 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
         return attackIndicator && attackAbove(rolls) ? ARTIFACTS - 1 : ARTIFACTS;
     }
 
+    public boolean artifactsShown() {
+        return HudLayout.shown(HudPart.ARTIFACTS);
+    }
+
     public int resourceX() {
-        return cx + RESOURCE_X + resourceShift();
+        return resources().x();
     }
 
     /** Lower edge of the icons. */
     public int resourceBottom() {
-        return h - (skillRow ? RESOURCE_BOTTOM_UP : RESOURCE_BOTTOM_UP - FLAT_SHIFT);
+        return resources().bottom();
     }
 
     /**
-     * Where the class resources have to end.
+     * Where the class resources have to end: attached up to the right column of the belt (with the flat belt and roll charges up to
+     * the key for rolling, which is on their line), counted from where they would be without the shift for the cast bar; detached at
+     * the end of their place.
      *
-     * @param rolls    roll charges are shown (with the flat belt they are on the same line)
+     * @param rolls    roll charges are shown
      * @param keyWidth width of the key for rolling
      */
     public int resourceEnd(boolean rolls, int keyWidth) {
-        return cx + (rolls && medallionBelow() ? ROLL_X - keyWidth - 2 : RIGHT_COLUMN_END);
+        HudLayout.Rect r = resources();
+        if (!HudLayout.placement(HudPart.CLASS_RESOURCES).attached()) {
+            return r.right();
+        }
+        int origin = r.x() - resourceShift() - RESOURCE_X;
+        return origin + (rolls && medallionBelow() && HudLayout.inBeltGroup(HudPart.CLASS_RESOURCES) ? ROLL_X - keyWidth - 2 : RIGHT_COLUMN_END);
     }
 
-    /** Right edge of the temperature readout. */
+    /** How many class resources may stand in their place; the others are shown with the effects. */
+    public int maxResources() {
+        return HudLayout.placement(HudPart.CLASS_RESOURCES).attached() ? Integer.MAX_VALUE : RESOURCES_DETACHED;
+    }
+
+    public boolean resourcesShown() {
+        return HudLayout.shown(HudPart.CLASS_RESOURCES);
+    }
+
+    /** Right edge of the temperature readout (it grows to the left from there). */
     public int temperatureRight() {
-        return cx + TEMPERATURE_RIGHT - (skillRow ? artifactShift() : 0);
+        return temperature().right();
     }
 
     /** Lower edge of the temperature readout. */
     public int temperatureBottom() {
-        return skillRow ? resourceBottom() : h - TEMPERATURE_BOTTOM_UP_FLAT;
+        return temperature().bottom();
     }
 
-    /** Top of the cast bar line, counted from the bottom edge. */
+    public boolean temperatureShown() {
+        return HudLayout.shown(HudPart.TEMPERATURE);
+    }
+
+    /** Top of the cast bar line, counted from the bottom edge of the belt (its default place). */
     public int castbarUp() {
         return skillRow ? CASTBAR_UP : CASTBAR_UP - FLAT_SHIFT;
     }
 
     /**
      * The artifacts left of the cast bar (with the temperature readout on their line and the attack indicator) move outwards by what the
-     * frame of the cast bar has beyond its place on the left, at most {@link #MAX_SIDE_SHIFT}; the rest may overlap.
+     * frame of the cast bar has beyond its place on the left, at most {@link #MAX_SIDE_SHIFT}, while they are attached to it; the rest may
+     * overlap.
      */
     public int artifactShift() {
-        return Mth.clamp(castbar.left(), 0, MAX_SIDE_SHIFT);
+        return sideShift(castbar.left());
     }
 
     /** The class resources right of the cast bar move outwards the same way. */
     public int resourceShift() {
-        return Mth.clamp(castbar.right(), 0, MAX_SIDE_SHIFT);
+        return sideShift(castbar.right());
+    }
+
+    private static int sideShift(int overhang) {
+        return Mth.clamp(overhang, 0, MAX_SIDE_SHIFT);
     }
 
     public int castbarX() {
-        return cx + CASTBAR_X;
+        return castbarPlace().x();
     }
 
     public int castbarY() {
-        return h - castbarUp();
+        return castbarPlace().y();
     }
 
-    /** Top of a text on the cast bar line in GUI pixels from the bottom edge: in the middle between belt and item name. */
-    public int messageUp(HudScale scale) {
-        int itemNameBottom = itemNameUp(scale) - TEXT_HEIGHT;
-        return (scale.toGui(beltHeight()) + itemNameBottom + TEXT_HEIGHT) / 2;
+    /** The frame of the cast bar reaches beyond its place behind the belt; detached it is drawn in one piece. */
+    public boolean castbarOnBelt() {
+        return HudLayout.inBeltGroup(HudPart.CAST_BAR);
     }
+
+    /** Middle of the cast bar, HUD pixels. */
+    public int castbarMiddle() {
+        return castbarPlace().x() + CASTBAR_WIDTH / 2;
+    }
+
+    /** The middle of the messages in GUI pixels: over the cast bar (the middle of the screen in the default layout). */
+    public int messageMiddle(HudScale scale, int guiWidth) {
+        int middle = castbarMiddle();
+        return middle == parts.width() / 2 ? guiWidth / 2 : (int) Math.round(middle * scale.hud() / scale.gui());
+    }
+
+    /**
+     * A part is on the line of the cast bar (a message there has to leave room for it): shown and level with the cast bar, give or take
+     * the height of an item.
+     */
+    public boolean onCastbarLine(HudPart part) {
+        HudLayout.Rect bar = castbarPlace();
+        HudLayout.Rect r = parts.place(part);
+        return HudLayout.shown(part) && r.bottom() > bar.y() - TEMPERATURE_SIZE && r.y() < bar.bottom() + TEMPERATURE_SIZE;
+    }
+
+    /**
+     * Top of a text on the cast bar line in GUI pixels from the bottom edge of the screen: in the middle between the upper edge of the belt
+     * and the item name of the default layout, counted from the cast bar wherever it is.
+     */
+    public int messageUp(HudScale scale) {
+        int line = scale.toGui(parts.height() - castbarPlace().bottom() - CASTBAR_GAP);
+        return line + (itemNameUp(scale) - scale.toGui(beltHeight())) / 2;
+    }
+
+    /** Free pixels between the cast bar and the upper edge of the belt. */
+    private static final int CASTBAR_GAP = CASTBAR_UP - CASTBAR_HEIGHT - BELT_HEIGHT;
 
     /** Top of the first text line above the action bar in GUI pixels from the bottom edge. */
     public int raisedTextUp(HudScale scale) {
@@ -521,18 +639,129 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
     }
 
     /**
-     * Value for {@code Gui.leftHeight/rightHeight} in GUI pixels: vanilla draws the item name at {@code h - max(height, 59)}
-     * and the action bar 13 px higher, so both sit above the cast bar line. If the HUD is drawn smaller, its height shrinks,
-     * but not the gap: the texts keep the size of the GUI. A crown of the theme higher than the cast bar line lifts them to
-     * {@link #CROWN_TEXT_GAP} above it (also with the flat belt and in creative).
+     * Value for {@code Gui.leftHeight/rightHeight} in GUI pixels: vanilla draws the item name at {@code h - max(height, 59)} and the action
+     * bar 13 px higher, in the middle of the screen. So they go above every shown part in the band where they are ({@link #BAND} GUI
+     * pixels left and right of the middle, lower half of the screen):
+     * <ul>
+     *     <li>the cast bar: {@link #TEXT_ABOVE_CASTBAR} above it, and a crown of its frame {@link #CROWN_TEXT_GAP} below the name; what
+     *     is attached to the cast bar (artifacts, class resources, temperature) is on its line and counts like it;</li>
+     *     <li>the belt with its crown (and the shield and medallion at their places), the orbs, a moved shield or medallion, detached parts
+     *     and the effect blocks: {@link #CROWN_TEXT_GAP} above their top with the crown.</li>
+     * </ul>
+     * If the HUD is drawn smaller, its heights shrink, but not the gaps: the texts keep the size of the GUI. Nothing in the band: 0, the
+     * vanilla height stays. The default layout gives the same height as before.
      */
     public int textHeight(HudScale scale) {
-        return itemNameUp(scale) + (creative ? CREATIVE_ITEM_NAME_SHIFT : 0);
+        int up = bandUp(scale);
+        return up < 0 ? 0 : up + (creative ? CREATIVE_ITEM_NAME_SHIFT : 0);
     }
 
-    /** Top of the item name outside creative, in GUI pixels from the bottom edge. */
+    /** GUI pixels left and right of the middle of the screen where vanilla draws the item name and the action bar. */
+    public static final int BAND = 100;
+
+    private int bandUp(HudScale scale) {
+        int height = parts.height();
+        int middle = parts.width() / 2;
+        int half = (int) Math.ceil(BAND * scale.gui() / scale.hud());
+        Band band = new Band(scale, height, middle - half, middle + half);
+        band.top(parts.place(HudPart.BELT), crown);
+        HudLayout.Rect bar = castbarPlace();
+        if (band.covers(bar) || lineInBand(band, HudPart.ARTIFACTS) || lineInBand(band, HudPart.CLASS_RESOURCES)
+                || lineInBand(band, HudPart.TEMPERATURE)) {
+            int up = height - bar.y();
+            band.add(Math.max(scale.toGui(up) + TEXT_ABOVE_CASTBAR, scale.toGui(up + castbar.up()) + CROWN_TEXT_GAP));
+        }
+        for (HudPart part : new HudPart[] {HudPart.ARTIFACTS, HudPart.CLASS_RESOURCES, HudPart.TEMPERATURE}) {
+            if (HudLayout.shown(part) && !onCastbar(part)) {
+                band.top(parts.place(part), 0);
+            }
+        }
+        if (!creative) {
+            band.top(parts.place(HudPart.LEFT_ORB), orb.up());
+            band.top(parts.place(HudPart.RIGHT_ORB), orb.up());
+            if (shieldShown() && !counts(parts, HudPart.SHIELD)) {
+                band.top(parts.place(HudPart.SHIELD), Math.max(ThemeManager.edges(ThemePart.ARMOR_SHIELD).up(), ThemeManager.edges(ThemePart.ARMOR_SHIELD_TOUGH).up()));
+            }
+            if (medallionShown() && !counts(parts, HudPart.MEDALLION)) {
+                band.top(parts.place(HudPart.MEDALLION), ThemeManager.edges(ThemePart.LEVEL_MEDALLION).up());
+            }
+        }
+        for (boolean left : new boolean[] {true, false}) {
+            com.drehverschluss.hudscope.hud.effect.EffectBlock block = com.drehverschluss.hudscope.hud.effect.EffectBlock.of(left, scale, this);
+            if (block != null) {
+                band.top(block.reserved(), 0);
+            }
+        }
+        return band.up;
+    }
+
+    /** A part of the cast bar line that hangs on the cast bar (also through the artifacts) lies in the band. */
+    private boolean lineInBand(Band band, HudPart part) {
+        return HudLayout.shown(part) && onCastbar(part) && band.covers(parts.place(part));
+    }
+
+    /** Attached to the cast bar, directly or through the artifacts. */
+    private static boolean onCastbar(HudPart part) {
+        for (HudPart p = part; p != HudPart.CAST_BAR; p = p.parent()) {
+            if (!HudLayout.placement(p).attached()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** The highest text height the parts in the band need so far, -1: none. */
+    private static final class Band {
+        private final HudScale scale;
+        private final int height;
+        private final int left;
+        private final int right;
+        private int up = -1;
+
+        private Band(HudScale scale, int height, int left, int right) {
+            this.scale = scale;
+            this.height = height;
+            this.left = left;
+            this.right = right;
+        }
+
+        boolean covers(HudLayout.Rect r) {
+            return r.x() < right && r.right() > left && r.bottom() > height / 2;
+        }
+
+        /** The part needs the name {@link #CROWN_TEXT_GAP} above its top and what reaches above its place. */
+        void top(HudLayout.Rect r, int crown) {
+            if (covers(r)) {
+                add(scale.toGui(height - r.y() + crown) + CROWN_TEXT_GAP);
+            }
+        }
+
+        void add(int textUp) {
+            up = Math.max(up, textUp);
+        }
+    }
+
+    /** Top of the item name of the default layout outside creative, in GUI pixels from the bottom edge of the belt. */
     private int itemNameUp(HudScale scale) {
         int crowns = Math.max(scale.toGui(beltHeight() + crown), scale.toGui(castbarUp() + castbar.up())) + CROWN_TEXT_GAP;
         return Math.max(scale.toGui(castbarUp()) + TEXT_ABOVE_CASTBAR, crowns);
+    }
+
+    // ---- the places of the parts
+
+    public HudLayout.Rect castbarPlace() {
+        return parts.place(HudPart.CAST_BAR);
+    }
+
+    private HudLayout.Rect artifacts() {
+        return parts.place(HudPart.ARTIFACTS);
+    }
+
+    private HudLayout.Rect resources() {
+        return parts.place(HudPart.CLASS_RESOURCES);
+    }
+
+    private HudLayout.Rect temperature() {
+        return parts.place(HudPart.TEMPERATURE);
     }
 }

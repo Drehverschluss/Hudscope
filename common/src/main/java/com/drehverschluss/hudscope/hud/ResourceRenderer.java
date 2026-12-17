@@ -40,14 +40,20 @@ public final class ResourceRenderer {
         private boolean active;
     }
 
-    /** The resources the player has that fit next to the cast bar. */
+    /**
+     * The resources the player has that fit into their place (detached at most {@link Layout#RESOURCES_DETACHED}); none while it is
+     * hidden. The others are shown with the effects.
+     */
     public static List<HudState.Resource> fitting(Layout l, HudState s) {
         List<HudState.Resource> fitting = new ArrayList<>();
+        if (!l.resourcesShown()) {
+            return fitting;
+        }
         int x = l.resourceX();
         int end = end(l, s);
         for (HudState.Resource resource : s.resources()) {
             int width = width(resource, EffectRenderer.iconSize(icon(resource)));
-            if (x + width <= end) {
+            if (x + width <= end && fitting.size() < l.maxResources()) {
                 fitting.add(resource);
                 x += width + Layout.RESOURCE_GAP;
             }
@@ -65,12 +71,13 @@ public final class ResourceRenderer {
         update(resources);
         int x = l.resourceX();
         int end = end(l, s);
+        int count = 0;
         for (Shown shown : SHOWN) {
             TextureAtlasSprite icon = icon(shown.resource);
             int size = EffectRenderer.iconSize(icon);
             int width = width(shown.resource, size);
             // one that fades out can still take the room
-            if (x + width <= end) {
+            if (x + width <= end && count++ < l.maxResources()) {
                 draw(g, shown, icon, x, l.resourceBottom(), size);
                 x += width + Layout.RESOURCE_GAP;
             }

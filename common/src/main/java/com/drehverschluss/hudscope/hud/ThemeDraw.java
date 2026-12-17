@@ -2,6 +2,7 @@ package com.drehverschluss.hudscope.hud;
 
 import com.drehverschluss.hudscope.theme.Graphic;
 import com.drehverschluss.hudscope.theme.ScaledTexture;
+import com.drehverschluss.hudscope.theme.ThemeManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
@@ -38,6 +39,11 @@ public final class ThemeDraw {
         public Clip and(Clip other) {
             return new Clip(Math.max(x0, other.x0), Math.max(y0, other.y0), Math.min(x1, other.x1), Math.min(y1, other.y1));
         }
+    }
+
+    /** What of a detached graphic is drawn in one piece: everything with decorations, else its place. */
+    public static Clip whole(Graphic graphic) {
+        return ThemeManager.decorations() || graphic == null ? Clip.NONE : Clip.box(graphic.boxWidth(), graphic.boxHeight());
     }
 
     /**

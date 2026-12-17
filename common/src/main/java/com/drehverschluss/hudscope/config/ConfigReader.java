@@ -71,7 +71,7 @@ public final class ConfigReader {
             for (ConfigKey<?> key : spec.keysOf(section.name())) {
                 JsonElement value = object.get(key.name());
                 if (value == null) {
-                    if (element != null && element.isJsonObject() && !fresh) {
+                    if (element != null && element.isJsonObject() && !fresh && !key.sparse()) {
                         infos.add("added missing key " + key.dotted() + " = " + showDefault(key));
                     }
                     values.put(key, key.defaultValue());
@@ -102,6 +102,9 @@ public final class ConfigReader {
             }
             object.add(ConfigSpec.COMMENT, lines(comment));
             for (ConfigKey<?> key : keys) {
+                if (key.sparse() && java.util.Objects.equals(values.get(key), key.defaultValue())) {
+                    continue;
+                }
                 object.add(key.name(), json(key, values));
             }
             root.add(section.name(), object);

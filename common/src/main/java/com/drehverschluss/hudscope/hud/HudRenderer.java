@@ -63,6 +63,6 @@ public final class HudRenderer {
         CastRenderer.bar(g, l);
         List<HudState.Resource> resources = ResourceRenderer.fitting(l, s);
         ResourceRenderer.render(g, l, s, resources);
-        EffectRenderer.render(g, scale, s, resources.stream().map(HudState.Resource::effect).collect(Collectors.toSet()));
+        EffectRenderer.render(g, l, scale, s, resources.stream().map(HudState.Resource::effect).collect(Collectors.toSet()));
     }
 }

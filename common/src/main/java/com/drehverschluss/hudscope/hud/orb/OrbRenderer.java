@@ -152,14 +152,13 @@ public final class OrbRenderer {
         previewNow = previewStrength(s.preview(), dt);
         OrbView left = leftView(s, now, dt, time, seconds, trail);
         OrbView right = rightView(s, now, dt, time, seconds, trail);
-        int y = l.orbY() - QUAD_CENTER;
         beltEnds(g, l);
-        fills(g, l.leftOrbX() - QUAD_CENTER, l.rightOrbX() - QUAD_CENTER, y, left, right);
+        fills(g, l.leftOrbX() - QUAD_CENTER, l.leftOrbY() - QUAD_CENTER, l.rightOrbX() - QUAD_CENTER, l.rightOrbY() - QUAD_CENTER, left, right);
         frames(g, l);
         if (leftBoil > 0f || rightBoil > 0f) {
             g.drawManaged(() -> {
-                steam(g, l.leftOrbX(), l.orbY(), leftBoil, seconds, 0);
-                steam(g, l.rightOrbX(), l.orbY(), rightBoil, seconds, 1);
+                steam(g, l.leftOrbX(), l.leftOrbY(), leftBoil, seconds, 0);
+                steam(g, l.rightOrbX(), l.rightOrbY(), rightBoil, seconds, 1);
             });
         }
         if (HudscopeConfig.showNumbers()) {
@@ -521,7 +520,7 @@ public final class OrbRenderer {
 
     // ------------------------------------------------------------------------------------------------ drawing
 
-    private static void fills(GuiGraphics g, int leftX, int rightX, int y, OrbView left, OrbView right) {
+    private static void fills(GuiGraphics g, int leftX, int leftY, int rightX, int rightY, OrbView left, OrbView right) {
         ShaderInstance shader = shaderFailed ? null : ClientServices.HUD.orbShader();
         if (shader != null) {
             warned = false;
@@ -530,8 +529,8 @@ public final class OrbRenderer {
                 RenderSystem.enableBlend();
                 RenderSystem.defaultBlendFunc();
                 RenderSystem.setShader(() -> shader);
-                quad(g, shader, leftX, y, left);
-                quad(g, shader, rightX, y, right);
+                quad(g, shader, leftX, leftY, left);
+                quad(g, shader, rightX, rightY, right);
                 return;
             } catch (RuntimeException e) {
                 shaderFailed = true;
@@ -545,8 +544,8 @@ public final class OrbRenderer {
                     + "instead (same look, a bit slower)", problem());
         }
         g.drawManaged(() -> {
-            OrbPixels.draw(g, leftX, y, left);
-            OrbPixels.draw(g, rightX, y, right);
+            OrbPixels.draw(g, leftX, leftY, left);
+            OrbPixels.draw(g, rightX, rightY, right);
         });
     }
 
@@ -615,17 +614,18 @@ public final class OrbRenderer {
         if (frame == null) {
             return;
         }
-        int y = l.orbY() - FRAME_CENTER;
+        int leftY = l.leftOrbY() - FRAME_CENTER;
+        int rightY = l.rightOrbY() - FRAME_CENTER;
         int left = l.leftOrbX() - FRAME_CENTER;
         int right = l.rightOrbX() - FRAME_CENTER;
         ThemeDraw.Clip clip = Layout.orbClip();
         boolean mirror = theme.rightFrame() == null;
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        ThemeDraw.canvas(g, frame, left, y, clip, 0, frame.height());
-        ThemeDraw.quad(g, mirror ? frame : theme.rightFrame(), right, y, FRAME_SIZE, clip, mirror);
-        overlays(g, theme, left, y, false, false, leftFrame, clip);
-        overlays(g, theme, right, y, true, mirror, rightFrame, clip);
+        ThemeDraw.canvas(g, frame, left, leftY, clip, 0, frame.height());
+        ThemeDraw.quad(g, mirror ? frame : theme.rightFrame(), right, rightY, FRAME_SIZE, clip, mirror);
+        overlays(g, theme, left, leftY, false, false, leftFrame, clip);
+        overlays(g, theme, right, rightY, true, mirror, rightFrame, clip);
         RenderSystem.disableBlend();
     }
 
@@ -716,14 +716,14 @@ public final class OrbRenderer {
     private static void numbers(GuiGraphics g, Font font, Layout l, HudState s) {
         String health = Mth.ceil(s.health()) + "/" + Mth.ceil(s.maxHealth());
         if (s.absorption() > 0f) {
-            centered(g, font, health, l.leftOrbX(), l.orbY() - 8, OrbStyle.TEXT);
-            centered(g, font, "+" + Mth.ceil(s.absorption()), l.leftOrbX(), l.orbY() + 2, OrbStyle.TEXT_ABSORPTION);
+            centered(g, font, health, l.leftOrbX(), l.leftOrbY() - 8, OrbStyle.TEXT);
+            centered(g, font, "+" + Mth.ceil(s.absorption()), l.leftOrbX(), l.leftOrbY() + 2, OrbStyle.TEXT_ABSORPTION);
         } else {
-            centered(g, font, health, l.leftOrbX(), l.orbY() - 3, OrbStyle.TEXT);
+            centered(g, font, health, l.leftOrbX(), l.leftOrbY() - 3, OrbStyle.TEXT);
         }
         HudState.Mana mana = s.mana();
         String right = mana.present() ? manaText(mana) : Mth.ceil(s.food() - 0.001f) + "/20";
-        centered(g, font, right, l.rightOrbX(), l.orbY() - 3, OrbStyle.TEXT);
+        centered(g, font, right, l.rightOrbX(), l.rightOrbY() - 3, OrbStyle.TEXT);
     }
 
     /**

@@ -2,6 +2,9 @@ package com.drehverschluss.hudscope.hud;
 
 import com.drehverschluss.hudscope.hud.belt.BeltRenderer;
 import com.drehverschluss.hudscope.hud.belt.BeltStyle;
+import com.drehverschluss.hudscope.hud.belt.RollRenderer;
+import com.drehverschluss.hudscope.layout.HudPart;
+import com.drehverschluss.hudscope.theme.Graphic;
 import com.drehverschluss.hudscope.state.HudState;
 import com.drehverschluss.hudscope.theme.ThemeManager;
 import com.drehverschluss.hudscope.theme.ThemePart;
@@ -63,7 +66,7 @@ public final class CastRenderer {
         g.setColor(1f, 1f, 1f, 1f);
     }
 
-    /** The frame in its place and the fill ({@link #update} first). */
+    /** The frame in its place and the fill ({@link #update} first); detached from the belt the frame with its overhang in one piece. */
     public static void bar(GuiGraphics g, Layout l) {
         if (shown == null || alpha <= 0f) {
             return;
@@ -71,7 +74,12 @@ public final class CastRenderer {
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         g.setColor(1f, 1f, 1f, alpha);
-        ThemeDraw.blit(g, ThemeManager.part(ThemePart.CASTBAR), l.castbarX(), l.castbarY());
+        Graphic frame = ThemeManager.part(ThemePart.CASTBAR);
+        if (l.castbarOnBelt()) {
+            ThemeDraw.blit(g, frame, l.castbarX(), l.castbarY());
+        } else if (frame != null) {
+            ThemeDraw.canvas(g, frame, l.castbarX(), l.castbarY(), ThemeDraw.whole(frame), 0, frame.height());
+        }
         g.setColor(1f, 1f, 1f, 1f);
         RenderSystem.disableBlend();
         int width = Math.round(Layout.CASTBAR_FILL_WIDTH * shownProgress);
@@ -97,7 +105,7 @@ public final class CastRenderer {
      */
     public static void texts(GuiGraphics g, Layout l, HudScale scale, HudState s, float partialTick) {
         HudState.Skills skills = s.skills();
-        int middle = g.guiWidth() / 2;
+        int middle = l.messageMiddle(scale, g.guiWidth());
         int raisedY = g.guiHeight() - l.raisedTextUp(scale);
         if (!skills.target().isEmpty()) {
             text(g, Component.literal(skills.target()), middle, raisedY, 255);
@@ -115,11 +123,29 @@ public final class CastRenderer {
         text(g, message.text(), middle, y, Math.round(message.opacity(partialTick) * 255f));
     }
 
-    /** Free GUI pixels on the line of the cast bar from the middle to the nearest thing beside it. */
+    /**
+     * Free GUI pixels on the line of the cast bar from its middle to the nearest thing beside it: artifacts (or the attack indicator in
+     * their place), the temperature readout and the class resources while they are on that line, else the edge of the screen.
+     */
     private static double messageRoom(Layout l, HudScale scale, HudState s) {
-        int right = ResourceRenderer.visible() ? l.resourceX() - l.cx() : Integer.MAX_VALUE;
-        int temperature = TemperatureRenderer.shown(s) ? l.cx() - l.temperatureRight() : Integer.MAX_VALUE;
-        return Math.min(Math.min(BeltRenderer.roomLeft(l, s.artifacts()), temperature), right) * scale.hud() / scale.gui();
+        int middle = l.castbarMiddle();
+        int room = Math.min(middle, scale.width() - middle);
+        if (ResourceRenderer.visible() && l.onCastbarLine(HudPart.CLASS_RESOURCES)) {
+            room = Math.min(room, distance(middle, l.resourceX(), l.resourceEnd(s.roll().present(), RollRenderer.keyWidth(s.roll()))));
+        }
+        if (TemperatureRenderer.shown(s) && l.onCastbarLine(HudPart.TEMPERATURE)) {
+            room = Math.min(room, distance(middle, TemperatureRenderer.left(l, s), l.temperatureRight()));
+        }
+        int[] artifacts = BeltRenderer.artifactsSpan(l, s.artifacts());
+        if (artifacts != null && l.onCastbarLine(HudPart.ARTIFACTS)) {
+            room = Math.min(room, distance(middle, artifacts[0], artifacts[1]));
+        }
+        return room * scale.hud() / scale.gui();
+    }
+
+    /** From {@code middle} to the near edge of what spans {@code left} to {@code right}; 0 if it is over the middle. */
+    private static int distance(int middle, int left, int right) {
+        return right <= middle ? middle - right : left >= middle ? left - middle : 0;
     }
 
     /** Like Spell Engine: with shadow, and with the text background of the accessibility options. */

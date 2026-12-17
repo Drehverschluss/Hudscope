@@ -8,6 +8,10 @@ import com.drehverschluss.hudscope.config.EffectTime;
 import com.drehverschluss.hudscope.config.HudscopeConfig;
 import com.drehverschluss.hudscope.hud.HudScale;
 import com.drehverschluss.hudscope.hud.Layout;
+import com.drehverschluss.hudscope.layout.HudAnchor;
+import com.drehverschluss.hudscope.layout.HudLayout;
+import com.drehverschluss.hudscope.layout.HudPart;
+import com.drehverschluss.hudscope.layout.Placement;
 import com.drehverschluss.hudscope.theme.Graphic;
 import com.drehverschluss.hudscope.theme.ThemeManager;
 import com.drehverschluss.hudscope.theme.ThemePart;
@@ -16,13 +20,19 @@ import com.drehverschluss.hudscope.theme.ThemePart;
  * Where the effects of one side are drawn, in HUD pixels: a block of 4 places per row (3 with frames), 72 px wide. Frames of a theme
  * that reach beyond their 24 x 24 place make every place (cell) and the block larger by that much, so no frame reaches into its
  * neighbour.
+ * The block of a side hangs on its orb (layout parts {@code goodEffects}, {@code badEffects}), wherever the orb is:
  * <ul>
  *     <li>Above the orb: from left to right, rows grow upwards. As many rows as start below the top of vanilla's subtitle, at least 2.</li>
- *     <li>Beside the orb: the first place is next to the orb, the rows fill outwards and grow upwards, at most 3. Without enough room
- *     the block is above the orb.</li>
+ *     <li>Beside the orb: the first place is next to the orb, the rows fill outwards and grow upwards, at most 3. An orb on the belt has
+ *     the block on its outer side, a detached orb on the side with more room to the edge of the screen. Without room the block is above
+ *     the orb.</li>
  *     <li>In the upper corner of the screen: from the corner inwards, rows grow downwards. If a minimap is there, the block is beside it,
  *     or below it if the boss bars are in the way.</li>
+ *     <li>Free (an anchor of its own in the layout): at that screen anchor, growing away from it (from a lower anchor upwards, from a
+ *     right one from right to left); at an upper corner it makes room for the minimap like in the corner.</li>
  * </ul>
+ * Attached, {@code x}/{@code y} of the layout move the block from where its position puts it. In creative the block stays where the orb
+ * would be. A hidden block shows nothing.
  *
  * @param x           left edge of the block
  * @param y           top of the first row
@@ -30,8 +40,9 @@ import com.drehverschluss.hudscope.theme.ThemePart;
  * @param columns     places per row
  * @param rows        number of rows
  * @param rightToLeft the first place of a row is the right one
+ * @param aboveOrb    above its orb (the chat leaves two rows of it free)
  */
-public record EffectBlock(int x, int y, int step, int columns, int rows, boolean rightToLeft) {
+public record EffectBlock(int x, int y, int step, int columns, int rows, boolean rightToLeft, boolean aboveOrb) {
     /** Vanilla draws the subtitle from here on, in GUI pixels below the middle of the screen. */
     private static final int SUBTITLE_TOP = 10;
     private static final int MIN_ROWS_ABOVE = 2;
@@ -43,19 +54,92 @@ public record EffectBlock(int x, int y, int step, int columns, int rows, boolean
     private static final int ABOVE_MIDDLE = Layout.EFFECTS_RIGHT_X + Layout.EFFECTS_WIDTH / 2;
     /** Inner end of the blocks beside the orbs: 4 px from the frame of the orb. */
     private static final int BESIDE_INNER = Layout.EFFECTS_BESIDE_END - Layout.EFFECTS_WIDTH;
+    /** From the middle pixel of an orb to the inner end of a block beside it (on both sides). */
+    private static final int BESIDE_GAP = BESIDE_INNER + Layout.ORB_LEFT_X;
 
-    public static EffectBlock of(boolean left, HudScale scale) {
-        int cx = scale.width() / 2;
-        int h = scale.height();
+    /** The block of a side in this frame; null: hidden in the layout. */
+    public static EffectBlock of(boolean left, HudScale scale, Layout l) {
+        HudPart part = left ? HudPart.GOOD_EFFECTS : HudPart.BAD_EFFECTS;
+        Placement p = HudLayout.placement(part);
+        if (p.hidden()) {
+            return null;
+        }
         int pitch = rowPitch();
         int columns = framed() ? Layout.EFFECTS_PER_ROW_FRAMED : Layout.EFFECTS_PER_ROW;
-        int rows = rows(left, scale);
-        return switch (position(left, scale)) {
-            case ABOVE_ORB -> new EffectBlock(cx + (left ? -ABOVE_MIDDLE : ABOVE_MIDDLE) - width() / 2, h - aboveUp(), -pitch, columns, rows, false);
-            case BESIDE_ORB -> new EffectBlock(cx + (left ? -besideEnd(scale) : besideEnd(scale) - width()),
-                    h - besideUp(), -pitch, columns, rows, left);
-            case SCREEN_CORNER -> corner(left, scale, columns, rows);
+        if (!p.attached()) {
+            return free(left, scale, p, columns);
+        }
+        HudLayout.Rect orb = l.parts().place(left ? HudPart.LEFT_ORB : HudPart.RIGHT_ORB);
+        int center = orb.x() + Layout.ORB_CENTER;
+        EffectBlock block = switch (position(left)) {
+            case BESIDE_ORB -> beside(left, scale, orb, center, columns, pitch);
+            case SCREEN_CORNER -> corner(left, scale, columns, rows(EffectPosition.SCREEN_CORNER, scale, 0), left ? Layout.EFFECTS_CORNER_MARGIN
+                    : scale.width() - Layout.EFFECTS_CORNER_MARGIN - width(), Layout.EFFECTS_CORNER_MARGIN);
+            default -> above(left, scale, orb, center, columns, pitch);
         };
+        return p.x() == 0 && p.y() == 0 ? block : block.moved(p.x(), p.y(), scale);
+    }
+
+    private static EffectBlock above(boolean left, HudScale scale, HudLayout.Rect orb, int center, int columns, int pitch) {
+        int x = center + (left ? -ABOVE_MIDDLE - Layout.ORB_LEFT_X : ABOVE_MIDDLE - Layout.ORB_RIGHT_X) - width() / 2;
+        int y = orb.bottom() - aboveUp();
+        return new EffectBlock(x, y, -pitch, columns, rows(EffectPosition.ABOVE_ORB, scale, y), false, true);
+    }
+
+    /**
+     * Beside the orb, {@link #BESIDE_GAP} from its middle pixel, moved outwards for the decorations of the frame as far as there is room.
+     * On the belt the outer side; detached the side with more room. Without room: above the orb.
+     */
+    private static EffectBlock beside(boolean left, HudScale scale, HudLayout.Rect orb, int center, int columns, int pitch) {
+        int width = width();
+        int leftX = center - BESIDE_GAP - width;
+        int rightX = center + 1 + BESIDE_GAP;
+        // like before: room to the edge, with the right edge of the screen mirrored to the left one (an odd width loses its last column)
+        int leftRoom = leftX - 1;
+        int rightRoom = 2 * (scale.width() / 2) - (rightX + width) - 1;
+        boolean toLeft;
+        if (HudLayout.inBeltGroup(left ? HudPart.LEFT_ORB : HudPart.RIGHT_ORB)) {
+            toLeft = left;
+        } else {
+            toLeft = leftRoom != rightRoom ? leftRoom > rightRoom : left;
+        }
+        int room = toLeft ? leftRoom : rightRoom;
+        if (room < 0) {
+            return above(left, scale, orb, center, columns, pitch);
+        }
+        int shift = Math.max(0, Math.min(ThemeManager.orbEdges().left(), room));
+        int x = toLeft ? leftX - shift : rightX + shift;
+        return new EffectBlock(x, orb.bottom() - besideUp(), -pitch, columns, rows(EffectPosition.BESIDE_ORB, scale, 0), toLeft, false);
+    }
+
+    /** At its own screen anchor, growing away from it. */
+    private static EffectBlock free(boolean left, HudScale scale, Placement p, int columns) {
+        int pitch = rowPitch();
+        int rows = rows(EffectPosition.FREE, scale, 0);
+        int w = width();
+        int h = rows * pitch;
+        HudLayout.Rect r = HudLayout.onScreen(new HudLayout.Rect(p.anchor().resolveX(scale.width(), w, p.x()), p.anchor().resolveY(scale.height(), h, p.y()),
+                w, h), scale.width(), scale.height());
+        boolean rightToLeft = p.anchor().atRight();
+        if (p.anchor().atTop() && p.anchor() != HudAnchor.TOP_CENTER) {
+            return corner(!rightToLeft, scale, columns, rows, r.x(), r.y());
+        }
+        return p.anchor().atBottom() ? new EffectBlock(r.x(), r.bottom() - pitch, -pitch, columns, rows, rightToLeft, false)
+                : new EffectBlock(r.x(), r.y(), pitch, columns, rows, rightToLeft, false);
+    }
+
+    /** Moved by the deviation of the layout, kept on the screen. */
+    private EffectBlock moved(int dx, int dy, HudScale scale) {
+        HudLayout.Rect r = reserved();
+        HudLayout.Rect on = HudLayout.onScreen(r.moved(dx, dy), scale.width(), scale.height());
+        return new EffectBlock(x + on.x() - r.x(), y + on.y() - r.y(), step, columns, rows, rightToLeft, aboveOrb);
+    }
+
+    /** What the block reserves: all its rows, also the empty ones. */
+    public HudLayout.Rect reserved() {
+        int pitch = Math.abs(step);
+        int top = step < 0 ? y - (rows - 1) * pitch : y;
+        return new HudLayout.Rect(x, top, width(), rows * pitch);
     }
 
     int capacity() {
@@ -101,18 +185,10 @@ public record EffectBlock(int x, int y, int step, int columns, int rows, boolean
 
     // ------------------------------------------------------------------------------------------------ chat
 
-    /** What the chat must not cover, from the bottom edge: the left orb and the effects next to it or two rows above it. */
-    public static int chatUp(HudScale scale) {
-        return switch (position(true, scale)) {
-            case ABOVE_ORB -> aboveUp() + (CHAT_ROWS - 1) * rowPitch();
-            case BESIDE_ORB -> Math.max(Layout.orbTopUp(), besideUp() + (rows(true, scale) - 1) * rowPitch());
-            case SCREEN_CORNER -> Layout.orbTopUp();
-        };
-    }
-
-    /** Left end of it, from the middle of the screen. */
-    public static int chatLeft(HudScale scale) {
-        return position(true, scale) == EffectPosition.BESIDE_ORB ? -besideEnd(scale) : Layout.ORB_RING_LEFT;
+    /** What the chat must not cover of this block, top from the bottom edge of the screen: two rows above the orb, else the whole block. */
+    public int chatTop() {
+        HudLayout.Rect r = reserved();
+        return aboveOrb ? r.bottom() - CHAT_ROWS * Math.abs(step) : r.y();
     }
 
     // ------------------------------------------------------------------------------------------------ measures
@@ -121,23 +197,23 @@ public record EffectBlock(int x, int y, int step, int columns, int rows, boolean
         return HudscopeConfig.effectFrame() == EffectFrame.COLORED;
     }
 
-    private static EffectPosition position(boolean left, HudScale scale) {
-        EffectPosition position = left ? HudscopeConfig.goodEffectsPosition() : HudscopeConfig.badEffectsPosition();
-        // one more pixel for the outline of the times; 624 HUD px with blocks of 72
-        boolean noRoom = scale.width() / 2 < BESIDE_INNER + width() + 1;
-        return position == EffectPosition.BESIDE_ORB && noRoom ? EffectPosition.ABOVE_ORB : position;
+    /** The preset of a side (FREE: detached in the layout). */
+    private static EffectPosition position(boolean left) {
+        return left ? HudscopeConfig.goodEffectsPosition() : HudscopeConfig.badEffectsPosition();
     }
 
-    private static int rows(boolean left, HudScale scale) {
+    /** @param firstRow top of the first row above an orb (for the room below the subtitle) */
+    private static int rows(EffectPosition position, HudScale scale, int firstRow) {
         int max = framed() ? Math.min(MAX_ROWS_FRAMED, HudscopeConfig.maxEffectRows()) : HudscopeConfig.maxEffectRows();
-        int fitting = switch (position(left, scale)) {
+        int fitting = switch (position) {
             case ABOVE_ORB -> {
-                double room = scale.height() / 2.0 - SUBTITLE_TOP * scale.gui() / scale.hud();
-                yield Math.max(MIN_ROWS_ABOVE, 1 + (int) Math.floor((room - aboveUp()) / rowPitch()));
+                // the rows that start below the top of the subtitle
+                double room = firstRow - scale.height() / 2.0 - SUBTITLE_TOP * scale.gui() / scale.hud();
+                yield Math.max(MIN_ROWS_ABOVE, 1 + (int) Math.floor(room / rowPitch()));
             }
             case BESIDE_ORB -> MAX_ROWS_BESIDE;
             // the upper half of the screen
-            case SCREEN_CORNER -> Math.max(1, (scale.height() / 2 - Layout.EFFECTS_CORNER_MARGIN) / rowPitch());
+            case SCREEN_CORNER, FREE -> Math.max(1, (scale.height() / 2 - Layout.EFFECTS_CORNER_MARGIN) / rowPitch());
         };
         return Math.min(max, fitting);
     }
@@ -162,22 +238,18 @@ public record EffectBlock(int x, int y, int step, int columns, int rows, boolean
         return Layout.effectsBottomUp() + height();
     }
 
-    /** Outer end of the block beside an orb, from the middle: 4 px from the frame, further out with the decorations of a theme. */
-    private static int besideEnd(HudScale scale) {
-        int end = BESIDE_INNER + width();
-        return end + Layout.besideShift(scale.width(), end);
-    }
-
     private static int besideUp() {
         return Layout.EFFECTS_BESIDE_BOTTOM_UP + height();
     }
 
-    private static EffectBlock corner(boolean left, HudScale scale, int columns, int rows) {
-        int margin = Layout.EFFECTS_CORNER_MARGIN;
+    /**
+     * In an upper corner, at {@code x, top}, rows growing downwards. If a minimap is there, the block is beside it, or below it if the
+     * boss bars are in the way.
+     */
+    private static EffectBlock corner(boolean left, HudScale scale, int columns, int rows, int x, int top) {
         int width = width();
         int pitch = rowPitch();
-        int x = left ? margin : scale.width() - margin - width;
-        EffectBlock atEdge = new EffectBlock(x, margin, pitch, columns, rows, !left);
+        EffectBlock atEdge = new EffectBlock(x, top, pitch, columns, rows, !left, false);
         MinimapSource.Area map = HudSources.minimap().read();
         if (map == null) {
             return atEdge;
@@ -185,7 +257,7 @@ public record EffectBlock(int x, int y, int step, int columns, int rows, boolean
         double pixel = scale.hud();
         int mapLeft = (int) Math.floor(map.x() / pixel);
         int mapRight = (int) Math.ceil((map.x() + map.width()) / pixel);
-        if (mapLeft >= x + width || mapRight <= x || map.y() / pixel >= margin + rows * pitch) {
+        if (mapLeft >= x + width || mapRight <= x || map.y() / pixel >= top + rows * pitch) {
             return atEdge;
         }
         // beside the map, but not over the boss bars
@@ -198,7 +270,7 @@ public record EffectBlock(int x, int y, int step, int columns, int rows, boolean
         int below = (int) Math.ceil((map.y() + map.height() + Layout.MINIMAP_LABELS) / pixel);
         int rowsBelow = Math.min(rows, (scale.height() - Layout.orbTopUp() - gap - below) / pitch);
         return covered > Layout.EFFECTS_MINIMAP_OVERLAP && rowsBelow > 0
-                ? new EffectBlock(x, below, pitch, columns, rowsBelow, !left)
-                : new EffectBlock(beside, margin, pitch, columns, rows, !left);
+                ? new EffectBlock(x, below, pitch, columns, rowsBelow, !left, false)
+                : new EffectBlock(beside, top, pitch, columns, rows, !left, false);
     }
 }
