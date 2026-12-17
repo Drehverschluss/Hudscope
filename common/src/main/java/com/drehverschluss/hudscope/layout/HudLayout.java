@@ -129,6 +129,28 @@ public record HudLayout(int width, int height, boolean skillRow, Map<HudPart, Re
         return !placement(part).hidden();
     }
 
+    /** The layout editor is open: hidden parts are drawn faded ({@link #ghost}), so they can be shown again. */
+    private static volatile boolean editor;
+
+    /** The layout editor opens (true) or closes. */
+    public static void editor(boolean open) {
+        editor = open;
+    }
+
+    public static boolean editor() {
+        return editor;
+    }
+
+    /** Hidden in the layout, but drawn faded because the layout editor is open. Places and sizes count it as hidden all the same. */
+    public static boolean ghost(HudPart part) {
+        return editor && placement(part).hidden();
+    }
+
+    /** Drawn in this frame: shown, or hidden and drawn faded by the layout editor ({@link #ghost}). For drawing only, not for places. */
+    public static boolean drawn(HudPart part) {
+        return shown(part) || ghost(part);
+    }
+
     /** The placement of the config; parts that may not be hidden never are. */
     public static Placement placement(HudPart part) {
         Placement p = HudscopeConfig.placement(part);
@@ -187,10 +209,14 @@ public record HudLayout(int width, int height, boolean skillRow, Map<HudPart, Re
         return placement(part).attached(x - standard.x(), y - standard.y());
     }
 
-    /** The placement that detaches the part onto the screen anchor of the third its middle is in, with its place at {@code x, y}. */
+    /**
+     * The placement that detaches the part onto the screen anchor of the third its middle is in, with its place at {@code x, y}. Counts with
+     * the width of the detached place (wider for the class resources), so a part detached where it is stays there.
+     */
     public Placement detachedAt(HudPart part, int x, int y) {
-        Rect r = places.get(part);
-        HudAnchor anchor = HudAnchor.nearest(x + r.w() / 2, y + r.h() / 2, width, height);
-        return placement(part).detached(anchor, anchor.offsetX(x, width, r.w()), anchor.offsetY(y, height, r.h()));
+        int w = part.width(false);
+        int h = places.get(part).h();
+        HudAnchor anchor = HudAnchor.nearest(x + w / 2, y + h / 2, width, height);
+        return placement(part).detached(anchor, anchor.offsetX(x, width, w), anchor.offsetY(y, height, h));
     }
 }

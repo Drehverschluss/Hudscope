@@ -2,8 +2,10 @@ package com.drehverschluss.hudscope.screen;
 
 import com.drehverschluss.hudscope.HudscopeClient;
 import com.drehverschluss.hudscope.config.ClassResourcesConfig;
+import com.drehverschluss.hudscope.config.ConfigKey;
 import com.drehverschluss.hudscope.config.ConfigValues;
 import com.drehverschluss.hudscope.config.HudscopeConfig;
+import com.drehverschluss.hudscope.hud.Hud;
 import com.drehverschluss.hudscope.hud.HudScale;
 import com.drehverschluss.hudscope.hud.Layout;
 import com.drehverschluss.hudscope.state.SampleEffects;
@@ -97,7 +99,10 @@ public final class ConfigScreen extends Screen {
             y += TITLE_HEIGHT;
         }
         int buttons = bottom - PAD - BUTTON_HEIGHT;
-        list = new ConfigList(minecraft, left, y, PANEL_WIDTH, buttons - PAD - y);
+        Button layout = Button.builder(ConfigTexts.text("layout"), button -> minecraft.setScreen(new LayoutEditorScreen(this)))
+                .tooltip(Tooltip.create(ConfigTexts.text(world ? "layout.tooltip" : "layout.no_world"))).build();
+        layout.active = world && Hud.isActive();
+        list = new ConfigList(minecraft, left, y, PANEL_WIDTH, buttons - PAD - y, layout);
         list.addButtons(ConfigTexts.text("section.files"),
                 Button.builder(ConfigTexts.text("open"), button -> Util.getPlatform().openPath(ClassResourcesConfig.path()))
                         .tooltip(Tooltip.create(ConfigTexts.text("open.tooltip"))).build(),
@@ -155,6 +160,18 @@ public final class ConfigScreen extends Screen {
     private void rebuild() {
         scroll = list.getScrollAmount();
         rebuildWidgets();
+    }
+
+    /** The layout editor opened from here saved a layout: "Cancel" keeps it (it puts back only what was changed here). */
+    void keepLayout() {
+        ConfigValues now = HudscopeConfig.values();
+        for (ConfigKey<?> key : HudscopeConfig.layoutKeys()) {
+            before = copy(before, now, key);
+        }
+    }
+
+    private static <T> ConfigValues copy(ConfigValues to, ConfigValues from, ConfigKey<T> key) {
+        return to.with(key, from.get(key));
     }
 
     // ------------------------------------------------------------------------------------------------ screen

@@ -26,7 +26,10 @@ public class HudscopeNeoForgeClient {
         modEventBus.addListener(RegisterClientReloadListenersEvent.class, event -> event.registerReloadListener(
                 (ResourceManagerReloadListener) HudscopeClient::onResourcesReloaded));
         NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> HudscopeClient.tick());
-        modEventBus.addListener(RegisterKeyMappingsEvent.class, event -> event.register(HudscopeClient.CONFIG_KEY));
+        modEventBus.addListener(RegisterKeyMappingsEvent.class, event -> {
+            event.register(HudscopeClient.CONFIG_KEY);
+            event.register(HudscopeClient.LAYOUT_KEY);
+        });
         modContainer.registerExtensionPoint(IConfigScreenFactory.class, (container, parent) -> new ConfigScreen(parent));
     }
 }

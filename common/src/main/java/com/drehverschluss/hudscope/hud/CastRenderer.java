@@ -61,9 +61,9 @@ public final class CastRenderer {
         }
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        g.setColor(1f, 1f, 1f, alpha);
+        PartTint.setColor(g, 1f, 1f, 1f, alpha);
         ThemeDraw.overhang(g, ThemeManager.part(ThemePart.CASTBAR), l.castbarX(), l.castbarY(), ThemeDraw.Clip.NONE);
-        g.setColor(1f, 1f, 1f, 1f);
+        PartTint.setColor(g, 1f, 1f, 1f, 1f);
     }
 
     /** The frame in its place and the fill ({@link #update} first); detached from the belt the frame with its overhang in one piece. */
@@ -73,14 +73,14 @@ public final class CastRenderer {
         }
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        g.setColor(1f, 1f, 1f, alpha);
+        PartTint.setColor(g, 1f, 1f, 1f, alpha);
         Graphic frame = ThemeManager.part(ThemePart.CASTBAR);
         if (l.castbarOnBelt()) {
             ThemeDraw.blit(g, frame, l.castbarX(), l.castbarY());
         } else if (frame != null) {
             ThemeDraw.canvas(g, frame, l.castbarX(), l.castbarY(), ThemeDraw.whole(frame), 0, frame.height());
         }
-        g.setColor(1f, 1f, 1f, 1f);
+        PartTint.setColor(g, 1f, 1f, 1f, 1f);
         RenderSystem.disableBlend();
         int width = Math.round(Layout.CASTBAR_FILL_WIDTH * shownProgress);
         if (width > 0) {

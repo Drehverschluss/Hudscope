@@ -6,9 +6,11 @@ import com.drehverschluss.hudscope.compat.RollSource;
 import com.drehverschluss.hudscope.config.HudscopeConfig;
 import com.drehverschluss.hudscope.hud.CastRenderer;
 import com.drehverschluss.hudscope.hud.Layout;
+import com.drehverschluss.hudscope.hud.PartTint;
 import com.drehverschluss.hudscope.hud.PixelFont;
 import com.drehverschluss.hudscope.hud.Texts;
 import com.drehverschluss.hudscope.hud.ThemeDraw;
+import com.drehverschluss.hudscope.layout.HudPart;
 import com.drehverschluss.hudscope.state.HudState;
 import com.drehverschluss.hudscope.theme.Graphic;
 import com.drehverschluss.hudscope.theme.ThemeColors;
@@ -82,6 +84,7 @@ public final class BeltRenderer {
         }
         // a shield or medallion that is not attached to the belt draws its overhang with its place (badges)
         if (l.shieldShown() && l.shieldOnBelt()) {
+            boolean tint = PartTint.begin(g, HudPart.SHIELD);
             ThemeDraw.overhang(g, ThemeManager.part(ThemePart.ARMOR_SHIELD), l.shieldX(), l.shieldY(), all);
             int dark = toughnessRows(s.toughness(), HudscopeConfig.toughnessFull());
             if (dark > 0) {
@@ -89,12 +92,17 @@ public final class BeltRenderer {
                 ThemeDraw.overhang(g, ThemeManager.part(ThemePart.ARMOR_SHIELD_TOUGH), l.shieldX(), l.shieldY(),
                         new ThemeDraw.Clip(all.x0(), skip == 0 ? all.y0() : skip, all.x1(), all.y1()));
             }
+            PartTint.end(g, tint);
         }
         if (l.medallionShown() && l.medallionOnBelt()) {
+            boolean tint = PartTint.begin(g, HudPart.MEDALLION);
             ThemeDraw.overhang(g, ThemeManager.part(ThemePart.LEVEL_MEDALLION), l.medallionX(), l.medallionY(), all);
+            PartTint.end(g, tint);
         }
         if (l.castbarOnBelt()) {
+            boolean tint = PartTint.begin(g, HudPart.CAST_BAR);
             CastRenderer.overhang(g, l);
+            PartTint.end(g, tint);
         }
         blend();
         // ImmediatelyFast would draw these together with the places of the same graphics, in front of the icons
@@ -137,6 +145,7 @@ public final class BeltRenderer {
         blend();
         int dark = toughnessRows(s.toughness(), HudscopeConfig.toughnessFull());
         if (l.shieldShown()) {
+            boolean tint = PartTint.begin(g, HudPart.SHIELD);
             Graphic shield = ThemeManager.part(ThemePart.ARMOR_SHIELD);
             Graphic tough = ThemeManager.part(ThemePart.ARMOR_SHIELD_TOUGH);
             int skip = Layout.SHIELD_HEIGHT - dark;
@@ -153,27 +162,36 @@ public final class BeltRenderer {
                             tough != null ? tough.height() : 0);
                 }
             }
+            PartTint.end(g, tint);
         }
         if (l.medallionShown()) {
+            boolean tint = PartTint.begin(g, HudPart.MEDALLION);
             Graphic medallion = ThemeManager.part(ThemePart.LEVEL_MEDALLION);
             if (l.medallionOnBelt()) {
                 ThemeDraw.blit(g, medallion, l.medallionX(), l.medallionY());
             } else {
                 ThemeDraw.canvas(g, medallion, l.medallionX(), l.medallionY(), whole(medallion), 0, medallion != null ? medallion.height() : 0);
             }
+            PartTint.end(g, tint);
         }
         RenderSystem.disableBlend();
         if (l.medallionShown() && XpRenderer.inMedallion()) {
+            boolean tint = PartTint.begin(g, HudPart.MEDALLION);
             XpRenderer.medallion(g, l, s);
+            PartTint.end(g, tint);
         }
 
         if (l.shieldShown()) {
+            boolean tint = PartTint.begin(g, HudPart.SHIELD);
             Texts.outlined(g, font, String.valueOf(s.armor()), l.shieldX() + Layout.SHIELD_WIDTH / 2, l.shieldY() + Layout.SHIELD_TEXT_Y,
                     ThemeManager.colors().armorText());
+            PartTint.end(g, tint);
         }
         // vanilla hides the level together with the XP bar on a mount that can jump; the medallion keeps both
         if (l.medallionShown() && (XpRenderer.inMedallion() || !s.vehicle().jumpShown())) {
+            boolean tint = PartTint.begin(g, HudPart.MEDALLION);
             level(g, font, l, s.xpLevel());
+            PartTint.end(g, tint);
         }
     }
 

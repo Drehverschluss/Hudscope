@@ -4,8 +4,10 @@ import com.drehverschluss.hudscope.config.EffectTime;
 import com.drehverschluss.hudscope.config.HudscopeConfig;
 import com.drehverschluss.hudscope.hud.HudScale;
 import com.drehverschluss.hudscope.hud.Layout;
+import com.drehverschluss.hudscope.hud.PartTint;
 import com.drehverschluss.hudscope.hud.PixelFont;
 import com.drehverschluss.hudscope.hud.belt.BeltStyle;
+import com.drehverschluss.hudscope.layout.HudPart;
 import com.drehverschluss.hudscope.platform.ClientServices;
 import com.drehverschluss.hudscope.state.HudState;
 import com.drehverschluss.hudscope.theme.Graphic;
@@ -98,12 +100,23 @@ public final class EffectRenderer {
         }
         long now = Util.getMillis();
         List<Shown> shown = new ArrayList<>();
-        List<Text> texts = new ArrayList<>();
-        side(EffectBlock.of(true, scale, l), samples ? SAMPLE_LEFT : LEFT, effects(s, true, elsewhere), now, shown, texts);
+        List<Text> leftTexts = new ArrayList<>();
+        List<Text> rightTexts = new ArrayList<>();
+        side(EffectBlock.of(true, scale, l), samples ? SAMPLE_LEFT : LEFT, effects(s, true, elsewhere), now, shown, leftTexts);
         int leftCount = shown.size();
-        side(EffectBlock.of(false, scale, l), samples ? SAMPLE_RIGHT : RIGHT, effects(s, false, elsewhere), now, shown, texts);
+        side(EffectBlock.of(false, scale, l), samples ? SAMPLE_RIGHT : RIGHT, effects(s, false, elsewhere), now, shown, rightTexts);
         boxes = new int[][] {box(shown.subList(0, leftCount)), box(shown.subList(leftCount, shown.size()))};
-        if (shown.isEmpty()) {
+        // one side after the other, so the layout editor can tint each block on its own
+        boolean tint = PartTint.begin(g, HudPart.GOOD_EFFECTS);
+        drawSide(g, shown.subList(0, leftCount), leftTexts);
+        PartTint.end(g, tint);
+        tint = PartTint.begin(g, HudPart.BAD_EFFECTS);
+        drawSide(g, shown.subList(leftCount, shown.size()), rightTexts);
+        PartTint.end(g, tint);
+    }
+
+    private static void drawSide(GuiGraphics g, List<Shown> shown, List<Text> texts) {
+        if (shown.isEmpty() && texts.isEmpty()) {
             return;
         }
         boolean framed = EffectBlock.framed();

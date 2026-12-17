@@ -58,7 +58,7 @@ public final class TemperatureRenderer {
     /** The readout is drawn in this frame (Cold Sweat shows its icons only to a player who can be hurt, in creative only the world gauge). */
     public static boolean shown(HudState s) {
         HudState.Temperature t = s.temperature();
-        if (!t.present() || !HudscopeConfig.temperatureIndicator() || !HudLayout.shown(HudPart.TEMPERATURE)) {
+        if (!t.present() || !HudscopeConfig.temperatureIndicator() || !HudLayout.drawn(HudPart.TEMPERATURE)) {
             return false;
         }
         if (s.creativeLayout()) {

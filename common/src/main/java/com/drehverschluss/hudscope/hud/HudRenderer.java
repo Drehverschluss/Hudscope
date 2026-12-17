@@ -4,6 +4,7 @@ import com.drehverschluss.hudscope.hud.belt.BeltRenderer;
 import com.drehverschluss.hudscope.hud.belt.RollRenderer;
 import com.drehverschluss.hudscope.hud.effect.EffectRenderer;
 import com.drehverschluss.hudscope.hud.orb.OrbRenderer;
+import com.drehverschluss.hudscope.layout.HudPart;
 import com.drehverschluss.hudscope.state.HudState;
 import com.drehverschluss.hudscope.state.StateCollector;
 import java.util.List;
@@ -22,7 +23,17 @@ import net.minecraft.world.entity.player.Player;
  * All positions come from {@link Layout}, in the pixels of {@link HudScale}; only the messages are drawn in GUI pixels.
  */
 public final class HudRenderer {
+    /** Over the world and the layers below the HUD while the layout editor is open, so the HUD stands out. */
+    private static final int EDITOR_DIM = 0x90000000;
+    /** The layout editor is open: the world is darkened below the HUD. */
+    private static volatile boolean dimWorld;
+
     private HudRenderer() {}
+
+    /** The layout editor: darken the world below the HUD (true) or not. */
+    public static void dimWorld(boolean dim) {
+        dimWorld = dim;
+    }
 
     /** The own GUI layer. Checks F1, spectator, a missing player and the config itself (vanilla conditions do not apply). */
     public static void render(GuiGraphics g, DeltaTracker deltaTracker) {
@@ -33,6 +44,9 @@ public final class HudRenderer {
         HudState s = StateCollector.frame(partialTick);
         if (s == null) {
             return;
+        }
+        if (dimWorld) {
+            g.fill(0, 0, g.guiWidth(), g.guiHeight(), EDITOR_DIM);
         }
         HudScale scale = HudScale.current();
         Layout l = Layout.of(scale.width(), scale.height(), s.skills().rowVisible(), s.creativeLayout());
@@ -58,11 +72,19 @@ public final class HudRenderer {
         Player camera = mc.getCameraEntity() instanceof Player p ? p : mc.player;
         BeltRenderer.items(g, mc.font, l, s, camera, partialTick);
         BeltRenderer.attackIndicator(g, l);
+        boolean tint = PartTint.begin(g, HudPart.ARTIFACTS);
         BeltRenderer.artifacts(g, l, s.artifacts(), camera, partialTick);
+        PartTint.end(g, tint);
+        tint = PartTint.begin(g, HudPart.TEMPERATURE);
         TemperatureRenderer.render(g, l, s, camera.tickCount);
+        PartTint.end(g, tint);
+        tint = PartTint.begin(g, HudPart.CAST_BAR);
         CastRenderer.bar(g, l);
+        PartTint.end(g, tint);
         List<HudState.Resource> resources = ResourceRenderer.fitting(l, s);
+        tint = PartTint.begin(g, HudPart.CLASS_RESOURCES);
         ResourceRenderer.render(g, l, s, resources);
+        PartTint.end(g, tint);
         EffectRenderer.render(g, l, scale, s, resources.stream().map(HudState.Resource::effect).collect(Collectors.toSet()));
     }
 }

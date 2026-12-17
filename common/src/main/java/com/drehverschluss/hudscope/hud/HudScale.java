@@ -29,8 +29,12 @@ public record HudScale(double gui, double hud, int width, int height) {
 
     /** @param screenWidth screen size in screen pixels */
     public static HudScale of(int screenWidth, int screenHeight, double gui) {
+        return of(screenWidth, screenHeight, gui, HudLayout.groupWidth());
+    }
+
+    /** @param min the GUI width the HUD needs ({@link HudLayout#groupWidth()}; the layout editor asks with {@link #MIN_WIDTH}) */
+    public static HudScale of(int screenWidth, int screenHeight, double gui, int min) {
         double hud = gui;
-        int min = HudLayout.groupWidth();
         while (hud > 1 && Mth.ceil(screenWidth / hud) < min) {
             // the next smaller whole number (also from a fractional scale some mods allow)
             hud = Math.max(1, Math.ceil(hud) - 1);

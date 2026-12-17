@@ -7,6 +7,7 @@ import com.drehverschluss.hudscope.config.JsonConfigFile;
 import com.drehverschluss.hudscope.hud.Hud;
 import com.drehverschluss.hudscope.hud.belt.XpRenderer;
 import com.drehverschluss.hudscope.screen.ConfigScreen;
+import com.drehverschluss.hudscope.screen.LayoutEditorScreen;
 import com.drehverschluss.hudscope.state.StateCollector;
 import com.drehverschluss.hudscope.theme.ThemeManager;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -22,6 +23,8 @@ import net.minecraft.server.packs.resources.ResourceManager;
 public final class HudscopeClient {
     /** Opens the config screen; not bound by default. */
     public static final KeyMapping CONFIG_KEY = new KeyMapping("key.hudscope.config", InputConstants.UNKNOWN.getValue(), "key.categories.hudscope");
+    /** Opens the layout editor; not bound by default. */
+    public static final KeyMapping LAYOUT_KEY = new KeyMapping("key.hudscope.layout", InputConstants.UNKNOWN.getValue(), "key.categories.hudscope");
 
     private HudscopeClient() {}
 
@@ -50,6 +53,9 @@ public final class HudscopeClient {
         while (CONFIG_KEY.consumeClick()) {
             openConfig();
         }
+        while (LAYOUT_KEY.consumeClick()) {
+            openLayoutEditor();
+        }
     }
 
     /** In a world. Opens the screen a moment later, because the chat closes the current screen after a command. */
@@ -58,6 +64,16 @@ public final class HudscopeClient {
         mc.tell(() -> {
             if (mc.screen == null) {
                 mc.setScreen(new ConfigScreen(null));
+            }
+        });
+    }
+
+    /** In a world with the HUD shown, like {@link #openConfig}: the layout editor needs the real HUD. */
+    public static void openLayoutEditor() {
+        Minecraft mc = Minecraft.getInstance();
+        mc.tell(() -> {
+            if (mc.screen == null && mc.level != null && mc.player != null) {
+                mc.setScreen(new LayoutEditorScreen(null));
             }
         });
     }

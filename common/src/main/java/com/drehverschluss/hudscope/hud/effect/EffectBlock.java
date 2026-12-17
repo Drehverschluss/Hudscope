@@ -57,27 +57,41 @@ public record EffectBlock(int x, int y, int step, int columns, int rows, boolean
     /** From the middle pixel of an orb to the inner end of a block beside it (on both sides). */
     private static final int BESIDE_GAP = BESIDE_INNER + Layout.ORB_LEFT_X;
 
-    /** The block of a side in this frame; null: hidden in the layout. */
+    /** The block of a side in this frame; null: hidden in the layout (the layout editor draws a hidden one faded). */
     public static EffectBlock of(boolean left, HudScale scale, Layout l) {
         HudPart part = left ? HudPart.GOOD_EFFECTS : HudPart.BAD_EFFECTS;
         Placement p = HudLayout.placement(part);
-        if (p.hidden()) {
+        if (!HudLayout.drawn(part)) {
             return null;
         }
-        int pitch = rowPitch();
-        int columns = framed() ? Layout.EFFECTS_PER_ROW_FRAMED : Layout.EFFECTS_PER_ROW;
         if (!p.attached()) {
-            return free(left, scale, p, columns);
+            return free(left, scale, p, columnsPerRow());
         }
+        EffectBlock block = attached(left, scale, l, position(left));
+        return p.x() == 0 && p.y() == 0 ? block : block.moved(p.x(), p.y(), scale);
+    }
+
+    /** The place of the block attached beside its orb without deviation: where the layout editor attaches it again. */
+    public static HudLayout.Rect home(boolean left, HudScale scale, Layout l) {
+        return attached(left, scale, l, EffectPosition.BESIDE_ORB).reserved();
+    }
+
+    private static int columnsPerRow() {
+        return framed() ? Layout.EFFECTS_PER_ROW_FRAMED : Layout.EFFECTS_PER_ROW;
+    }
+
+    /** Attached to its orb at this position, without the deviation of the layout. */
+    private static EffectBlock attached(boolean left, HudScale scale, Layout l, EffectPosition position) {
+        int pitch = rowPitch();
+        int columns = columnsPerRow();
         HudLayout.Rect orb = l.parts().place(left ? HudPart.LEFT_ORB : HudPart.RIGHT_ORB);
         int center = orb.x() + Layout.ORB_CENTER;
-        EffectBlock block = switch (position(left)) {
+        return switch (position) {
             case BESIDE_ORB -> beside(left, scale, orb, center, columns, pitch);
             case SCREEN_CORNER -> corner(left, scale, columns, rows(EffectPosition.SCREEN_CORNER, scale, 0), left ? Layout.EFFECTS_CORNER_MARGIN
                     : scale.width() - Layout.EFFECTS_CORNER_MARGIN - width(), Layout.EFFECTS_CORNER_MARGIN);
             default -> above(left, scale, orb, center, columns, pitch);
         };
-        return p.x() == 0 && p.y() == 0 ? block : block.moved(p.x(), p.y(), scale);
     }
 
     private static EffectBlock above(boolean left, HudScale scale, HudLayout.Rect orb, int center, int columns, int pitch) {
@@ -126,6 +140,11 @@ public record EffectBlock(int x, int y, int step, int columns, int rows, boolean
         }
         return p.anchor().atBottom() ? new EffectBlock(r.x(), r.bottom() - pitch, -pitch, columns, rows, rightToLeft, false)
                 : new EffectBlock(r.x(), r.y(), pitch, columns, rows, rightToLeft, false);
+    }
+
+    /** Size of a free block (width, height of all its rows) with the effect settings in effect: for the layout editor. */
+    public static HudLayout.Rect freeSize(HudScale scale) {
+        return new HudLayout.Rect(0, 0, width(), rows(EffectPosition.FREE, scale, 0) * rowPitch());
     }
 
     /** Moved by the deviation of the layout, kept on the screen. */

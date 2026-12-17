@@ -429,9 +429,9 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
         return parts.place(HudPart.SHIELD).y();
     }
 
-    /** The shield is drawn (not in creative, not hidden). */
+    /** The shield is drawn (not in creative, not hidden; hidden ones faded in the layout editor). */
     public boolean shieldShown() {
-        return !creative && HudLayout.shown(HudPart.SHIELD);
+        return !creative && HudLayout.drawn(HudPart.SHIELD);
     }
 
     /** Its overhang lies behind everything on the belt, as before; a detached shield is drawn in one piece. */
@@ -447,9 +447,9 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
         return parts.place(HudPart.MEDALLION).y();
     }
 
-    /** The medallion is drawn (not in creative, not hidden). */
+    /** The medallion is drawn (not in creative, not hidden; hidden ones faded in the layout editor). */
     public boolean medallionShown() {
-        return !creative && HudLayout.shown(HudPart.MEDALLION);
+        return !creative && HudLayout.drawn(HudPart.MEDALLION);
     }
 
     /** Its overhang lies behind everything on the belt; a detached medallion is drawn in one piece. */
@@ -512,7 +512,7 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
     }
 
     public boolean artifactsShown() {
-        return HudLayout.shown(HudPart.ARTIFACTS);
+        return HudLayout.drawn(HudPart.ARTIFACTS);
     }
 
     public int resourceX() {
@@ -547,7 +547,7 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
     }
 
     public boolean resourcesShown() {
-        return HudLayout.shown(HudPart.CLASS_RESOURCES);
+        return HudLayout.drawn(HudPart.CLASS_RESOURCES);
     }
 
     /** Right edge of the temperature readout (it grows to the left from there). */
@@ -561,7 +561,7 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
     }
 
     public boolean temperatureShown() {
-        return HudLayout.shown(HudPart.TEMPERATURE);
+        return HudLayout.drawn(HudPart.TEMPERATURE);
     }
 
     /** Top of the cast bar line, counted from the bottom edge of the belt (its default place). */

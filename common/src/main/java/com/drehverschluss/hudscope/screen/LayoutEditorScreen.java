@@ -1,0 +1,1030 @@
+package com.drehverschluss.hudscope.screen;
+
+import com.drehverschluss.hudscope.config.ConfigKey;
+import com.drehverschluss.hudscope.config.ConfigValues;
+import com.drehverschluss.hudscope.config.EffectPosition;
+import com.drehverschluss.hudscope.config.HudscopeConfig;
+import com.drehverschluss.hudscope.hud.Hud;
+import com.drehverschluss.hudscope.hud.HudRenderer;
+import com.drehverschluss.hudscope.hud.HudScale;
+import com.drehverschluss.hudscope.hud.Layout;
+import com.drehverschluss.hudscope.hud.effect.EffectBlock;
+import com.drehverschluss.hudscope.layout.HudAnchor;
+import com.drehverschluss.hudscope.layout.HudLayout;
+import com.drehverschluss.hudscope.layout.HudPart;
+import com.drehverschluss.hudscope.layout.Placement;
+import com.drehverschluss.hudscope.state.EditorSamples;
+import com.drehverschluss.hudscope.state.HudState;
+import com.drehverschluss.hudscope.state.StateCollector;
+import com.mojang.blaze3d.platform.Window;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.CycleButton;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.components.toasts.SystemToast;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.CommonComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.Mth;
+import org.lwjgl.glfw.GLFW;
+
+/**
+ * The layout editor (built like the editors of Perilscope and Flaskborne): the real HUD with example data, the world darkened below it, a
+ * frame with its name around every movable part ({@link HudPart}), a line from an attached part to the dock point of its parent.
+ * <ul>
+ *     <li>Dragging an attached part moves it on its parent ({@link HudLayout#attachedAt}); its attached children come along. Dragging a
+ *     detached part moves it on the screen, on the anchor of the third its middle is in ({@link HudLayout#detachedAt}). A part cannot leave
+ *     the screen. While dragging, the part snaps ({@link #SNAP} px, with a guide line) to the edges and the middle of the screen, to the
+ *     edges and middles of the other parts and to its home, its default place on its parent, which attaches it again. Shift: no snapping
+ *     and no grid. The grid (2, 4 or 8 px) puts the place on a multiple, where it does not snap.</li>
+ *     <li>Dragging an effect block frees it (position "Free (Editor)"); attaching it again puts it beside its orb.</li>
+ *     <li>Right click: a menu to detach or attach the part where it is, to reset it and to hide or show it. Arrow keys move the selected
+ *     part by 1 px, with Shift by 10 px. Ctrl+Z undoes the last change, again and again.</li>
+ *     <li>Hidden parts are drawn faded, parts of a missing mod grey with a hint ({@code PartTint}).</li>
+ * </ul>
+ * Every change is in effect at once and is written when the screen closes, however that happens (Done, Esc); "Cancel" puts the layout back
+ * first. Mouse positions are turned into HUD pixels, so the editor also works while the HUD is drawn a GUI step smaller ({@link HudScale}).
+ */
+public final class LayoutEditorScreen extends Screen {
+    private static final SystemToast.SystemToastId TOAST = new SystemToast.SystemToastId();
+    private static final int TOP = 4;
+    private static final int BUTTON_HEIGHT = 20;
+    private static final int GAP = 4;
+    private static final int SMALL_WIDTH = 70;
+    private static final int WIDE_WIDTH = 110;
+    private static final int SAMPLES_WIDTH = 130;
+    /** How close (HUD pixels) a part has to come to an edge, a middle or its home to snap to it. */
+    private static final int SNAP = 4;
+    private static final List<Integer> GRIDS = List.of(0, 2, 4, 8);
+    private static final int UNDO_STEPS = 100;
+
+    private static final int LABEL_PAD = 2;
+    /** Behind a name, nearly opaque like a tooltip, so it can be read over the decorations of a theme. */
+    private static final int LABEL_BACKGROUND = 0xF0100010;
+    private static final int SELECTED_COLOR = 0xFFFFFFFF;
+    private static final int HOVER_TEXT = 0xFFE0E0E0;
+    private static final int IDLE_TEXT = 0xFFA0A0A0;
+    private static final int NOTE_TEXT = 0xFF8A8A8A;
+    private static final int SELECTED_NOTE_TEXT = 0xFFC8C8C8;
+    private static final int HINT_COLOR = 0xFFE0E0E0;
+    private static final int KEYS_COLOR = 0xFFAAAAAA;
+    private static final int WARNING_COLOR = 0xFFFFFF55;
+    private static final int GUIDE_COLOR = 0xD0FFFF55;
+    private static final int HOME_COLOR = 0x90FFFF55;
+    /** Frames of the parts of a missing mod. */
+    private static final int MISSING_COLOR = 0x909090;
+    /** Alpha of the frames and lines of the parts that are not selected. */
+    private static final int IDLE_ALPHA = 0x70;
+    private static final int HOVER_ALPHA = 0xD0;
+    /** Which names get their place first: the large parts, the belt last (its name may go inside it). */
+    private static final List<HudPart> LABEL_ORDER = List.of(HudPart.LEFT_ORB, HudPart.RIGHT_ORB, HudPart.GOOD_EFFECTS, HudPart.BAD_EFFECTS,
+            HudPart.CAST_BAR, HudPart.CLASS_RESOURCES, HudPart.ARTIFACTS, HudPart.TEMPERATURE, HudPart.SHIELD, HudPart.MEDALLION, HudPart.BELT);
+    /** Not drawn in creative (the editor shows their frames, so they can be placed all the same). */
+    private static final List<HudPart> NOT_IN_CREATIVE = List.of(HudPart.LEFT_ORB, HudPart.RIGHT_ORB, HudPart.SHIELD, HudPart.MEDALLION);
+    /** Half the size of the marks at the ends of a line: a diamond on the dock point, a square on the part. */
+    private static final int MARK = 2;
+    private static final int MENU_ROW = 12;
+    private static final int MENU_PAD = 4;
+
+    /** The examples and the grid stay as the player chose them until the game is closed. */
+    private static boolean samples = true;
+    private static int grid;
+
+    private final Screen parent;
+    /** The values "Cancel" goes back to. */
+    private final ConfigValues before;
+    /** The values before each change, the last one first. */
+    private final Deque<ConfigValues> undo = new ArrayDeque<>();
+    private HudPart selected;
+    private HudPart dragged;
+    /** From the top left corner of the dragged place to the mouse, in whole HUD pixels. */
+    private int grabX;
+    private int grabY;
+    /** The drag changed the layout already (one undo step for the whole drag). */
+    private boolean dragChanged;
+    /** The part the arrow keys moved last (one undo step for a row of presses). */
+    private HudPart nudged;
+    /** Guide lines of the last snap, HUD pixels; -1: none. */
+    private int guideX = -1;
+    private int guideY = -1;
+    /** The home of the dragged part, and whether it snapped there. */
+    private HudLayout.Rect home;
+    private boolean atHome;
+    private boolean cancelled;
+    private boolean resetArmed;
+    private Menu menu;
+    private Button undoButton;
+    private Button resetPartButton;
+    private Button resetAllButton;
+    private int hintY;
+
+    public LayoutEditorScreen(Screen parent) {
+        super(Component.translatable("hudscope.editor.title"));
+        this.parent = parent;
+        this.before = HudscopeConfig.values();
+    }
+
+    // ------------------------------------------------------------------------------------------------ screen
+
+    @Override
+    protected void init() {
+        HudLayout.editor(true);
+        HudRenderer.dimWorld(true);
+        EditorSamples.set(samples);
+        List<AbstractWidget> row = new ArrayList<>();
+        row.add(Button.builder(CommonComponents.GUI_DONE, button -> onClose()).width(SMALL_WIDTH).build());
+        row.add(Button.builder(CommonComponents.GUI_CANCEL, button -> cancel())
+                .tooltip(Tooltip.create(Component.translatable("hudscope.editor.cancel.tooltip"))).width(SMALL_WIDTH).build());
+        undoButton = Button.builder(Component.translatable("hudscope.editor.undo"), button -> undo())
+                .tooltip(Tooltip.create(Component.translatable("hudscope.editor.undo.tooltip"))).width(SMALL_WIDTH).build();
+        row.add(undoButton);
+        resetPartButton = Button.builder(Component.translatable("hudscope.editor.reset_part"), button -> {
+            if (selected != null) {
+                resetPart(selected);
+            }
+        }).tooltip(Tooltip.create(Component.translatable("hudscope.editor.reset_part.tooltip"))).width(WIDE_WIDTH).build();
+        row.add(resetPartButton);
+        resetAllButton = Button.builder(Component.translatable("hudscope.editor.reset_all"), button -> resetAll())
+                .tooltip(Tooltip.create(Component.translatable("hudscope.editor.reset_all.tooltip"))).width(WIDE_WIDTH).build();
+        row.add(resetAllButton);
+        row.add(CycleButton.onOffBuilder(samples).withTooltip(on -> Tooltip.create(Component.translatable("hudscope.editor.samples.tooltip")))
+                .create(0, 0, SAMPLES_WIDTH, BUTTON_HEIGHT, Component.translatable("hudscope.editor.samples"), (button, on) -> {
+                    samples = on;
+                    EditorSamples.set(on);
+                }));
+        row.add(CycleButton.<Integer>builder(size -> size == 0 ? CommonComponents.OPTION_OFF : Component.translatable("hudscope.editor.grid.px", size))
+                .withValues(GRIDS).withInitialValue(grid).withTooltip(size -> Tooltip.create(Component.translatable("hudscope.editor.grid.tooltip")))
+                .create(0, 0, WIDE_WIDTH, BUTTON_HEIGHT, Component.translatable("hudscope.editor.grid"), (button, size) -> grid = size));
+        hintY = placeRows(row) + 6;
+        refreshButtons();
+    }
+
+    /** Centred rows at the top, as many buttons in a row as fit; returns the bottom of the last row. */
+    private int placeRows(List<AbstractWidget> widgets) {
+        int y = TOP;
+        int i = 0;
+        while (i < widgets.size()) {
+            int end = i;
+            int total = widgets.get(i).getWidth();
+            while (end + 1 < widgets.size() && total + GAP + widgets.get(end + 1).getWidth() <= width - 2 * GAP) {
+                end++;
+                total += GAP + widgets.get(end).getWidth();
+            }
+            int x = (width - total) / 2;
+            for (int k = i; k <= end; k++) {
+                AbstractWidget widget = widgets.get(k);
+                widget.setPosition(x, y);
+                widget.setHeight(BUTTON_HEIGHT);
+                addRenderableWidget(widget);
+                x += widget.getWidth() + GAP;
+            }
+            i = end + 1;
+            y += BUTTON_HEIGHT + GAP;
+        }
+        return y - GAP;
+    }
+
+    @Override
+    public void tick() {
+        refreshButtons();
+    }
+
+    private void refreshButtons() {
+        if (undoButton == null) {
+            return;
+        }
+        undoButton.active = !undo.isEmpty();
+        resetPartButton.active = selected != null && !atDefault(selected);
+        resetAllButton.active = HudscopeConfig.layoutKeys().stream().anyMatch(LayoutEditorScreen::changed);
+        if (!resetAllButton.active) {
+            resetArmed = false;
+        }
+        resetAllButton.setMessage(Component.translatable(resetArmed ? "hudscope.editor.reset_all.confirm" : "hudscope.editor.reset_all"));
+    }
+
+    private void cancel() {
+        cancelled = true;
+        HudscopeConfig.preview(before);
+        onClose();
+    }
+
+    @Override
+    public void onClose() {
+        minecraft.setScreen(parent);
+    }
+
+    @Override
+    public void removed() {
+        HudLayout.editor(false);
+        HudRenderer.dimWorld(false);
+        EditorSamples.set(false);
+        dragged = null;
+        if (!HudscopeConfig.save()) {
+            Minecraft mc = Minecraft.getInstance();
+            mc.getToasts().addToast(SystemToast.multiline(mc, TOAST, title,
+                    Component.translatable("config.hudscope.not_saved", HudscopeConfig.SPEC.displayPath())));
+        }
+        if (!cancelled && parent instanceof ConfigScreen config) {
+            config.keepLayout();
+        }
+    }
+
+    /** No blur and no darkening here: the HUD darkens the world below itself ({@link HudRenderer#dimWorld}). */
+    @Override
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {}
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        View v = view();
+        if (v != null) {
+            HudPart hover = dragged != null ? dragged : menu != null ? menu.part : v.partAt(mouseX, mouseY);
+            v.draw(g, hover);
+        }
+        super.render(g, mouseX, mouseY, partialTick);
+        int y = lines(g, Component.translatable("hudscope.editor.hint"), hintY, HINT_COLOR);
+        y = lines(g, Component.translatable("hudscope.editor.hint.keys"), y, KEYS_COLOR);
+        if (v != null && layoutShrinks(v)) {
+            y = lines(g, Component.translatable("hudscope.editor.shrinks"), y + 2, WARNING_COLOR);
+        }
+        if (!Hud.isActive()) {
+            lines(g, Component.translatable("hudscope.editor.hud_off"), y + 2, WARNING_COLOR);
+        }
+        if (menu != null) {
+            menu.render(g, mouseX, mouseY);
+        }
+    }
+
+    /** Centred, wrapped to the screen; returns the line below. */
+    private int lines(GuiGraphics g, Component text, int y, int color) {
+        for (FormattedCharSequence line : font.split(text, width - 2 * GAP)) {
+            g.drawCenteredString(font, line, width / 2, y, color);
+            y += font.lineHeight + 1;
+        }
+        return y;
+    }
+
+    /** The HUD is drawn smaller than with the default layout because the belt group no longer fits (an attached belt moved sideways). */
+    private static boolean layoutShrinks(View v) {
+        Window window = Minecraft.getInstance().getWindow();
+        return v.scale.hud() < HudScale.of(window.getWidth(), window.getHeight(), window.getGuiScale(), HudScale.MIN_WIDTH).hud();
+    }
+
+    // ------------------------------------------------------------------------------------------------ mouse and keys
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (menu != null) {
+            Menu open = menu;
+            menu = null;
+            open.click(mouseX, mouseY);
+            return true;
+        }
+        if (super.mouseClicked(mouseX, mouseY, button)) {
+            return true;
+        }
+        resetArmed = false;
+        View v = view();
+        HudPart part = v != null ? v.partAt(mouseX, mouseY) : null;
+        selected = part;
+        nudged = null;
+        if (part == null) {
+            return false;
+        }
+        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+            HudLayout.Rect r = v.place(part);
+            dragged = part;
+            dragChanged = false;
+            grabX = Mth.floor(v.hudX(mouseX)) - r.x();
+            grabY = Mth.floor(v.hudY(mouseY)) - r.y();
+            return true;
+        }
+        if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
+            menu = new Menu(part, (int) mouseX, (int) mouseY);
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (dragged == null || button != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+            return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+        }
+        View v = view();
+        if (v != null) {
+            drag(v, dragged, Mth.floor(v.hudX(mouseX)) - grabX, Mth.floor(v.hudY(mouseY)) - grabY, !hasShiftDown());
+        }
+        return true;
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+            dragged = null;
+            dragChanged = false;
+            guideX = -1;
+            guideY = -1;
+            home = null;
+            atHome = false;
+        }
+        return super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (menu != null && keyCode == GLFW.GLFW_KEY_ESCAPE) {
+            menu = null;
+            return true;
+        }
+        boolean shift = (modifiers & GLFW.GLFW_MOD_SHIFT) != 0;
+        boolean control = (modifiers & (Minecraft.ON_OSX ? GLFW.GLFW_MOD_SUPER : GLFW.GLFW_MOD_CONTROL)) != 0;
+        if (control && keyCode == GLFW.GLFW_KEY_Z) {
+            undo();
+            return true;
+        }
+        if (selected != null && dragged == null) {
+            int step = shift ? 10 : 1;
+            int dx = keyCode == GLFW.GLFW_KEY_LEFT ? -step : keyCode == GLFW.GLFW_KEY_RIGHT ? step : 0;
+            int dy = keyCode == GLFW.GLFW_KEY_UP ? -step : keyCode == GLFW.GLFW_KEY_DOWN ? step : 0;
+            if (dx != 0 || dy != 0) {
+                nudge(selected, dx, dy);
+                return true;
+            }
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    // ------------------------------------------------------------------------------------------------ changes
+
+    /**
+     * Drags the part to {@code x, y} (HUD pixels): to its home if it is that close (attached again there), else snapped to an edge or a
+     * middle, else on the grid; then {@link #moved}.
+     */
+    void drag(View v, HudPart part, int x, int y, boolean snapping) {
+        HudLayout.Rect r = v.place(part);
+        if (r == null) {
+            return;
+        }
+        HudLayout.Rect size = part.floating() ? EffectBlock.freeSize(v.scale) : r;
+        home = v.home(part);
+        atHome = false;
+        guideX = -1;
+        guideY = -1;
+        if (snapping && home != null && Math.abs(x - home.x()) <= SNAP && Math.abs(y - home.y()) <= SNAP) {
+            atHome = true;
+            change(attachedHome(part), !dragChanged);
+            dragChanged = true;
+            return;
+        }
+        if (snapping) {
+            List<HudLayout.Rect> others = v.others(part);
+            int[] sx = snap(x, size.w(), v.width(), others, true);
+            int[] sy = snap(y, size.h(), v.height(), others, false);
+            x = sx[0];
+            y = sy[0];
+            guideX = sx[1];
+            guideY = sy[1];
+            if (grid > 0 && guideX < 0) {
+                x = Math.round(x / (float) grid) * grid;
+            }
+            if (grid > 0 && guideY < 0) {
+                y = Math.round(y / (float) grid) * grid;
+            }
+        }
+        change(moved(v, part, x, y), !dragChanged);
+        dragChanged = true;
+    }
+
+    /**
+     * The closest of the edges and middles of the screen and of the other parts on one axis, if it is {@link #SNAP} or closer: the
+     * position that lines up with it and where to draw the guide; else the position as it is, without a guide.
+     *
+     * @return {position, guide or -1}
+     */
+    private static int[] snap(int position, int size, int screen, List<HudLayout.Rect> others, boolean horizontal) {
+        List<int[]> targets = new ArrayList<>();
+        targets.add(new int[] {0, 0});
+        targets.add(new int[] {(screen - size) / 2, screen / 2});
+        targets.add(new int[] {screen - size, screen - 1});
+        for (HudLayout.Rect o : others) {
+            int start = horizontal ? o.x() : o.y();
+            int end = horizontal ? o.right() : o.bottom();
+            targets.add(new int[] {start, start});
+            targets.add(new int[] {end, end});
+            targets.add(new int[] {start - size, start});
+            targets.add(new int[] {end - size, end});
+            targets.add(new int[] {start + (end - start - size) / 2, (start + end) / 2});
+        }
+        int[] best = {position, -1};
+        int distance = SNAP + 1;
+        for (int[] target : targets) {
+            int d = Math.abs(target[0] - position);
+            if (d < distance) {
+                distance = d;
+                best = target;
+            }
+        }
+        return best;
+    }
+
+    /** Moves the part by {@code dx, dy}; an attached effect block stays attached (its deviation changes). */
+    void nudge(HudPart part, int dx, int dy) {
+        View v = view();
+        HudLayout.Rect r = v != null ? v.place(part) : null;
+        if (r == null) {
+            return;
+        }
+        Placement p = HudscopeConfig.placement(part);
+        ConfigValues next = part.floating() && p.attached() ? HudscopeConfig.values().with(HudscopeConfig.placementKey(part), p.attached(p.x() + dx,
+                p.y() + dy)) : moved(v, part, r.x() + dx, r.y() + dy);
+        change(next, nudged != part);
+        nudged = part;
+    }
+
+    /**
+     * The values with the place of the part at {@code x, y} (HUD pixels, kept on the screen): an attached part stays on its parent, a
+     * detached one gets the anchor of the third its middle is in. An effect block becomes free.
+     */
+    ConfigValues moved(View v, HudPart part, int x, int y) {
+        HudLayout.Rect r = v.place(part);
+        if (part.floating()) {
+            HudLayout.Rect size = EffectBlock.freeSize(v.scale);
+            int fx = Mth.clamp(x, 0, Math.max(0, v.width() - size.w()));
+            int fy = Mth.clamp(y, 0, Math.max(0, v.height() - size.h()));
+            HudAnchor anchor = HudAnchor.nearest(fx + size.w() / 2, fy + size.h() / 2, v.width(), v.height());
+            Placement p = HudscopeConfig.placement(part).detached(anchor, anchor.offsetX(fx, v.width(), size.w()), anchor.offsetY(fy, v.height(), size.h()));
+            return HudscopeConfig.values().with(HudscopeConfig.placementKey(part), p).with(HudscopeConfig.effectsPositionKey(part), EffectPosition.FREE);
+        }
+        int cx = Mth.clamp(x, 0, Math.max(0, v.width() - r.w()));
+        int cy = Mth.clamp(y, 0, Math.max(0, v.height() - r.h()));
+        HudLayout parts = v.layout.parts();
+        Placement p = HudscopeConfig.placement(part).attached() ? parts.attachedAt(part, cx, cy) : parts.detachedAt(part, cx, cy);
+        return HudscopeConfig.values().with(HudscopeConfig.placementKey(part), p);
+    }
+
+    /** Attached at its home: no deviation; an effect block beside its orb. Hidden stays. */
+    private static ConfigValues attachedHome(HudPart part) {
+        ConfigValues next = HudscopeConfig.values().with(HudscopeConfig.placementKey(part), HudscopeConfig.placement(part).attach());
+        return part.floating() ? next.with(HudscopeConfig.effectsPositionKey(part), EffectPosition.BESIDE_ORB) : next;
+    }
+
+    /** Detaches the part where it is, or attaches it where it is; an effect block is attached beside its orb. */
+    void toggleAttached(HudPart part) {
+        View v = view();
+        HudLayout.Rect r = v != null ? v.place(part) : null;
+        if (r == null) {
+            return;
+        }
+        Placement now = HudscopeConfig.placement(part);
+        ConfigValues next;
+        if (part.floating()) {
+            next = now.attached() ? moved(v, part, r.x(), r.y()) : attachedHome(part);
+        } else {
+            HudLayout parts = v.layout.parts();
+            next = HudscopeConfig.values().with(HudscopeConfig.placementKey(part),
+                    now.attached() ? parts.detachedAt(part, r.x(), r.y()) : parts.attachedAt(part, r.x(), r.y()));
+        }
+        change(next, true);
+    }
+
+    void toggleHidden(HudPart part) {
+        if (part.hideable()) {
+            Placement p = HudscopeConfig.placement(part);
+            change(HudscopeConfig.values().with(HudscopeConfig.placementKey(part), p.hidden(!p.hidden())), true);
+        }
+    }
+
+    /** Back to the default layout: attached at its home and shown; an effect block also gets its default position again. */
+    void resetPart(HudPart part) {
+        ConfigValues next = reset(HudscopeConfig.values(), HudscopeConfig.placementKey(part));
+        if (part.floating()) {
+            next = reset(next, HudscopeConfig.effectsPositionKey(part));
+        }
+        change(next, true);
+    }
+
+    /** The first click asks, the second one puts every part back. */
+    void resetAll() {
+        if (!resetArmed) {
+            resetArmed = true;
+            refreshButtons();
+            return;
+        }
+        resetArmed = false;
+        ConfigValues next = HudscopeConfig.values();
+        for (ConfigKey<?> key : HudscopeConfig.layoutKeys()) {
+            next = reset(next, key);
+        }
+        change(next, true);
+    }
+
+    /** One step back. */
+    void undo() {
+        resetArmed = false;
+        nudged = null;
+        ConfigValues last = undo.pollFirst();
+        if (last != null) {
+            HudscopeConfig.preview(last);
+        }
+        refreshButtons();
+    }
+
+    /** Puts the values in effect; a new step remembers the values before it for {@link #undo}. Nothing happens if nothing changes. */
+    private void change(ConfigValues next, boolean newStep) {
+        ConfigValues now = HudscopeConfig.values();
+        if (next.changesFrom(now).isEmpty()) {
+            return;
+        }
+        if (newStep) {
+            undo.addFirst(now);
+            while (undo.size() > UNDO_STEPS) {
+                undo.removeLast();
+            }
+        }
+        HudscopeConfig.preview(next);
+        refreshButtons();
+    }
+
+    private static <T> ConfigValues reset(ConfigValues values, ConfigKey<T> key) {
+        return values.with(key, key.defaultValue());
+    }
+
+    private static <T> boolean changed(ConfigKey<T> key) {
+        return !key.defaultValue().equals(HudscopeConfig.values().get(key));
+    }
+
+    private static boolean atDefault(HudPart part) {
+        return !changed(HudscopeConfig.placementKey(part)) && (!part.floating() || !changed(HudscopeConfig.effectsPositionKey(part)));
+    }
+
+    // ------------------------------------------------------------------------------------------------ what is shown
+
+    /** The view of this frame; null before the first state of a world. */
+    View view() {
+        HudState s = StateCollector.latest();
+        if (s == null) {
+            return null;
+        }
+        HudScale scale = HudScale.current();
+        return new View(scale, Layout.of(scale.width(), scale.height(), s.skills().rowVisible(), s.creativeLayout()));
+    }
+
+    /** The places of the parts in one frame, in HUD pixels. */
+    final class View {
+        final HudScale scale;
+        final Layout layout;
+        private final Map<HudPart, HudLayout.Rect> places = new EnumMap<>(HudPart.class);
+        /** HUD pixels per GUI pixel (1, or more while the HUD is drawn smaller). */
+        private final double factor;
+
+        View(HudScale scale, Layout layout) {
+            this.scale = scale;
+            this.layout = layout;
+            this.factor = scale.gui() / scale.hud();
+            for (HudPart part : HudPart.values()) {
+                if (part.floating()) {
+                    EffectBlock block = EffectBlock.of(part == HudPart.GOOD_EFFECTS, scale, layout);
+                    if (block != null) {
+                        places.put(part, block.reserved());
+                    }
+                } else {
+                    places.put(part, layout.parts().place(part));
+                }
+            }
+        }
+
+        int width() {
+            return scale.width();
+        }
+
+        int height() {
+            return scale.height();
+        }
+
+        double hudX(double guiX) {
+            return guiX * factor;
+        }
+
+        double hudY(double guiY) {
+            return guiY * factor;
+        }
+
+        /** The place of a part in HUD pixels; null: not there. */
+        HudLayout.Rect place(HudPart part) {
+            return places.get(part);
+        }
+
+        /** Where the part is attached again: its default place on its parent; an effect block beside its orb. */
+        HudLayout.Rect home(HudPart part) {
+            if (part.floating()) {
+                return EffectBlock.home(part == HudPart.GOOD_EFFECTS, scale, layout);
+            }
+            return layout.parts().defaultPlace(part);
+        }
+
+        /** The places a dragged part can snap to: all but its own and those of the parts that move with it. */
+        List<HudLayout.Rect> others(HudPart part) {
+            List<HudLayout.Rect> others = new ArrayList<>();
+            places.forEach((other, r) -> {
+                if (!movesWith(other, part)) {
+                    others.add(r);
+                }
+            });
+            return others;
+        }
+
+        /**
+         * The part under the mouse. If places overlap, the smallest one wins; of two the same size the one later in the tree (parts in the
+         * belt before the belt, children before their parents).
+         */
+        HudPart partAt(double mouseX, double mouseY) {
+            double x = hudX(mouseX);
+            double y = hudY(mouseY);
+            HudPart found = null;
+            long area = Long.MAX_VALUE;
+            for (HudPart part : HudPart.values()) {
+                HudLayout.Rect r = places.get(part);
+                if (r != null && x >= r.x() && x < r.right() && y >= r.y() && y < r.bottom()) {
+                    long a = (long) r.w() * r.h();
+                    if (a <= area) {
+                        area = a;
+                        found = part;
+                    }
+                }
+            }
+            return found;
+        }
+
+        /** Guides, lines, frames and names; the selected part last, so it is on top. */
+        void draw(GuiGraphics g, HudPart hover) {
+            List<HudPart> order = new ArrayList<>(List.of(HudPart.values()));
+            if (selected != null) {
+                order.remove(selected);
+                order.add(selected);
+            }
+            g.pose().pushPose();
+            try {
+                scale.apply(g);
+                g.drawManaged(() -> {
+                    guides(g);
+                    for (HudPart part : order) {
+                        line(g, part, alpha(part, hover));
+                    }
+                    for (HudPart part : order) {
+                        frame(g, part, alpha(part, hover));
+                    }
+                });
+                labels(g, hover);
+            } finally {
+                g.pose().popPose();
+            }
+        }
+
+        /** While dragging: the home of the part (bright when it snapped there) and the guide lines of the last snap. */
+        private void guides(GuiGraphics g) {
+            if (dragged == null) {
+                return;
+            }
+            if (home != null && !atHome) {
+                g.renderOutline(home.x(), home.y(), home.w(), home.h(), HOME_COLOR);
+            } else if (home != null) {
+                g.renderOutline(home.x() - 1, home.y() - 1, home.w() + 2, home.h() + 2, GUIDE_COLOR);
+            }
+            if (guideX >= 0) {
+                g.fill(guideX, 0, guideX + 1, height(), GUIDE_COLOR);
+            }
+            if (guideY >= 0) {
+                g.fill(0, guideY, width(), guideY + 1, GUIDE_COLOR);
+            }
+        }
+
+        /** The names in HUD pixels, as large as the HUD: one after another, where they cover no name placed before. */
+        private void labels(GuiGraphics g, HudPart hover) {
+            List<int[]> taken = new ArrayList<>();
+            List<HudPart> labels = new ArrayList<>();
+            if (selected != null) {
+                labels.add(selected);
+            }
+            if (hover != null && hover != selected) {
+                labels.add(hover);
+            }
+            for (HudPart part : LABEL_ORDER) {
+                if (!labels.contains(part)) {
+                    labels.add(part);
+                }
+            }
+            for (HudPart part : labels) {
+                label(g, part, hover, taken);
+            }
+        }
+
+        private int alpha(HudPart part, HudPart hover) {
+            return part == selected ? 0xFF : part == hover ? HOVER_ALPHA : IDLE_ALPHA;
+        }
+
+        private void frame(GuiGraphics g, HudPart part, int alpha) {
+            HudLayout.Rect r = places.get(part);
+            if (r == null) {
+                return;
+            }
+            g.renderOutline(r.x(), r.y(), r.w(), r.h(), alpha << 24 | color(part));
+            if (part == selected) {
+                g.renderOutline(r.x() - 1, r.y() - 1, r.w() + 2, r.h() + 2, SELECTED_COLOR);
+            }
+        }
+
+        /**
+         * From the dock point of the parent (a diamond) to the same point of the part (a square); for a detached part from its screen anchor.
+         */
+        private void line(GuiGraphics g, HudPart part, int alpha) {
+            HudLayout.Rect r = places.get(part);
+            if (r == null) {
+                return;
+            }
+            Placement p = HudLayout.placement(part);
+            HudAnchor anchor;
+            int fromX;
+            int fromY;
+            if (!p.attached() || part.parent() == null) {
+                anchor = p.attached() ? part.dock() : p.anchor();
+                fromX = anchor.resolveX(width(), 0, 0);
+                fromY = anchor.resolveY(height(), 0, 0);
+            } else {
+                HudLayout.Rect parent = places.get(part.parent());
+                if (parent == null) {
+                    return;
+                }
+                anchor = part.dock();
+                fromX = parent.x() + anchor.resolveX(parent.w(), 0, 0);
+                fromY = parent.y() + anchor.resolveY(parent.h(), 0, 0);
+            }
+            int toX = r.x() + anchor.resolveX(r.w(), 0, 0);
+            int toY = r.y() + anchor.resolveY(r.h(), 0, 0);
+            int color = alpha << 24 | color(part);
+            segment(g, fromX, fromY, toX, toY, color);
+            for (int d = -MARK; d <= MARK; d++) {
+                int half = MARK - Math.abs(d);
+                g.fill(fromX - half, fromY + d, fromX + half + 1, fromY + d + 1, color);
+            }
+            g.renderOutline(toX - MARK, toY - MARK, 2 * MARK + 1, 2 * MARK + 1, color);
+        }
+
+        /** A line of single pixels (Bresenham) between two points that are moved onto the screen first. */
+        private void segment(GuiGraphics g, int x0, int y0, int x1, int y1, int color) {
+            int x = Mth.clamp(x0, 0, width() - 1);
+            int y = Mth.clamp(y0, 0, height() - 1);
+            int toX = Mth.clamp(x1, 0, width() - 1);
+            int toY = Mth.clamp(y1, 0, height() - 1);
+            int dx = Math.abs(toX - x);
+            int dy = -Math.abs(toY - y);
+            int sx = x < toX ? 1 : -1;
+            int sy = y < toY ? 1 : -1;
+            int err = dx + dy;
+            while (true) {
+                g.fill(x, y, x + 1, y + 1, color);
+                if (x == toX && y == toY) {
+                    return;
+                }
+                int e2 = 2 * err;
+                if (e2 >= dy) {
+                    err += dy;
+                    x += sx;
+                }
+                if (e2 <= dx) {
+                    err += dx;
+                    y += sy;
+                }
+            }
+        }
+
+        /**
+         * The name of a part (HUD pixels) on a nearly opaque dark field with an edge in the colour of the part, a note after it (missing
+         * mod, hidden, not in creative): above the frame at its left or right end, else below it, else inside it at the top; on the screen,
+         * where it covers no name placed before. Where there is no such place the name is left out, unless the part is selected or under
+         * the mouse. The selected name is white, the one under the mouse light grey, the others grey.
+         */
+        private void label(GuiGraphics g, HudPart part, HudPart hover, List<int[]> taken) {
+            HudLayout.Rect r = places.get(part);
+            if (r == null) {
+                return;
+            }
+            boolean always = part == selected || part == hover;
+            Component name = Component.translatable("hudscope.editor.part." + part.key());
+            Component note = note(part);
+            int nameWidth = font.width(name);
+            int w = nameWidth + (note != null ? font.width(" · ") + font.width(note) : 0) + 2 * LABEL_PAD;
+            int h = font.lineHeight + LABEL_PAD;
+            int[][] candidates = {{r.x(), r.y() - h}, {r.right() - w, r.y() - h}, {r.x(), r.bottom()}, {r.right() - w, r.bottom()},
+                {r.x() + 1, r.y() + 1}};
+            int[] chosen = null;
+            for (int[] c : candidates) {
+                int x = Mth.clamp(c[0], 0, Math.max(0, width() - w));
+                int y = c[1];
+                if (y < 0 || y + h > height()) {
+                    continue;
+                }
+                int[] box = {x, y, x + w, y + h};
+                if (taken.stream().noneMatch(t -> t[0] < box[2] && box[0] < t[2] && t[1] < box[3] && box[1] < t[3])) {
+                    chosen = box;
+                    break;
+                }
+            }
+            if (chosen == null) {
+                if (!always) {
+                    return;
+                }
+                int x = Mth.clamp(r.x(), 0, Math.max(0, width() - w));
+                int y = Mth.clamp(r.y() - h, 0, Math.max(0, height() - h));
+                chosen = new int[] {x, y, x + w, y + h};
+            }
+            taken.add(chosen);
+            g.fill(chosen[0], chosen[1], chosen[2], chosen[3], LABEL_BACKGROUND);
+            g.renderOutline(chosen[0], chosen[1], chosen[2] - chosen[0], chosen[3] - chosen[1], alpha(part, hover) << 24 | color(part));
+            int text = part == selected ? SELECTED_COLOR : part == hover ? HOVER_TEXT : IDLE_TEXT;
+            int x = chosen[0] + LABEL_PAD;
+            int y = chosen[1] + LABEL_PAD;
+            g.drawString(font, name, x, y, text, false);
+            if (note != null) {
+                g.drawString(font, Component.literal(" · ").append(note), x + nameWidth, y, part == selected ? SELECTED_NOTE_TEXT : NOTE_TEXT, false);
+            }
+        }
+
+        /** What the name says about the part besides: a missing mod, hidden, not drawn in creative; null: nothing. */
+        private Component note(HudPart part) {
+            Component missing = EditorSamples.missing(part);
+            if (missing != null) {
+                return missing;
+            }
+            if (HudLayout.ghost(part)) {
+                return Component.translatable("hudscope.editor.hidden");
+            }
+            return layout.creative() && NOT_IN_CREATIVE.contains(part) ? Component.translatable("hudscope.editor.not_in_creative") : null;
+        }
+    }
+
+    /** The part moves with the dragged one: it hangs on it through attached parts only. */
+    private static boolean movesWith(HudPart part, HudPart dragged) {
+        for (HudPart p = part; p != null; p = p.parent()) {
+            if (p == dragged) {
+                return true;
+            }
+            if (!HudLayout.placement(p).attached()) {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    /** A colour per part, so frame, line and name belong together at a glance; grey for the parts of a missing mod. */
+    private static int color(HudPart part) {
+        if (EditorSamples.missing(part) != null) {
+            return MISSING_COLOR;
+        }
+        return switch (part) {
+            case BELT -> 0xF2D25C;
+            case LEFT_ORB -> 0xFF6060;
+            case RIGHT_ORB -> 0x60A0FF;
+            case SHIELD -> 0xD0D0D0;
+            case MEDALLION -> 0x70E070;
+            case CAST_BAR -> 0xC080FF;
+            case ARTIFACTS -> 0xFFA040;
+            case CLASS_RESOURCES -> 0xFF80C0;
+            case TEMPERATURE -> 0x60E0E0;
+            case GOOD_EFFECTS -> 0x7ED957;
+            case BAD_EFFECTS -> 0xFF6A5A;
+        };
+    }
+
+    // ------------------------------------------------------------------------------------------------ right click menu
+
+    /** The menu of a part at the mouse (GUI pixels): its name, then detach or attach, reset, hide or show. */
+    private final class Menu {
+        private record Entry(Component text, Runnable action, boolean active) {}
+
+        final HudPart part;
+        private final List<Entry> entries = new ArrayList<>();
+        private final Component name;
+        private final int x;
+        private final int y;
+        private final int w;
+
+        Menu(HudPart part, int mouseX, int mouseY) {
+            this.part = part;
+            this.name = Component.translatable("hudscope.editor.part." + part.key());
+            Placement p = HudscopeConfig.placement(part);
+            entries.add(new Entry(Component.translatable(p.attached() ? "hudscope.editor.menu.detach" : "hudscope.editor.menu.attach"),
+                    () -> toggleAttached(part), true));
+            entries.add(new Entry(Component.translatable("hudscope.editor.menu.reset"), () -> resetPart(part), !atDefault(part)));
+            if (part.hideable()) {
+                entries.add(new Entry(Component.translatable(p.hidden() ? "hudscope.editor.menu.show" : "hudscope.editor.menu.hide"),
+                        () -> toggleHidden(part), true));
+            }
+            int widest = font.width(name);
+            for (Entry entry : entries) {
+                widest = Math.max(widest, font.width(entry.text));
+            }
+            this.w = widest + 2 * MENU_PAD;
+            int h = (entries.size() + 1) * MENU_ROW + 2;
+            this.x = Mth.clamp(mouseX, 0, Math.max(0, width - w));
+            this.y = Mth.clamp(mouseY, 0, Math.max(0, height - h));
+        }
+
+        /** The entry under the mouse; -1: none. */
+        private int entryAt(double mouseX, double mouseY) {
+            if (mouseX < x || mouseX >= x + w) {
+                return -1;
+            }
+            int row = Mth.floor((mouseY - y - 1) / MENU_ROW) - 1;
+            return row >= 0 && row < entries.size() ? row : -1;
+        }
+
+        void click(double mouseX, double mouseY) {
+            int i = entryAt(mouseX, mouseY);
+            if (i >= 0 && entries.get(i).active) {
+                entries.get(i).action.run();
+            }
+        }
+
+        void render(GuiGraphics g, int mouseX, int mouseY) {
+            int h = (entries.size() + 1) * MENU_ROW + 2;
+            g.pose().pushPose();
+            g.pose().translate(0, 0, 400);
+            g.fill(x, y, x + w, y + h, LABEL_BACKGROUND);
+            g.renderOutline(x, y, w, h, 0xFF000000 | color(part));
+            g.drawString(font, name, x + MENU_PAD, y + 3, 0xFF000000 | color(part), false);
+            g.fill(x + 1, y + MENU_ROW, x + w - 1, y + MENU_ROW + 1, 0x80000000 | color(part));
+            int hover = entryAt(mouseX, mouseY);
+            for (int i = 0; i < entries.size(); i++) {
+                Entry entry = entries.get(i);
+                int top = y + 1 + (i + 1) * MENU_ROW;
+                if (i == hover && entry.active) {
+                    g.fill(x + 1, top, x + w - 1, top + MENU_ROW, 0x50FFFFFF);
+                }
+                g.drawString(font, entry.text, x + MENU_PAD, top + 2, entry.active ? SELECTED_COLOR : NOTE_TEXT, false);
+            }
+            g.pose().popPose();
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------ for tests
+
+    /** The selected part, null: none. */
+    public HudPart selected() {
+        return selected;
+    }
+
+    /** The part under this point (GUI pixels) as a click would find it; null: none. */
+    public HudPart partAt(double mouseX, double mouseY) {
+        View v = view();
+        return v != null ? v.partAt(mouseX, mouseY) : null;
+    }
+
+    /** Steps {@link #undo} can go back. */
+    public int undoSteps() {
+        return undo.size();
+    }
+
+    /** The guide lines of the last snap in HUD pixels ({x, y}, -1: none), and whether the dragged part snapped to its home. */
+    public int[] guides() {
+        return new int[] {guideX, guideY, atHome ? 1 : 0};
+    }
+
+    /** A drag as the mouse does it; {@code snapping} false is a drag with Shift held (tests cannot hold Shift). */
+    public void dragTo(double mouseX, double mouseY, boolean snapping) {
+        View v = view();
+        if (v != null && dragged != null) {
+            drag(v, dragged, Mth.floor(v.hudX(mouseX)) - grabX, Mth.floor(v.hudY(mouseY)) - grabY, snapping);
+        }
+    }
+
+    /** Runs the entry of the right click menu with this key ({@code hudscope.editor.menu.<key>}); false: the menu has none such. */
+    public boolean menu(String key) {
+        if (menu == null) {
+            return false;
+        }
+        for (Menu.Entry entry : menu.entries) {
+            if (entry.text.getContents() instanceof TranslatableContents t
+                    && t.getKey().equals("hudscope.editor.menu." + key) && entry.active) {
+                menu = null;
+                entry.action.run();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The grid in px, 0: off. */
+    public static void grid(int size) {
+        grid = size;
+    }
+}

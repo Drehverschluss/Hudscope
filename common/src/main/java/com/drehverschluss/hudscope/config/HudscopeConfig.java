@@ -172,7 +172,7 @@ public final class HudscopeConfig {
                             "or detached with \"anchor\" (TOP_LEFT, TOP_CENTER, TOP_RIGHT, CENTER_LEFT, CENTER, CENTER_RIGHT, BOTTOM_LEFT,",
                             "BOTTOM_CENTER, BOTTOM_RIGHT) and \"x\", \"y\" from that edge of the screen, e.g. {\"anchor\": \"BOTTOM_LEFT\", \"x\": 4, \"y\": 0}.",
                             "GUI pixels; positive x moves right, positive y down. \"hidden\": true hides a part that may be hidden.",
-                            "A part is always kept on the screen. The layout editor (planned) writes this section for you."),
+                            "A part is always kept on the screen. The layout editor (/hudscope layout) writes this section for you."),
                     new ConfigSpec.Section(XP_SECTION, "The experience: progress to the next level."),
                     new ConfigSpec.Section(SKILLS_SECTION, "The skill slots in the belt (only with Spell Engine)."),
                     new ConfigSpec.Section(EFFECTS_SECTION, "The status effects: good ones left, harmful ones right."),
@@ -329,6 +329,27 @@ public final class HudscopeConfig {
     /** Where the player put this part of the HUD ({@link Placement#DEFAULT}: the default layout). */
     public static Placement placement(HudPart part) {
         return values.get(PLACEMENTS.get(part));
+    }
+
+    /** The config key of the place of this part. */
+    public static ConfigKey.PlacementKey placementKey(HudPart part) {
+        return PLACEMENTS.get(part);
+    }
+
+    /** The position option of an effect block; null for the other parts. */
+    public static ConfigKey.Choice<EffectPosition> effectsPositionKey(HudPart part) {
+        return part == HudPart.GOOD_EFFECTS ? GOOD_EFFECTS_POSITION : part == HudPart.BAD_EFFECTS ? BAD_EFFECTS_POSITION : null;
+    }
+
+    /** Every key the layout editor changes: the places of the parts and the position options of the effect blocks. */
+    public static List<ConfigKey<?>> layoutKeys() {
+        List<ConfigKey<?>> keys = new ArrayList<>();
+        for (HudPart part : HudPart.values()) {
+            keys.add(PLACEMENTS.get(part));
+        }
+        keys.add(GOOD_EFFECTS_POSITION);
+        keys.add(BAD_EFFECTS_POSITION);
+        return keys;
     }
 
     public static List<ResourceLocation> hiddenLayers() {

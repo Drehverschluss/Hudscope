@@ -45,12 +45,15 @@ final class ConfigList extends ContainerObjectSelectionList<ConfigList.Row> {
     private static final int TEXT_INACTIVE = 0xFFA0A0A0;
     private static final int HEADING = 0xFFF2D25C;
 
-    ConfigList(Minecraft minecraft, int x, int y, int width, int height) {
+    /** @param layout opens the layout editor; it stands where the section {@code layout} is */
+    ConfigList(Minecraft minecraft, int x, int y, int width, int height, Button layout) {
         super(minecraft, width, height, y, ROW_HEIGHT);
         setX(x);
         for (ConfigSpec.Section section : HudscopeConfig.SPEC.sections()) {
             if (section.name().equals(HudscopeConfig.LAYOUT_SECTION)) {
-                // the layout has an editor of its own (phase 22); "Defaults" resets it with the rest
+                // the layout has the editor instead of rows; "Defaults" resets it with the rest
+                addEntry(new Heading(ConfigTexts.section(section)));
+                addEntry(new Wide(layout));
                 continue;
             }
             addEntry(new Heading(ConfigTexts.section(section)));
@@ -245,6 +248,24 @@ final class ConfigList extends ContainerObjectSelectionList<ConfigList.Row> {
             rightButton.setPosition(left + width - rightButton.getWidth(), top);
             leftButton.render(g, mouseX, mouseY, partialTick);
             rightButton.render(g, mouseX, mouseY, partialTick);
+        }
+    }
+
+    /** One button over the whole width. */
+    private static final class Wide extends Row {
+        private final Button button;
+
+        private Wide(Button button) {
+            super(button);
+            this.button = button;
+        }
+
+        @Override
+        public void render(GuiGraphics g, int index, int top, int left, int width, int height, int mouseX, int mouseY, boolean hovering,
+                float partialTick) {
+            button.setPosition(left, top);
+            button.setWidth(width);
+            button.render(g, mouseX, mouseY, partialTick);
         }
     }
 

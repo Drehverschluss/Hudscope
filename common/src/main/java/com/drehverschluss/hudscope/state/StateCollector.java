@@ -102,7 +102,8 @@ public final class StateCollector {
                     jumping != null, jumping != null ? local.getJumpRidingScale() : 0, jumping != null && jumping.getJumpCooldown() > 0);
         }
 
-        return new HudState(mode, !survival,
+        // the examples of the layout editor, if it shows them
+        return EditorSamples.apply(new HudState(mode, !survival,
                 health, maxHealth, camera.getAbsorptionAmount(), heart(camera), camera.level().getLevelData().isHardcore(),
                 food.getFoodLevel(), food.getSaturationLevel(), food.getExhaustionLevel(), camera.hasEffect(MobEffects.HUNGER),
                 camera.getAirSupply(), camera.getMaxAirSupply(), airShown,
@@ -118,7 +119,7 @@ public final class StateCollector {
                 ClassResources.read(local),
                 ActiveEffects.read(local),
                 read("artifacts", camera, p -> HudSources.artifacts().read(p), List.of()),
-                read("temperature", camera, p -> HudSources.temperature().read(p), HudState.Temperature.ABSENT));
+                read("temperature", camera, p -> HudSources.temperature().read(p), HudState.Temperature.ABSENT)));
     }
 
     /**
