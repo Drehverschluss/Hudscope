@@ -6,7 +6,7 @@
   "belt": { "x": -28, "y": -6 },
   "beltFlat": { "x": -28, "y": -6 },
   "orbFrame": { "x": -14, "y": -1, "right": "mirror" },
-  "groove": { "from": 40, "to": 170 },
+  "groove": { "from": 46, "to": 170.8 },
   "colors": {
     "grooveEmpty": "#27112B"
   }

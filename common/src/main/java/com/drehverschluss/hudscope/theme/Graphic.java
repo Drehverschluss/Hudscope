@@ -23,9 +23,27 @@ import net.minecraft.resources.ResourceLocation;
  * @param source    the PNG
  * @param scale     PNG pixels per GUI pixel (1 to {@link ThemeManager#MAX_SCALE})
  * @param pack      the resource pack the PNG comes from
+ * @param soft      orb frames: {@link #SOFT_GLASS}, {@link #SOFT_GROOVE} where the frame hides a fill that reaches a little under it
+ *                  (checked when loading); 0 for every other graphic
  */
 public record Graphic(ResourceLocation texture, int width, int height, int x, int y, int boxWidth, int boxHeight, ResourceLocation theme,
-        Edges edges, int[] pixels, ResourceLocation source, int scale, String pack) {
+        Edges edges, int[] pixels, ResourceLocation source, int scale, String pack, int soft) {
+    /**
+     * The orb frame is opaque all around the glass from the edge of the liquid's GUI pixels on: the liquid may reach under it, so the
+     * frame draws the visible edge of the glass at its own resolution.
+     */
+    public static final int SOFT_GLASS = 1;
+    /** The same for the groove (inner and outer side, and at both ends). */
+    public static final int SOFT_GROOVE = 2;
+
+    public boolean softGlass() {
+        return (soft & SOFT_GLASS) != 0;
+    }
+
+    public boolean softGroove() {
+        return (soft & SOFT_GROOVE) != 0;
+    }
+
     /**
      * How far the opaque pixels of a graphic reach beyond its box, in GUI pixels (0 or more).
      *

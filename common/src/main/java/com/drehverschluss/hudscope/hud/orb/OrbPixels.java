@@ -1,5 +1,6 @@
 package com.drehverschluss.hudscope.hud.orb;
 
+import com.drehverschluss.hudscope.theme.Graphic;
 import com.drehverschluss.hudscope.theme.Theme;
 import com.drehverschluss.hudscope.theme.ThemeManager;
 import net.minecraft.client.gui.GuiGraphics;
@@ -15,11 +16,12 @@ final class OrbPixels {
     /**
      * Draws one orb with its groove.
      *
-     * @param x quad origin (left edge of pixel 0 of the 71 x 71 quad)
-     * @param y quad origin (top edge)
+     * @param x      quad origin (left edge of pixel 0 of the 73 x 73 quad)
+     * @param y      quad origin (top edge)
+     * @param soft   {@link Graphic#SOFT_GLASS}, {@code SOFT_GROOVE}: liquid and groove reach under the frame
      */
-    static void draw(GuiGraphics g, int x, int y, OrbView v) {
-        Colors c = new Colors(v);
+    static void draw(GuiGraphics g, int x, int y, OrbView v, int soft) {
+        Colors c = new Colors(v, soft);
         int half = OrbRenderer.QUAD_CENTER;
         for (int py = -half; py <= half; py++) {
             int runStart = 0;
@@ -41,11 +43,11 @@ final class OrbPixels {
     static int color(int cx, int cy, OrbView v, Colors c) {
         float d2 = cx * cx + cy * cy;
         float[] col = c.out;
-        if (d2 < 756.25f) {
+        if (d2 < c.liquidTo) {
             liquid(cx, cy, d2, v, c, col);
             return argb(col);
         }
-        if (d2 > 992.25f && d2 < 1260.25f) {
+        if (d2 > c.grooveIn && d2 < c.grooveOut) {
             float outward = cx * v.side();
             float angle = (float) Math.toDegrees(Math.atan2(outward, cy));
             if (angle < c.grooveMin || angle > c.grooveMax) {
@@ -90,8 +92,9 @@ final class OrbPixels {
     }
 
     private static void liquid(int cx, int cy, float d2, OrbView v, Colors c, float[] col) {
-        int row = 27 - cy;
-        int column = cx + 27;
+        // the pixels under a soft frame take the row and column next to them
+        int row = Math.max(0, Math.min(54, 27 - cy));
+        int column = Math.max(0, Math.min(54, cx + 27));
         int a = (int) v.columns()[column];
         int b = (int) v.columns()[column + 55];
         int e = (int) v.columns()[column + 110];
@@ -353,6 +356,10 @@ final class OrbPixels {
         /** The groove is drawn between these angles (those of the theme, one degree more at both ends, like the shader). */
         final float grooveMin;
         final float grooveMax;
+        /** Squared radii: the liquid up to {@code liquidTo}, the groove between the other two (wider under a soft frame). */
+        final float liquidTo;
+        final float grooveIn;
+        final float grooveOut;
         final float[] frost = rgb(OrbStyle.RIME);
         final float[] ice = rgb(OrbStyle.ICE);
         final float[] crack;
@@ -368,7 +375,7 @@ final class OrbPixels {
         final float[] out = new float[3];
         final float[] preview = new float[3];
 
-        Colors(OrbView v) {
+        Colors(OrbView v, int soft) {
             top = rgb(v.style().top());
             bottom = rgb(v.style().bottom());
             surface = rgb(v.style().surface());
@@ -397,6 +404,11 @@ final class OrbPixels {
             grooveEmpty = rgb(theme.colors().grooveEmpty());
             grooveMin = theme.grooveFrom() - OrbRenderer.GROOVE_OVERHANG;
             grooveMax = theme.grooveTo() + OrbRenderer.GROOVE_OVERHANG;
+            boolean softGlass = (soft & Graphic.SOFT_GLASS) != 0;
+            boolean softGroove = (soft & Graphic.SOFT_GROOVE) != 0;
+            liquidTo = softGlass ? 841f : 756.25f;
+            grooveIn = softGroove ? 930.25f : 992.25f;
+            grooveOut = softGroove ? 1332.25f : 1260.25f;
             crack = ice.clone();
             scale(crack, 0.55f);
             flash = rgb(v.cold().flashColor());

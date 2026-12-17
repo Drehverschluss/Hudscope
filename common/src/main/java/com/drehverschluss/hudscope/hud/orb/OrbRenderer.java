@@ -45,9 +45,9 @@ public final class OrbRenderer {
     /** Stages in the belt overlays of a theme (Konzept/Werkzeuge/ThemeOverlays.java). */
     static final int BELT_STAGES = 10;
 
-    /** Liquid and groove quad: 71 x 71 GUI pixels, the orb centre is pixel 35 (groove outer edge r 35.5). */
-    static final int QUAD_SIZE = 71;
-    static final int QUAD_CENTER = 35;
+    /** Liquid and groove quad: 73 x 73 GUI pixels, the orb centre is pixel 36 (groove outer edge r 35.5, under a soft frame 36.5). */
+    static final int QUAD_SIZE = 73;
+    static final int QUAD_CENTER = 36;
     /** The frame graphic: 81 x 81, centre = pixel 40. */
     static final int FRAME_SIZE = 81;
     static final int FRAME_CENTER = 40;
@@ -521,6 +521,11 @@ public final class OrbRenderer {
     // ------------------------------------------------------------------------------------------------ drawing
 
     private static void fills(GuiGraphics g, int leftX, int leftY, int rightX, int rightY, OrbView left, OrbView right) {
+        Theme theme = ThemeManager.active();
+        Graphic leftFrame = theme.part(ThemePart.ORB_FRAME);
+        Graphic rightFrame = theme.rightFrame() != null ? theme.rightFrame() : leftFrame;
+        int leftSoft = soft(leftFrame);
+        int rightSoft = soft(rightFrame);
         ShaderInstance shader = shaderFailed ? null : ClientServices.HUD.orbShader();
         if (shader != null) {
             warned = false;
@@ -529,8 +534,8 @@ public final class OrbRenderer {
                 RenderSystem.enableBlend();
                 RenderSystem.defaultBlendFunc();
                 RenderSystem.setShader(() -> shader);
-                quad(g, shader, leftX, leftY, left);
-                quad(g, shader, rightX, rightY, right);
+                quad(g, shader, leftX, leftY, left, leftSoft);
+                quad(g, shader, rightX, rightY, right, rightSoft);
                 return;
             } catch (RuntimeException e) {
                 shaderFailed = true;
@@ -544,9 +549,17 @@ public final class OrbRenderer {
                     + "instead (same look, a bit slower)", problem());
         }
         g.drawManaged(() -> {
-            OrbPixels.draw(g, leftX, leftY, left);
-            OrbPixels.draw(g, rightX, rightY, right);
+            OrbPixels.draw(g, leftX, leftY, left, leftSoft);
+            OrbPixels.draw(g, rightX, rightY, right, rightSoft);
         });
+    }
+
+    /**
+     * Liquid and groove reach under the frame where it hides them (checked when the theme is loaded, {@link Graphic#soft}); only frames
+     * of a higher resolution, so the frame cuts the visible edge at its own resolution. Frames of scale 1 draw as in 0.4.0.
+     */
+    private static int soft(Graphic frame) {
+        return frame == null || frame.scale() <= 1 ? 0 : frame.soft();
     }
 
     private static String problem() {
@@ -557,7 +570,7 @@ public final class OrbRenderer {
         return problem != null ? problem : "no shader registered";
     }
 
-    private static void quad(GuiGraphics g, ShaderInstance shader, int x, int y, OrbView v) {
+    private static void quad(GuiGraphics g, ShaderInstance shader, int x, int y, OrbView v, int soft) {
         shader.safeGetUniform("Columns").set(v.columns());
         shader.safeGetUniform("Bubbles").set(v.bubbles());
         shader.safeGetUniform("Spot").set(v.spot());
@@ -577,6 +590,7 @@ public final class OrbRenderer {
         Theme theme = ThemeManager.active();
         color(shader, "GrooveEmpty", theme.colors().grooveEmpty());
         shader.safeGetUniform("GrooveRange").set(theme.grooveFrom() - GROOVE_OVERHANG, theme.grooveTo() + GROOVE_OVERHANG);
+        shader.safeGetUniform("Soft").set((soft & Graphic.SOFT_GLASS) != 0 ? 1f : 0f, (soft & Graphic.SOFT_GROOVE) != 0 ? 1f : 0f);
         OrbView.Cold cold = v.cold();
         shader.safeGetUniform("Cold").set(cold.rime(), cold.crystals(), cold.frost(), (float) cold.deck());
         int f = cold.flashColor();

@@ -27,6 +27,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.metadata.MetadataSectionSerializer;
 import net.minecraft.server.packs.resources.Resource;
@@ -116,9 +117,50 @@ public final class ThemeManager {
      * @param loaded   false: its {@code theme.json} failed, the theme does not exist
      * @param pack     the resource pack its {@code theme.json} comes from
      * @param messages the warnings of the last load, as in the log
-     * @param scaled   its own pictures with a scale above 1, e.g. "belt.png x4 (file/HD)"
+     * @param scaled   its own pictures with a scale above 1
+     * @param edges    its own orb frames with a scale above 1 and how liquid and groove meet them ({@link #soft}), e.g. "orb_frame.png: glass
+     *                 and groove at the resolution of the picture"
      */
-    public record Found(ResourceLocation id, String name, String author, String pack, boolean loaded, List<String> messages, List<String> scaled) {}
+    public record Found(ResourceLocation id, String name, String author, String pack, boolean loaded, List<String> messages, List<Scaled> scaled,
+            List<String> edges) {}
+
+    /**
+     * A picture of a theme with a scale above 1, for {@code /hudscope themes}.
+     *
+     * @param file    e.g. "belt.png", "overlays/orb_frame_frost.png"
+     * @param pack    the resource pack it comes from if that is not the one of the theme.json, else ""
+     * @param overlay a Cold Sweat overlay (only counted in the report)
+     */
+    public record Scaled(String file, int scale, String pack, boolean overlay) {
+        @Override
+        public String toString() {
+            return file + " x" + scale + (pack.isEmpty() ? "" : " (" + pack + ")");
+        }
+    }
+
+    /**
+     * The pictures of a higher resolution in one line: the scale once if all have the same ("(x4)", else the range and each file with
+     * its own), the pictures by name, the overlays only as a number.
+     */
+    private static MutableComponent scaledLine(List<Scaled> scaled) {
+        int min = scaled.stream().mapToInt(Scaled::scale).min().orElse(1);
+        int max = scaled.stream().mapToInt(Scaled::scale).max().orElse(1);
+        List<String> files = new ArrayList<>();
+        int overlays = 0;
+        for (Scaled f : scaled) {
+            if (f.overlay()) {
+                overlays++;
+            } else {
+                files.add(f.file() + (min == max ? "" : " x" + f.scale()) + (f.pack().isEmpty() ? "" : " (" + f.pack() + ")"));
+            }
+        }
+        MutableComponent list = Component.literal(String.join(", ", files));
+        if (overlays > 0) {
+            list.append(files.isEmpty() ? "" : ", ").append(overlays == 1 ? Component.translatable("message.hudscope.themes.overlay")
+                    : Component.translatable("message.hudscope.themes.overlays", overlays));
+        }
+        return Component.translatable("message.hudscope.themes.scaled", min == max ? "x" + max : "x" + min + "-x" + max, list);
+    }
 
     private ThemeManager() {}
 
@@ -240,7 +282,10 @@ public final class ThemeManager {
                 lines.add(Component.translatable("message.hudscope.themes.notLoaded", f.id().toString(), pack).withStyle(ChatFormatting.RED));
             }
             if (!f.scaled().isEmpty()) {
-                lines.add(Component.translatable("message.hudscope.themes.scaled", String.join(", ", f.scaled())).withStyle(ChatFormatting.AQUA));
+                lines.add(scaledLine(f.scaled()).withStyle(ChatFormatting.AQUA));
+            }
+            if (!f.edges().isEmpty()) {
+                lines.add(Component.translatable("message.hudscope.themes.edges", String.join("; ", f.edges())).withStyle(ChatFormatting.AQUA));
             }
             if (f.messages().isEmpty()) {
                 lines.add(Component.translatable("message.hudscope.themes.fine").withStyle(ChatFormatting.GRAY));
@@ -269,7 +314,9 @@ public final class ThemeManager {
         /** Scale of the pictures from the pack of the theme.json that have no scale of their own. */
         int scale = 1;
         /** Own pictures with a scale above 1, for the report. */
-        final List<String> scaled = new ArrayList<>();
+        final List<Scaled> scaled = new ArrayList<>();
+        /** Own orb frames with a scale above 1: how liquid and groove meet them, for the report. */
+        final List<String> edges = new ArrayList<>();
         /** Offsets from the theme.json; null: none, the box is in the middle of the picture. */
         int[] belt;
         int[] beltFlat;
@@ -328,7 +375,7 @@ public final class ThemeManager {
                 if (raw != null) {
                     raws.put(raw.id, raw);
                 } else if (id != null) {
-                    folders.put(id, new Found(id, id.getPath(), "", files.get(file).sourcePackId(), false, List.of(), List.of()));
+                    folders.put(id, new Found(id, id.getPath(), "", files.get(file).sourcePackId(), false, List.of(), List.of(), List.of()));
                 }
             }
             for (Raw raw : raws.values()) {
@@ -353,14 +400,15 @@ public final class ThemeManager {
         }
         for (ResourceLocation id : order) {
             Raw raw = raws.get(id);
-            folders.put(id, new Found(id, raw.name, raw.author, raw.pack, loaded.containsKey(id), List.of(), List.copyOf(raw.scaled)));
+            folders.put(id, new Found(id, raw.name, raw.author, raw.pack, loaded.containsKey(id), List.of(), List.copyOf(raw.scaled), List.copyOf(raw.edges)));
         }
         List<ResourceLocation> ids = new ArrayList<>(folders.keySet());
         ids.sort(ORDER);
         Map<ResourceLocation, Found> report = new LinkedHashMap<>();
         for (ResourceLocation id : ids) {
             Found f = folders.get(id);
-            report.put(id, new Found(f.id(), f.name(), f.author(), f.pack(), f.loaded(), List.copyOf(MESSAGES.getOrDefault(id, List.of())), f.scaled()));
+            report.put(id, new Found(f.id(), f.name(), f.author(), f.pack(), f.loaded(), List.copyOf(MESSAGES.getOrDefault(id, List.of())), f.scaled(),
+                    f.edges()));
         }
         MESSAGES.clear();
         found = Collections.unmodifiableMap(report);
@@ -636,8 +684,22 @@ public final class ThemeManager {
                     pixels[py * pw + px] = abgr & 0xFF00FF00 | (abgr & 0xFF) << 16 | abgr >> 16 & 0xFF;
                 }
             }
+            int soft = 0;
             if (check == null && part == ThemePart.ORB_FRAME) {
                 check = glass(pixels, pw, ph, scale, x, y, right, raw.grooveFrom, raw.grooveTo, covered);
+                if (scale > 1) {
+                    // a picture in a higher resolution may cut glass and groove at its own resolution: only their cores must be free
+                    String fine = glassFine(pixels, pw, ph, scale, x, y, right, raw.grooveFrom, raw.grooveTo, covered);
+                    check = check == null || fine == null ? null : fine;
+                }
+                if (check == null) {
+                    soft = soft(pixels, pw, ph, scale, x, y, right, raw.grooveFrom, raw.grooveTo);
+                    if (scale > 1) {
+                        // /hudscope themes: whether the frame cuts glass and groove at its own resolution (only frames of a higher resolution)
+                        String pack = resource.get().sourcePackId();
+                        raw.edges.add(file + ".png" + (pack.equals(raw.pack) ? "" : " (" + pack + ")") + ": " + lastSoft);
+                    }
+                }
             }
             if (check != null) {
                 warn(raw.id, file + ".png " + check + "; using the one of " + fallbackOf(raw));
@@ -650,10 +712,10 @@ public final class ThemeManager {
             boolean keep = part == ThemePart.LEVEL_MEDALLION_RING || part == ThemePart.LEVEL_MEDALLION_FILL || part == ThemePart.LEVEL_MEDALLION_FILL_TOP;
             String pack = resource.get().sourcePackId();
             if (scale > 1) {
-                raw.scaled.add(file + ".png x" + scale + (pack.equals(raw.pack) ? "" : " (" + pack + ")"));
+                raw.scaled.add(new Scaled(file + ".png", scale, pack.equals(raw.pack) ? "" : pack, part.kind() == ThemePart.Kind.OVERLAY));
             }
             return new Graphic(scale > 1 ? ScaledTexture.location(location) : location, w, h, x, y, part.width(), part.height(), raw.id,
-                    edges(pixels, pw, ph, scale, x, y, part), keep ? pixels : null, location, scale, pack);
+                    edges(pixels, pw, ph, scale, x, y, part), keep ? pixels : null, location, scale, pack, soft);
         } catch (Exception e) {
             warn(raw.id, file + ".png cannot be read (" + e + "); using the one of " + fallbackOf(raw));
             return null;
@@ -745,10 +807,10 @@ public final class ThemeManager {
             }
             String pack = resource.get().sourcePackId();
             if (scale > 1) {
-                raw.scaled.add(file + ".png x" + scale + (pack.equals(raw.pack) ? "" : " (" + pack + ")"));
+                raw.scaled.add(new Scaled(file + ".png", scale, pack.equals(raw.pack) ? "" : pack, part.kind() == ThemePart.Kind.OVERLAY));
             }
             return new Graphic(scale > 1 ? ScaledTexture.location(location) : location, canvas.width(), wanted, canvas.x(), canvas.y(), canvas.boxWidth(),
-                    canvas.boxHeight(), raw.id, Graphic.Edges.NONE, null, location, scale, pack);
+                    canvas.boxHeight(), raw.id, Graphic.Edges.NONE, null, location, scale, pack, 0);
         } catch (Exception e) {
             warn(raw.id, file + ".png cannot be read (" + e + "); no " + part.name().toLowerCase(Locale.ROOT) + " effect");
             return null;
@@ -814,6 +876,129 @@ public final class ThemeManager {
         return "covers the liquid: " + String.join("; ", parts) + " (box coordinates" + (scale > 1 ? " in GUI pixels; pixels of the picture at scale "
                 + scale : "") + "); they must be fully transparent";
     }
+
+    /**
+     * In a picture of a higher resolution only the cores of glass and groove must be free, by the middle of each pixel of the picture: the
+     * glass up to r 27 (above the claw zone), the groove from r 32 to 35 between {@code from} and {@code to} degrees outside {@code covered}.
+     * Its pixels may reach into the outermost half GUI pixel of the liquid and of the groove, so the picture can cut both at its own
+     * resolution; what the liquid would leave free there it hides by {@link #soft}. null: fine.
+     */
+    static String glassFine(int[] pixels, int w, int h, int scale, int x, int y, boolean right, float from, float to, List<float[]> covered) {
+        int glass = 0;
+        int groove = 0;
+        String firstGlass = null;
+        String firstGroove = null;
+        for (int py = 0; py < h; py++) {
+            int row = y + Math.floorDiv(py, scale) - 40;
+            float fy = y + (py + 0.5f) / scale - 40.5f;
+            for (int px = 0; px < w; px++) {
+                if (pixels[py * w + px] >>> 24 == 0) {
+                    continue;
+                }
+                float fx = x + (px + 0.5f) / scale - 40.5f;
+                float r2 = fx * fx + fy * fy;
+                if (r2 < GLASS_CORE * GLASS_CORE && row < CLAW_ROWS) {
+                    glass++;
+                    if (firstGlass == null) {
+                        firstGlass = px + "," + py;
+                    }
+                } else if (r2 > GROOVE_CORE_IN * GROOVE_CORE_IN && r2 < GROOVE_CORE_OUT * GROOVE_CORE_OUT) {
+                    float angle = (float) Math.toDegrees(Math.atan2(right ? fx : -fx, fy));
+                    // the soft edges of the end caps may reach a little into both ends
+                    if (angle >= from + END_SOFT && angle <= to - END_SOFT && !inside(angle, covered)) {
+                        groove++;
+                        if (firstGroove == null) {
+                            firstGroove = px + "," + py;
+                        }
+                    }
+                }
+            }
+        }
+        if (glass == 0 && groove == 0) {
+            return null;
+        }
+        List<String> parts = new ArrayList<>();
+        if (glass > 0) {
+            parts.add(glass + " pixel(s) in the glass above the claws (r < " + GLASS_CORE + " around the middle of 40,40 of the box), first at " + firstGlass);
+        }
+        if (groove > 0) {
+            parts.add(groove + " pixel(s) in the groove (r " + GROOVE_CORE_IN + " to " + GROOVE_CORE_OUT + ", " + (from + END_SOFT) + " to " + (to - END_SOFT) + " degrees"
+                    + (covered != null && !covered.isEmpty() ? ", outside its grooveCovered" : "") + "), first at " + firstGroove);
+        }
+        return "covers the liquid: " + String.join("; ", parts) + " (pixels of the picture at scale " + scale + "); they must be fully transparent";
+    }
+
+    /** A higher resolution: the glass must be free up to this radius (GUI px, middle of each pixel of the picture), the groove between these. */
+    static final float GLASS_CORE = 27f;
+    static final float GROOVE_CORE_IN = 32f;
+    static final float GROOVE_CORE_OUT = 35f;
+    /** Degrees at both ends of the groove where the soft edge of an end cap may lie (the fill runs on under the cap). */
+    static final float END_SOFT = 0.5f;
+    /** A pixel of a frame with less alpha than this lets the fill below show through. */
+    static final int SEE_THROUGH = 250;
+    /**
+     * A soft frame: the liquid fills the GUI pixels whose middle is closer than {@link #GLASS_UNDER}, the groove those from
+     * {@link #GROOVE_UNDER_IN} to {@link #GROOVE_UNDER_OUT} (in the angles of the groove, one degree more at both ends), and the fine bar may
+     * reach {@link #SOFT_ANGLE} degrees beyond the groove. A picture of a higher resolution may leave a round hole a bit larger than the
+     * GUI pixels of the liquid ({@link #GLASS_HOLE}, the groove {@link #GROOVE_HOLE_IN} to {@link #GROOVE_HOLE_OUT}).
+     */
+    public static final float GLASS_UNDER = 29f;
+    public static final float GROOVE_UNDER_IN = 30.5f;
+    public static final float GROOVE_UNDER_OUT = 36.5f;
+    public static final float SOFT_ANGLE = 2.5f;
+    static final float GLASS_HOLE = 27.75f;
+    static final float GROOVE_HOLE_IN = 31.25f;
+    static final float GROOVE_HOLE_OUT = 35.75f;
+
+    /**
+     * Whether the frame hides a liquid and a groove that reach a little under it ({@link Graphic#SOFT_GLASS}, {@link Graphic#SOFT_GROOVE}):
+     * every pixel of the frame in the GUI pixels the fill gets in addition must be opaque, except the round hole a picture of a higher
+     * resolution may cut there. A frame that does not hide it keeps the fill in the GUI pixels of 0.4.0 (as before, nothing shows beside
+     * the hole). The first pixel that lets the fill show goes to the log.
+     */
+    static int soft(int[] pixels, int w, int h, int scale, int x, int y, boolean right, float from, float to) {
+        String glass = null;
+        String groove = null;
+        float under2 = GLASS_UNDER * GLASS_UNDER;
+        float in2 = GROOVE_UNDER_IN * GROOVE_UNDER_IN;
+        float out2 = GROOVE_UNDER_OUT * GROOVE_UNDER_OUT;
+        for (int py = 0; py < h && (glass == null || groove == null); py++) {
+            int dy = y + Math.floorDiv(py, scale) - 40;
+            float fy = y + (py + 0.5f) / scale - 40.5f;
+            for (int px = 0; px < w; px++) {
+                if (pixels[py * w + px] >>> 24 >= SEE_THROUGH) {
+                    continue;
+                }
+                int dx = x + Math.floorDiv(px, scale) - 40;
+                float d2 = dx * dx + dy * dy;
+                float fx = x + (px + 0.5f) / scale - 40.5f;
+                float r2 = fx * fx + fy * fy;
+                if (glass == null && d2 >= 756.25f && d2 < under2 && (scale == 1 || r2 >= GLASS_HOLE * GLASS_HOLE)) {
+                    glass = px + "," + py;
+                }
+                if (groove == null && d2 > in2 && d2 < out2) {
+                    float angle = (float) Math.toDegrees(Math.atan2(right ? dx : -dx, dy));
+                    boolean before = d2 > 992.25f && d2 < 1260.25f && angle >= from - 1f && angle <= to + 1f;
+                    if (!before && angle >= from - SOFT_ANGLE && angle <= to + SOFT_ANGLE) {
+                        float fine = (float) Math.toDegrees(Math.atan2(right ? fx : -fx, fy));
+                        boolean hole = scale > 1 && r2 > GROOVE_HOLE_IN * GROOVE_HOLE_IN && r2 < GROOVE_HOLE_OUT * GROOVE_HOLE_OUT && fine >= from - 1.5f
+                                && fine <= to + 1.5f;
+                        if (!hole) {
+                            groove = px + "," + py;
+                        }
+                    }
+                }
+            }
+        }
+        lastSoft = glass == null && groove == null ? "glass and groove at the resolution of the picture"
+                : (glass == null ? "glass at the resolution of the picture" : "glass in whole GUI pixels (see-through at " + glass + " of the picture"
+                        + ")") + ", " + (groove == null ? "groove at the resolution of the picture" : "groove in whole GUI pixels (see-through at "
+                        + groove + " of the picture)");
+        return (glass == null ? Graphic.SOFT_GLASS : 0) | (groove == null ? Graphic.SOFT_GROOVE : 0);
+    }
+
+    /** What {@link #soft} found last, for the log. */
+    static String lastSoft = "";
 
     /** The angle lies in one of the ranges (null or empty: none). */
     private static boolean inside(float angle, List<float[]> ranges) {

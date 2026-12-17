@@ -14,7 +14,7 @@
     "level_medallion_fill_top": { "x": -4, "y": -5 },
     "castbar": { "x": -26, "y": -12 }
   },
-  "groove": { "from": 12, "to": 170 },
+  "groove": { "from": 12.8, "to": 174 },
   "colors": {
     "grooveEmpty": "#1F1429"
   }

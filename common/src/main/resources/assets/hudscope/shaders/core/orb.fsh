@@ -1,14 +1,17 @@
 #version 150
 // Hudscope orb: liquid with its surface, bubbles, absorption layer, damage trail, gloss, and the groove around the orb.
 // Waves, slosh and bubbles are computed on the CPU in whole pixels (Liquid.java); this shader only colours the pixels.
-// One quad of 71 x 71 GUI pixels per orb; texCoord0 counts GUI pixels of the quad, the orb centre is the middle of
-// pixel 35. Every value is computed per GUI pixel, so the picture stays on the GUI pixel grid at every GUI scale.
+// One quad of 73 x 73 GUI pixels per orb; texCoord0 counts GUI pixels of the quad, the orb centre is the middle of
+// pixel 36. Every value is computed per GUI pixel, so the picture stays on the GUI pixel grid at every GUI scale.
 // Keep in sync with OrbPixels.java (the fallback that draws the same pixels with GuiGraphics).
 //
 // Geometry (radii from the centre of the middle pixel to pixel centres, like the measurement list):
 //   r < 27.5        liquid (diameter 55)
 //   r 31.5 - 35.5   groove on the outer half, between the angles of the theme (0 = bottom, 90 = outside, 180 = top)
-// Everything else is left to the orb frame graphic drawn on top.
+// Under a soft frame (Soft, checked when the theme is loaded) both reach one GUI pixel or more further, under the frame:
+//   r < 29          liquid, the extra pixels like the outermost ring
+//   r 30.5 - 36.5   groove
+// so the frame cuts the visible edge at its own resolution. Everything else is left to the orb frame graphic drawn on top.
 
 in vec2 texCoord0;
 
@@ -19,6 +22,7 @@ uniform vec4 Fx;            // x pulse 0-1, y flash 0-1, z side (-1 left orb, +1
 uniform vec4 Groove;        // x end angle of the fill in degrees (0 = empty), y end angle of the inner line, z pulse 0-1
 uniform vec2 Preview;       // after eating the held food: x end angle of the fill, y of the inner line
 uniform vec2 GrooveRange;  // the groove is drawn between these angles in degrees (theme, one degree more at both ends; "Forge" 54 and 176)
+uniform vec2 Soft;         // x 1: the liquid reaches under the frame, y 1: the groove does (0: the GUI pixels of 0.4.0)
 uniform vec4 ColorTop;     // liquid, bright spot
 uniform vec4 ColorBottom;  // liquid, towards the glass
 uniform vec4 ColorSurface; // surface of the liquid
@@ -203,8 +207,9 @@ vec3 heat(vec3 col, int cx, int cy, int row, int e, bool filled, int surface, iv
 
 vec3 liquid(vec2 c, float d2) {
     int cx = int(c.x);
-    int row = 27 - int(c.y); // 0 = bottom row of the liquid, 54 = top row
-    int column = cx + 27;
+    // 0 = bottom row of the liquid, 54 = top row; the pixels under a soft frame take the row and column next to them
+    int row = clamp(27 - int(c.y), 0, 54);
+    int column = clamp(cx + 27, 0, 54);
     float a = Columns[column];
     float b = Columns[column + 55];
     float e = Columns[column + 110];
@@ -266,12 +271,12 @@ vec3 liquid(vec2 c, float d2) {
 }
 
 void main() {
-    vec2 c = floor(texCoord0) - 35.0;
+    vec2 c = floor(texCoord0) - 36.0;
     float d2 = dot(c, c);
     vec3 col;
-    if (d2 < 756.25) {
+    if (d2 < (Soft.x > 0.5 ? 841.0 : 756.25)) {
         col = liquid(c, d2);
-    } else if (d2 > 992.25 && d2 < 1260.25) {
+    } else if (Soft.y > 0.5 ? d2 > 930.25 && d2 < 1332.25 : d2 > 992.25 && d2 < 1260.25) {
         float outward = c.x * Fx.z; // > 0 on the outer side (left of the left orb, right of the right orb)
         float angle = degrees(atan(outward, c.y)); // 0 = bottom, 90 = outside, 180 = top
         if (angle < GrooveRange.x || angle > GrooveRange.y) {

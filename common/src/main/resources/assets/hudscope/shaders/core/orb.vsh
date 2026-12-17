@@ -1,5 +1,5 @@
 #version 150
-// Hudscope orb quad: position in GUI space, UV in GUI pixels of the quad (0..71).
+// Hudscope orb quad: position in GUI space, UV in GUI pixels of the quad (0..73).
 in vec3 Position;
 in vec2 UV0;
 
