@@ -204,5 +204,6 @@
   "config.hudscope.value.ChatLiftMode.NEVER": "Nie",
   "config.hudscope.section.layers": "Anzeigen anderer Mods",
   "config.hudscope.layers.hiddenLayers": "Diese Anzeigen ausblenden",
-  "config.hudscope.layers.hiddenLayers.tooltip": "IDs mit Komma trennen, z. B. examplemod:stamina_bar. Die Tabulatortaste ergänzt den grauen Vorschlag. Alle IDs stehen im Log, sobald du in einer Welt warst."
+  "config.hudscope.layers.hiddenLayers.tooltip": "IDs mit Komma trennen, z. B. examplemod:stamina_bar. Die Tabulatortaste ergänzt den grauen Vorschlag. Alle IDs stehen im Log, sobald du in einer Welt warst.",
+  "pack.hudscope.pixel_themes.description": "Der klassische Pixel-Look von Hudscope"
 }

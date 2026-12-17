@@ -1,0 +1,9 @@
+{
+  "pack": {
+    "pack_format": 34,
+    "description": {
+      "translate": "pack.hudscope.pixel_themes.description",
+      "fallback": "The classic pixel look of Hudscope"
+    }
+  }
+}

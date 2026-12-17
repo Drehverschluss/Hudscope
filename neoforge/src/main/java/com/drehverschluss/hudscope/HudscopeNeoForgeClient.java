@@ -2,6 +2,7 @@ package com.drehverschluss.hudscope;
 
 import com.drehverschluss.hudscope.client.ClientCommands;
 import com.drehverschluss.hudscope.client.LayerControl;
+import com.drehverschluss.hudscope.client.PixelThemesPack;
 import com.drehverschluss.hudscope.platform.NeoForgeHudPlatform;
 import com.drehverschluss.hudscope.screen.ConfigScreen;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
@@ -23,6 +24,7 @@ public class HudscopeNeoForgeClient {
         LayerControl.register(modEventBus);
         NeoForgeHudPlatform.register(modEventBus);
         ClientCommands.register();
+        PixelThemesPack.register(modEventBus);
         modEventBus.addListener(RegisterClientReloadListenersEvent.class, event -> event.registerReloadListener(
                 (ResourceManagerReloadListener) HudscopeClient::onResourcesReloaded));
         NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> HudscopeClient.tick());

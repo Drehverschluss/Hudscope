@@ -204,5 +204,6 @@
   "config.hudscope.value.ChatLiftMode.NEVER": "Never",
   "config.hudscope.section.layers": "Displays of Other Mods",
   "config.hudscope.layers.hiddenLayers": "Hide These Displays",
-  "config.hudscope.layers.hiddenLayers.tooltip": "Separate ids with commas, for example examplemod:stamina_bar. Tab completes the grey suggestion. All ids are in the log once you have been in a world."
+  "config.hudscope.layers.hiddenLayers.tooltip": "Separate ids with commas, for example examplemod:stamina_bar. Tab completes the grey suggestion. All ids are in the log once you have been in a world.",
+  "pack.hudscope.pixel_themes.description": "The classic pixel look of Hudscope"
 }
