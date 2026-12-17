@@ -20,8 +20,8 @@ import org.joml.Matrix4f;
  * tinting and fading.
  * <p>
  * A canvas (belt, orb frame) is placed by its box; {@link Clip} cuts it to a part of the box coordinates: the box itself when the
- * decorations are off, the width of the belt in creative, one half of the belt for the overlays. Cutting is a smaller quad with the
- * matching texture coordinates, so nothing changes for the scissor state or the batching of other mods.
+ * decorations are off, one half of the belt for the overlays. Cutting is a smaller quad with the matching texture coordinates, so
+ * nothing changes for the scissor state or the batching of other mods.
  */
 public final class ThemeDraw {
     private ThemeDraw() {}

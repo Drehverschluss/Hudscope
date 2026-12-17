@@ -302,19 +302,11 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
     public static final int MAX_SIDE_SHIFT = 20;
 
     /**
-     * What of the belt canvas is drawn, in coordinates of its box: everything with decorations, else only the box (332 x 67, flat 44). An
-     * end of the belt that is not under its orb (creative, or the orb is not at its default place on the belt) is cut off at the width of
-     * the box, the crown stays.
+     * What of the belt canvas is drawn, in coordinates of its box: everything with decorations, else only the box (332 x 67, flat 44). The
+     * ends are drawn whole also where no orb lies on them (an orb away from its default place, creative): they show beside it.
      */
     public ThemeDraw.Clip beltClip() {
-        ThemeDraw.Clip clip = ThemeManager.decorations() ? ThemeDraw.Clip.NONE : ThemeDraw.Clip.box(BELT_WIDTH, beltHeight());
-        boolean left = creative || !parts.atDefault(HudPart.LEFT_ORB);
-        boolean right = creative || !parts.atDefault(HudPart.RIGHT_ORB);
-        if (!left && !right) {
-            return clip;
-        }
-        return clip.and(new ThemeDraw.Clip(left ? 0 : ThemeDraw.Clip.NONE.x0(), ThemeDraw.Clip.NONE.y0(), right ? BELT_WIDTH : ThemeDraw.Clip.NONE.x1(),
-                ThemeDraw.Clip.NONE.y1()));
+        return ThemeManager.decorations() ? ThemeDraw.Clip.NONE : ThemeDraw.Clip.box(BELT_WIDTH, beltHeight());
     }
 
     /** What of an orb frame canvas is drawn: everything with decorations, else only its 81 x 81 box. */
