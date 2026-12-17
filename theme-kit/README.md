@@ -20,3 +20,11 @@ A picture may have more pixels than its place: at scale 4, 4 x 4 pixels of the p
 Offsets, places and all checks stay in GUI pixels; cut the glass and the groove of an orb frame as a stair of whole GUI pixels. Ring and fill of the level medallion stay at scale 1. An orb frame may also name the angles where ornaments cover its groove on purpose (`"grooveCovered"`). Hudscope 0.3.1 and older does not know the `.png.mcmeta` and draws such pictures far too large, so say in your pack that it needs Hudscope 0.4.0 or later. Everything about it: [Creating a theme, Higher resolution](https://github.com/Drehverschluss/Hudscope/wiki/Creating-a-theme#higher-resolution-since-040).
 
 The templates and the example pack stay at 1:1.
+
+## The built-in HD themes
+
+Since Hudscope 0.4.0 the seven themes by The Floofy Poofy (Nether Fortress, Archwood, Arcane Purple-Gold, Deepslate with Diamond, Deepslate with Ores, Geode, End) are built in at scale 4; Forge stays 1:1. If your pack replaces pictures of these seven:
+
+- A `.png.mcmeta` only counts from the pack of its picture or a pack above it. A 1:1 picture in your pack without one is drawn at scale 1, although the built-in picture is HD; an HD picture needs its own `.png.mcmeta`.
+- Two groups have pictures larger than their places (with a rim around them): the shield with its toughness is 28 x 33 GUI pixels, the level medallion with its ring and fills 30 x 30 (Archwood 34 x 34). The pictures of a group must have the same size and offset, so replace each group as a whole.
+- The pixel-art versions of these seven themes are the built-in resource pack "Hudscope Pixel Themes" (in the mod, `resourcepacks/hudscope_pixel_themes/`): it replaces exactly these pictures with 1:1 ones.
