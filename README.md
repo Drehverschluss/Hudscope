@@ -11,7 +11,7 @@
   <img alt="Client-side" src="https://img.shields.io/badge/Side-Client-8a5cc2">
 </p>
 
-🔮 **One HUD instead of ten.** Hudscope is a client-side NeoForge mod for Minecraft 1.21.1 (Java 21) that replaces the vanilla HUD with one layout inspired by Diablo: a health orb on the left, a mana orb on the right and a belt between them with the hotbar, nine skill slots, armor and level. Mana, spells, cooldowns, roll charges, stamina, class resources and status effects all have their place in that one HUD instead of being spread across the screen by different mods. A layout editor lets you move, detach and hide every part. Eight themes change its look, by dimension if you like, seven of them in high resolution, and resource packs can add their own.
+🔮 **One HUD instead of ten.** Hudscope is a client-side NeoForge mod for Minecraft 1.21.1 (Java 21) that replaces the vanilla HUD with one layout inspired by Diablo: a health orb on the left, a mana orb on the right and a belt between them with the hotbar, nine skill slots, armor and level. Mana, spells, cooldowns, roll charges, stamina, class resources and status effects all have their place in that one HUD instead of being spread across the screen by different mods. A layout editor lets you move, detach and hide every part. Ten themes change its look, by dimension if you like: eight fantasy themes in high resolution and two in the look of the normal Minecraft interface. Resource packs can add their own.
 
 I built Hudscope mainly for my modpack [ImmersiveRPG & MineColonies](https://www.curseforge.com/minecraft/modpacks/immersiverpg-minecolonies), but it works in any pack and on its own.
 
@@ -61,7 +61,7 @@ The layout editor: drag the parts of the real HUD where you want them:
 
 Once per client tick, Hudscope collects the values of the player and of the installed mods into one state; every frame it draws that state in its own HUD layer. The vanilla layers it replaces (hotbar, health, armor, food, air, XP, effects and so on) are wrapped, not removed: with the HUD switched off or in spectator mode, the originals are drawn again. HUD parts of other mods that Hudscope replaces are hidden only while its HUD is on.
 
-The liquid in the orbs is drawn by a small shader in whole GUI pixels. If the shader cannot be loaded, the same picture is drawn without it. The belt, frames and slots come from the active theme: pictures at one texture pixel per GUI pixel, or in a higher resolution that is drawn smoothly scaled down. Themes are loaded like any other resource, from the mod and from resource packs, and every file is checked when resources load; what is broken or missing comes from the theme's fallback, at the end from Forge.
+The liquid in the orbs is drawn by a small shader in whole GUI pixels. Under an orb frame in a higher resolution it reaches a little under the frame, so the frame draws a smooth edge. If the shader cannot be loaded, the same picture is drawn without it. The belt, frames and slots come from the active theme: pictures at one texture pixel per GUI pixel, or in a higher resolution that is drawn smoothly scaled down. Themes are loaded like any other resource, from the mod and from resource packs, and every file is checked when resources load; what is broken or missing comes from the theme's fallback, at the end from Forge.
 
 Every part of the HUD hangs on an anchor: the belt at the bottom of the screen, the other parts on the belt or on each other, or, once detached in the layout editor, on one of nine screen anchors. The layout stores only what differs from the default, so the default layout is exactly the one of 0.3.
 
@@ -72,7 +72,7 @@ Optional mods are only touched from Hudscope's own `compat` classes, which are l
 ## Installation
 
 1. Install NeoForge `21.1.265` or newer for Minecraft `1.21.1`.
-2. Put `hudscope-neoforge-0.4.0+1.21.1.jar` into the `mods` folder of your **client**. A server does not need it.
+2. Put `hudscope-neoforge-0.4.1+1.21.1.jar` into the `mods` folder of your **client**. A server does not need it.
 3. Optional: any of the mods below; Hudscope picks them up automatically.
 
 | Mod | Lowest version | What it adds |
@@ -151,20 +151,23 @@ Good effects on the left, harmful and neutral ones on the right, each with icon,
 
 ### Themes
 
-![The eight built-in themes](docs/images/themes-overview.png)
+![The ten built-in themes](docs/images/themes-overview.png)
 
-- **Eight themes are built in:** Forge (stone and bronze, the default), Nether Fortress, Archwood, Arcane Purple-Gold, Deepslate with Diamond, Deepslate with Ores, Geode and End. A theme changes how the belt, the orb frames, the slots and the frames look; the layout stays the same.
-- **High resolution:** the seven themes by The Floofy Poofy draw their belt, orb frames, shield and medallion in four times the resolution, smoothly scaled down, so they are sharp at every GUI scale. Forge and the small parts stay pixel art.
-- **The classic pixel look:** if you prefer it, switch on the built-in resource pack *Hudscope Pixel Themes* under *Options → Resource Packs*, the same way as Programmer Art. It needs no download.
+- **Ten themes are built in:** Forge (stone and bronze, the default), Nether Fortress, Archwood, Arcane Purple-Gold, Deepslate with Diamond, Deepslate with Ores, Geode, End, Vanilla and Vanilla (Riveted). A theme changes how the belt, the orb frames, the slots and the frames look; the layout stays the same.
+- **High resolution:** Forge and the seven themes by The Floofy Poofy draw their belt, orb frames, shield and medallion in four times the resolution, smoothly scaled down, so they are sharp at every GUI scale, with smooth edges around the glass and the grooves. The small parts (slots, frames, cast bar, dividers) stay pixel art.
+- **The Vanilla themes** have the look of the normal Minecraft interface: light stone, slots like in the inventory, narrow strips instead of a wide belt. Their orb frames and medallion are in high resolution, the straight parts are pixel art. Your armor is shown by the armor icon of the game, so a resource pack that changes it changes the HUD too.
+- **The classic pixel look:** if you prefer it, switch on the built-in resource pack *Hudscope Pixel Themes* under *Options → Resource Packs*, the same way as Programmer Art. It has pixel-art versions of all ten themes and needs no download.
 - **By dimension:** Nether Fortress in the Nether and End in the End by default, any theme for any dimension (also of other mods) in the config. The HUD switches the moment you change dimension.
 - **Decorations** such as battlements, lanterns or crystals may reach beyond the belt and the orbs. They lie behind items, icons and numbers, and the item name and the effects move only where a decoration needs it. Switch them off and every graphic is cut to its place.
 - **Your own themes** come in resource packs (see [Data-driven customization](#data-driven-customization)). `/hudscope themes` lists every theme found, the pack it comes from and the warnings of the last resource load.
+
+![The themes Vanilla and Vanilla (Riveted)](docs/images/themes-vanilla.png)
 
 ![The HUD switches its theme by dimension](docs/images/themes-by-dimension.png)
 
 ![The built-in pack Hudscope Pixel Themes in the resource pack list](docs/images/pixel-pack-list.png)
 
-![The seven themes as pixel art (built-in pack) and in high resolution](docs/images/themes-pixel-vs-hd.png)
+![The themes as pixel art (built-in pack) and in high resolution](docs/images/themes-pixel-vs-hd.png)
 
 ### Special cases
 
@@ -246,7 +249,7 @@ Both files are in `config/hudscope/`, so a modpack can ship them as its defaults
 }
 ```
 
-**Your own themes:** a resource pack adds a theme in `assets/<namespace>/hudscope_themes/<id>/`: a `theme.json` and one PNG per graphic, at one texture pixel per GUI pixel, or in a higher resolution with a small `<picture>.png.mcmeta` (`{ "hudscope": { "scale": 4 } }`). Every graphic you leave out comes from the fallback theme (Forge unless you name another one), and every graphic may be larger than its place for decorations. A pack can also replace single graphics of a built-in theme. A `.png.mcmeta` only counts from the pack of its picture or a pack above it: a 1:1 picture without one is drawn at scale 1, also where the built-in picture is HD. Replace the shield of the seven HD themes together with its toughness, and the level medallion together with its ring and fills, since they must have the same size.
+**Your own themes:** a resource pack adds a theme in `assets/<namespace>/hudscope_themes/<id>/`: a `theme.json` and one PNG per graphic, at one texture pixel per GUI pixel, or in a higher resolution with a small `<picture>.png.mcmeta` (`{ "hudscope": { "scale": 4 } }`). Every graphic you leave out comes from the fallback theme (Forge unless you name another one), and every graphic may be larger than its place for decorations. A pack can also replace single graphics of a built-in theme. A `.png.mcmeta` only counts from the pack of its picture or a pack above it: a 1:1 picture without one is drawn at scale 1, also where the built-in picture is HD. Replace the shield of the seven themes by The Floofy Poofy together with its toughness, and the level medallion together with its ring and fills, since they must have the same size. If you replace only the orb frame of a built-in theme, also copy its `theme.json` with the `groove` angles of your frame. Instead of pictures of its own, a theme can also show a GUI sprite of the game, a mod or a resource pack as its armor shield (`sprites`).
 
 ```json
 {
@@ -265,7 +268,7 @@ Every file, size, area that must stay transparent and key is explained on the wi
 
 ![The theme of the example resource pack](docs/images/example-theme.png)
 
-`/hudscope themes` shows whether your theme loaded and what is wrong with it; the same lines are in the log. Themes with pictures in a higher resolution, such as the seven built-in HD themes, also get a line "higher resolution: ...":
+`/hudscope themes` shows whether your theme loaded and what is wrong with it; the same lines are in the log. Themes with pictures in a higher resolution also get the lines "higher resolution: ..." and "edges: ...", themes with a sprite of the game the line "game sprites: ...". The end of the list:
 
 ![/hudscope themes](docs/images/hudscope-themes-command.png)
 
@@ -308,7 +311,7 @@ The project uses the MultiLoader layout: shared code in `common`, loader-specifi
 | `common` → `mixin` | The optional chat mixin |
 | `neoforge` | Entry points, HUD layers, commands, the built-in resource pack, the NeoForge side of the platform services |
 | `buildSrc` | Shared Gradle setup of the modules |
-| `common/src/main/resources/assets/hudscope/hudscope_themes/` | The eight built-in themes (the seven by The Floofy Poofy in HD) |
+| `common/src/main/resources/assets/hudscope/hudscope_themes/` | The ten built-in themes |
 | `common/src/main/resources/resourcepacks/hudscope_pixel_themes/` | The built-in resource pack Hudscope Pixel Themes (the pixel-art versions) |
 | `theme-kit/` | Templates and the example resource pack for theme makers (not in the jar) |
 
@@ -333,7 +336,7 @@ Requires Java 21.
 4. `/hudscope config`: switch on the example effects and try positions, frame and time.
 5. GUI scale 2, 3 and 4, a small window, riding, creative and spectator mode.
 6. With Cold Sweat: `/temp set @s -120`, `-60`, `0`, `60` and `120` for ice and heat in the orbs, frames and belt; a thermometer in the hotbar for the numbers in the readout.
-7. Switch through the themes in the config screen, go to the Nether and the End, and run `/hudscope themes`; with the example resource pack from `theme-kit/` its theme loads without warnings. Switch on *Hudscope Pixel Themes* in the resource pack list: the themes are pixel art, `/hudscope themes` shows no "higher resolution" lines.
+7. Switch through the themes in the config screen, go to the Nether and the End, and run `/hudscope themes`; with the example resource pack from `theme-kit/` its theme loads without warnings. Switch on *Hudscope Pixel Themes* in the resource pack list: all ten themes are pixel art, `/hudscope themes` shows no "higher resolution" lines.
 8. `/hudscope layout`: drag a few parts with and without Shift, detach an orb (the end of the belt below it shows in full), undo with Ctrl+Z, then Done; after a restart the layout is still there.
 9. Turn the HUD off in the config: the vanilla HUD and the displays of the other mods are back.
 10. `runServer`: the server starts, Hudscope does nothing there.
@@ -343,6 +346,7 @@ Requires Java 21.
 MIT, see [LICENSE](LICENSE). Details on all mods Hudscope works with are in [CREDITS.md](CREDITS.md).
 
 - Theme designs: The Floofy Poofy designed the looks the themes are based on and allowed me to use them.
+- The pictures of the Vanilla themes were made for Hudscope. Their armor icon is drawn at runtime from the installed game; nothing by Mojang is part of Hudscope.
 - The look is inspired by the HUD of the Diablo games. Hudscope is not affiliated with Blizzard Entertainment, uses no graphics, fonts or logos of these games, and all trademarks belong to their owners.
 - The roll arrows and the key cap are drawn at runtime from the textures of the installed [Combat Roll](https://www.curseforge.com/minecraft/mc-mods/combat-roll) by Daedelus (GPL-3.0). They are not part of Hudscope.
 - The temperature icons are drawn at runtime from the textures of the installed [Cold Sweat](https://www.curseforge.com/minecraft/mc-mods/cold-sweat) by iMikul, chubbymomo and skinnymomo (GPL-3). They are not part of Hudscope.

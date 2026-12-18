@@ -1,7 +1,7 @@
 Hudscope theme kit - templates
 ==============================
 
-Every graphic of a theme as a 1:1 template (the theme Forge, exactly the size of its place) and next to it <name>_guides.png with the
+Every graphic of a theme as a 1:1 template (the pixel-art version of the theme Forge, exactly the size of its place) and next to it <name>_guides.png with the
 same size: put the guides on a layer above your drawing and hide or delete that layer before you save.
 
 Colours of the guides:
@@ -14,6 +14,8 @@ Colours of the guides:
 - pink: belt: rows 8-30, missing in belt_flat.png; orb frame: groove outside 55-175 degrees
 - dark blue: claw zone of the glass (claws may reach in)
 - grey hatching: belt ends under the orb frames
+- orb_frame_guides_x4.png: guides for an orb frame at scale 4 (324 x 324), see Hudscope-Orb-Frame-Angles.png: white = cut the holes
+  here, yellow = the core that must be fully transparent, green = keep the frame opaque up to here (since Hudscope 0.4.1)
 - white dots: the edge of the place; overlays: one stage per box, the blue dotted line is the middle of the belt
 
 Larger pictures are allowed: enlarge the canvas and say in the theme.json where the place is ("offsets", "belt", "beltFlat",
