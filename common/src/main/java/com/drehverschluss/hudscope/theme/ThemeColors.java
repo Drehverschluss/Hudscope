@@ -89,7 +89,8 @@ public record ThemeColors(int grooveEmpty, int armorText, int levelText, int lev
         return new ThemeColors(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10]);
     }
 
-    private static Integer parse(JsonElement value) {
+    /** {@code "#RRGGBB"} (opaque) or {@code "#AARRGGBB"}; null: no colour. */
+    static Integer parse(JsonElement value) {
         if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString()) {
             return null;
         }

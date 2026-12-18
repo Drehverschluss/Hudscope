@@ -13,6 +13,7 @@
   "message.hudscope.themes.overlays": "+ %s overlays",
   "message.hudscope.themes.overlay": "+ 1 overlay",
   "message.hudscope.themes.edges": "  edges: %s",
+  "message.hudscope.themes.sprites": "  game sprites: %s",
   "message.hudscope.themes.fine": "  no warnings",
   "message.hudscope.themes.none": "  no themes found, the HUD has no graphics",
   "hudscope.key.left.shift": "SFT",

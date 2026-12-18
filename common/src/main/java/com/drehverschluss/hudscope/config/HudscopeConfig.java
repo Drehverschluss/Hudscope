@@ -42,7 +42,8 @@ public final class HudscopeConfig {
             ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "forge"),
             "The look of the HUD: belt, orb frames, slots and frames, as a theme id. Built in: \"hudscope:forge\" (stone and bronze),",
             "\"hudscope:nether_fortress\", \"hudscope:archwood\", \"hudscope:arcane\", \"hudscope:deepslate_diamond\", \"hudscope:deepslate_ores\",",
-            "\"hudscope:geode\" and \"hudscope:end\". Resource packs can add themes in assets/<namespace>/hudscope_themes/<id>/ (the id is",
+            "\"hudscope:geode\", \"hudscope:end\", \"hudscope:vanilla\" (like the windows of the game) and \"hudscope:vanilla_riveted\" (with rivets).",
+            "Resource packs can add themes in assets/<namespace>/hudscope_themes/<id>/ (the id is",
             "\"<namespace>:<id>\"). A theme that is not loaded shows hudscope:forge. Changed themes are read again with F3+T.");
     public static final ConfigKey.Bool THEME_BY_DIMENSION = new ConfigKey.Bool(THEME_SECTION, "byDimension", true,
             "true: in a dimension listed in dimensions the HUD shows its theme, elsewhere the default one. false: always the default theme.");

@@ -43,23 +43,24 @@ public final class ThemeDraw {
 
     /** What of a detached graphic is drawn in one piece: everything with decorations, else its place. */
     public static Clip whole(Graphic graphic) {
-        return ThemeManager.decorations() || graphic == null ? Clip.NONE : Clip.box(graphic.boxWidth(), graphic.boxHeight());
+        return graphic == null || ThemeManager.decorations() || graphic.sprite() != null ? Clip.NONE : Clip.box(graphic.boxWidth(), graphic.boxHeight());
     }
 
     /**
      * The place (box) of a graphic at {@code (x, y)}, like {@code blitSprite}; what reaches beyond it is drawn earlier by
-     * {@link #overhang}. Nothing if the graphic is missing.
+     * {@link #overhang}. A sprite of the game is drawn whole. Nothing if the graphic is missing.
      */
     public static void blit(GuiGraphics g, Graphic graphic, int x, int y) {
         if (graphic != null) {
-            canvas(g, graphic, x, y, Clip.box(graphic.boxWidth(), graphic.boxHeight()), 0, graphic.height());
+            canvas(g, graphic, x, y, graphic.sprite() != null ? Clip.NONE : Clip.box(graphic.boxWidth(), graphic.boxHeight()), 0, graphic.height());
         }
     }
 
-    /** The rows of the place from {@code skip} on, at their place (the dark shield from below). */
+    /** The rows of the place from {@code skip} on, at their place (the dark shield from below); of a sprite in its whole width. */
     public static void blitRows(GuiGraphics g, Graphic graphic, int x, int y, int skip, int rows) {
         if (graphic != null && rows > 0) {
-            canvas(g, graphic, x, y, new Clip(0, skip, graphic.boxWidth(), skip + rows), 0, graphic.height());
+            Clip clip = new Clip(0, skip, graphic.boxWidth(), skip + rows);
+            canvas(g, graphic, x, y, graphic.sprite() != null ? new Clip(Clip.NONE.x0(), skip, Clip.NONE.x1(), skip + rows) : clip, 0, graphic.height());
         }
     }
 
@@ -98,8 +99,25 @@ public final class ThemeDraw {
         if (u1 <= u0 || v1 <= v0) {
             return;
         }
+        if (graphic.sprite() != null) {
+            sprite(g, graphic, boxX + graphic.x() + u0, boxY + graphic.y() + v0, u0, v0, u1 - u0, v1 - v0);
+            return;
+        }
         g.blit(ScaledTexture.texture(graphic), boxX + graphic.x() + u0, boxY + graphic.y() + v0, u0, stage * stageHeight + v0, u1 - u0, v1 - v0, graphic.width(),
                 graphic.height());
+    }
+
+    /** A part of a sprite of the GUI atlas stretched to the size of the graphic, multiplied with its tint. */
+    private static void sprite(GuiGraphics g, Graphic graphic, int x, int y, int u, int v, int width, int height) {
+        int tint = graphic.sprite().tint();
+        boolean tinted = (tint & 0xFFFFFF) != 0xFFFFFF;
+        if (tinted) {
+            PartTint.setColor(g, (tint >> 16 & 255) / 255f, (tint >> 8 & 255) / 255f, (tint & 255) / 255f, 1f);
+        }
+        g.blitSprite(graphic.sprite().id(), graphic.width(), graphic.height(), u, v, x, y, width, height);
+        if (tinted) {
+            PartTint.setColor(g, 1f, 1f, 1f, 1f);
+        }
     }
 
     /**

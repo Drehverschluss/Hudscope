@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "name": "Vanilla",
+  "author": "Drehverschluss",
+  "scale": 1,
+  "belt": { "x": 0, "y": 0 },
+  "beltFlat": { "x": 0, "y": 0 },
+  "orbFrame": { "x": 0, "y": 0, "right": "orb_frame_right" },
+  "groove": { "from": 0, "to": 175 },
+  "sprites": {
+    "armor_shield": { "sprite": "minecraft:hud/armor_full", "width": 27, "height": 27, "x": -1, "y": 1, "toughTint": "#6B666F" }
+  },
+  "colors": {
+    "grooveEmpty": "#373737",
+    "armorText": "#FFFFFF",
+    "levelText": "#80FF20",
+    "levelTextFilled": "#FFFFFF",
+    "levelOutlineFilled": "#000000",
+    "textOutline": "#000000",
+    "keyText": "#FFFFFF",
+    "smallText": "#FFFFFF",
+    "effectLevelText": "#FFFF55",
+    "cooldownVeil": "#90000000",
+    "effectBarEmpty": "#373737"
+  }
+}

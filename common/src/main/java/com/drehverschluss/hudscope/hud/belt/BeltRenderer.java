@@ -86,7 +86,7 @@ public final class BeltRenderer {
         if (l.shieldShown() && l.shieldOnBelt()) {
             boolean tint = PartTint.begin(g, HudPart.SHIELD);
             ThemeDraw.overhang(g, ThemeManager.part(ThemePart.ARMOR_SHIELD), l.shieldX(), l.shieldY(), all);
-            int dark = toughnessRows(s.toughness(), HudscopeConfig.toughnessFull());
+            int dark = toughnessRows(s.toughness(), HudscopeConfig.toughnessFull(), Layout.SHIELD_HEIGHT);
             if (dark > 0) {
                 int skip = Layout.SHIELD_HEIGHT - dark;
                 ThemeDraw.overhang(g, ThemeManager.part(ThemePart.ARMOR_SHIELD_TOUGH), l.shieldX(), l.shieldY(),
@@ -143,12 +143,15 @@ public final class BeltRenderer {
      */
     public static void badges(GuiGraphics g, Font font, Layout l, HudState s) {
         blend();
-        int dark = toughnessRows(s.toughness(), HudscopeConfig.toughnessFull());
         if (l.shieldShown()) {
             boolean tint = PartTint.begin(g, HudPart.SHIELD);
             Graphic shield = ThemeManager.part(ThemePart.ARMOR_SHIELD);
             Graphic tough = ThemeManager.part(ThemePart.ARMOR_SHIELD_TOUGH);
-            int skip = Layout.SHIELD_HEIGHT - dark;
+            // a sprite of the game gets dark over its own rows, not over those of the place
+            boolean sprite = tough != null && tough.sprite() != null;
+            int rows = sprite ? tough.height() : Layout.SHIELD_HEIGHT;
+            int dark = toughnessRows(s.toughness(), HudscopeConfig.toughnessFull(), rows);
+            int skip = (sprite ? tough.y() : 0) + rows - dark;
             if (l.shieldOnBelt()) {
                 ThemeDraw.blit(g, shield, l.shieldX(), l.shieldY());
                 if (dark > 0) {
@@ -183,7 +186,10 @@ public final class BeltRenderer {
 
         if (l.shieldShown()) {
             boolean tint = PartTint.begin(g, HudPart.SHIELD);
-            Texts.outlined(g, font, String.valueOf(s.armor()), l.shieldX() + Layout.SHIELD_WIDTH / 2, l.shieldY() + Layout.SHIELD_TEXT_Y,
+            Graphic shield = ThemeManager.part(ThemePart.ARMOR_SHIELD);
+            // in the middle of a sprite of the game, at its fixed row in a shield
+            int textY = shield != null && shield.sprite() != null ? shield.y() + (shield.height() - font.lineHeight + 1) / 2 : Layout.SHIELD_TEXT_Y;
+            Texts.outlined(g, font, String.valueOf(s.armor()), l.shieldX() + Layout.SHIELD_WIDTH / 2, l.shieldY() + textY,
                     ThemeManager.colors().armorText());
             PartTint.end(g, tint);
         }
@@ -213,9 +219,9 @@ public final class BeltRenderer {
         }
     }
 
-    /** Dark rows of the shield from below: all of them at {@code full} armor toughness and above. */
-    static int toughnessRows(float toughness, int full) {
-        return Math.round(Layout.SHIELD_HEIGHT * Mth.clamp(toughness / full, 0f, 1f));
+    /** Dark rows of the shield from below: all {@code rows} at {@code full} armor toughness and above. */
+    static int toughnessRows(float toughness, int full, int rows) {
+        return Math.round(rows * Mth.clamp(toughness / full, 0f, 1f));
     }
 
     // ------------------------------------------------------------------------------------------------ items

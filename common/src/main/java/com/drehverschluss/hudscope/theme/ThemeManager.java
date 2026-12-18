@@ -60,6 +60,10 @@ import net.minecraft.server.packs.resources.ResourceManager;
  * A pack can so replace a picture of a built-in theme with one of a higher resolution without its own {@code theme.json}. The
  * {@code .png.mcmeta} of an orb frame may also name ranges of the groove its ornaments cover on purpose ({@code "grooveCovered"}).
  * <p>
+ * <b>Sprites:</b> instead of its own pictures of the armor shield a theme may name a sprite of the GUI atlas ({@code "sprites"} in the
+ * {@code theme.json}, {@link #sprites}), e.g. the armor icon of the game. It is drawn from the atlas, so nothing of the game is copied, and
+ * a resource pack that changes the sprite changes the HUD. A sprite that is missing counts like a missing picture, with a warning.
+ * <p>
  * <b>Which:</b> {@code theme.default}, or with {@code theme.byDimension} the theme of the current dimension in {@code theme.dimensions}.
  * An id that is not loaded shows "Forge", with one warning in the log and one yellow chat line per game.
  */
@@ -122,9 +126,10 @@ public final class ThemeManager {
      * @param scaled   its own pictures with a scale above 1
      * @param edges    its own orb frames with a scale above 1 and how liquid and groove meet them ({@link #soft}), e.g. "orb_frame.png: glass
      *                 and groove at the resolution of the picture"
+     * @param sprites  sprites of the GUI atlas it uses, e.g. "armor_shield = minecraft:hud/armor_full, 27 x 27 (vanilla)"
      */
     public record Found(ResourceLocation id, String name, String author, String pack, boolean loaded, List<String> messages, List<Scaled> scaled,
-            List<String> edges) {}
+            List<String> edges, List<String> sprites) {}
 
     /**
      * A picture of a theme with a scale above 1, for {@code /hudscope themes}.
@@ -289,6 +294,9 @@ public final class ThemeManager {
             if (!f.edges().isEmpty()) {
                 lines.add(Component.translatable("message.hudscope.themes.edges", String.join("; ", f.edges())).withStyle(ChatFormatting.AQUA));
             }
+            if (!f.sprites().isEmpty()) {
+                lines.add(Component.translatable("message.hudscope.themes.sprites", String.join("; ", f.sprites())).withStyle(ChatFormatting.AQUA));
+            }
             if (f.messages().isEmpty()) {
                 lines.add(Component.translatable("message.hudscope.themes.fine").withStyle(ChatFormatting.GRAY));
             }
@@ -319,6 +327,10 @@ public final class ThemeManager {
         final List<Scaled> scaled = new ArrayList<>();
         /** Own orb frames with a scale above 1: how liquid and groove meet them, for the report. */
         final List<String> edges = new ArrayList<>();
+        /** The sprite for the armor shield from the theme.json; null: none. */
+        ShieldSprite shieldSprite;
+        /** The sprites used, for the report. */
+        final List<String> sprites = new ArrayList<>();
         /** Offsets from the theme.json; null: none, the box is in the middle of the picture. */
         int[] belt;
         int[] beltFlat;
@@ -359,6 +371,14 @@ public final class ThemeManager {
         }
     }
 
+    /**
+     * {@code "sprites": { "armor_shield": { "sprite": "minecraft:hud/armor_full", "width": 27, "height": 27, "x": -1, "y": 1, "toughTint": "#6B666F" } }}
+     *
+     * @param offset    where it starts in the place of the shield; null: in the middle
+     * @param toughTint RGB, multiplied with the rows that show the toughness
+     */
+    private record ShieldSprite(ResourceLocation sprite, int width, int height, int[] offset, int toughTint) {}
+
     /** Resources reloaded (F3+T, start): reads every theme again. Never throws. */
     public static void reload(ResourceManager manager) {
         long start = System.nanoTime();
@@ -377,7 +397,8 @@ public final class ThemeManager {
                 if (raw != null) {
                     raws.put(raw.id, raw);
                 } else if (id != null) {
-                    folders.put(id, new Found(id, id.getPath(), "", files.get(file).sourcePackId(), false, List.of(), List.of(), List.of()));
+                    folders.put(id, new Found(id, id.getPath(), "", files.get(file).sourcePackId(), false, List.of(), List.of(), List.of(),
+                            List.of()));
                 }
             }
             for (Raw raw : raws.values()) {
@@ -402,7 +423,8 @@ public final class ThemeManager {
         }
         for (ResourceLocation id : order) {
             Raw raw = raws.get(id);
-            folders.put(id, new Found(id, raw.name, raw.author, raw.pack, loaded.containsKey(id), List.of(), List.copyOf(raw.scaled), List.copyOf(raw.edges)));
+            folders.put(id, new Found(id, raw.name, raw.author, raw.pack, loaded.containsKey(id), List.of(), List.copyOf(raw.scaled), List.copyOf(raw.edges),
+                    List.copyOf(raw.sprites)));
         }
         List<ResourceLocation> ids = new ArrayList<>(folders.keySet());
         ids.sort(ORDER);
@@ -410,7 +432,7 @@ public final class ThemeManager {
         for (ResourceLocation id : ids) {
             Found f = folders.get(id);
             report.put(id, new Found(f.id(), f.name(), f.author(), f.pack(), f.loaded(), List.copyOf(MESSAGES.getOrDefault(id, List.of())), f.scaled(),
-                    f.edges()));
+                    f.edges(), f.sprites()));
         }
         MESSAGES.clear();
         found = Collections.unmodifiableMap(report);
@@ -484,6 +506,9 @@ public final class ThemeManager {
         if (json.has("offsets")) {
             offsets(json.get("offsets"), raw, problems);
         }
+        if (json.has("sprites")) {
+            sprites(json.get("sprites"), raw, problems);
+        }
         if (json.has("groove")) {
             JsonElement groove = json.get("groove");
             Double from = groove.isJsonObject() ? number(groove.getAsJsonObject().get("from")) : null;
@@ -508,7 +533,7 @@ public final class ThemeManager {
             }
         }
         Set<String> unknown = new LinkedHashSet<>(json.keySet());
-        unknown.removeAll(List.of("format", "name", "author", "scale", "belt", "beltFlat", "orbFrame", "offsets", "groove", "colors", "fallback", "_comment"));
+        unknown.removeAll(List.of("format", "name", "author", "scale", "belt", "beltFlat", "orbFrame", "offsets", "sprites", "groove", "colors", "fallback", "_comment"));
         if (!unknown.isEmpty()) {
             problems.add("unknown keys " + unknown);
         }
@@ -536,6 +561,71 @@ public final class ThemeManager {
                 }
             }
         }
+    }
+
+    /** Largest side of a sprite in GUI pixels. */
+    private static final int MAX_SPRITE = 64;
+    /** Multiplied with the sprite for the toughness if the theme.json names no {@code toughTint}. */
+    private static final int TOUGH_TINT = 0x6B666F;
+    private static final List<String> SPRITE_KEYS = List.of("sprite", "width", "height", "x", "y", "toughTint");
+
+    /**
+     * {@code "sprites"}: sprites of the GUI atlas instead of own pictures. Only the armor shield can be one; its entry stands for both
+     * graphics, the toughness is the same sprite multiplied with {@code toughTint}.
+     */
+    private static void sprites(JsonElement sprites, Raw raw, List<String> problems) {
+        String shield = ThemePart.ARMOR_SHIELD.file();
+        if (!sprites.isJsonObject()) {
+            problems.add("\"sprites\": " + sprites + " needs an object, e.g. \"" + shield + "\": { \"sprite\": \"minecraft:hud/armor_full\", \"width\": 27, \"height\": 27 }");
+            return;
+        }
+        JsonObject object = sprites.getAsJsonObject();
+        unknownKeys("sprites", object, List.of(shield), problems);
+        JsonElement entry = object.get(shield);
+        if (entry == null) {
+            return;
+        }
+        String where = "sprites." + shield;
+        if (!entry.isJsonObject()) {
+            problems.add("\"" + where + "\": " + entry + " needs an object with \"sprite\", \"width\" and \"height\"; ignored");
+            return;
+        }
+        JsonObject e = entry.getAsJsonObject();
+        unknownKeys(where, e, SPRITE_KEYS, problems);
+        String name = string(e, "sprite", "", problems);
+        ResourceLocation id = name.isEmpty() ? null : ResourceLocation.tryParse(name);
+        Integer width = integer(e.get("width"));
+        Integer height = integer(e.get("height"));
+        if (id == null || width == null || height == null || width < 1 || height < 1 || width > MAX_SPRITE || height > MAX_SPRITE) {
+            problems.add("\"" + where + "\": " + entry + " needs \"sprite\" (the id of a GUI sprite) and \"width\" and \"height\" in whole GUI pixels from 1 to "
+                    + MAX_SPRITE + "; ignored");
+            return;
+        }
+        int[] offset = null;
+        if (e.has("x") || e.has("y")) {
+            Integer x = e.has("x") ? integer(e.get("x")) : Integer.valueOf(middle(width, ThemePart.ARMOR_SHIELD.width()));
+            Integer y = e.has("y") ? integer(e.get("y")) : Integer.valueOf(middle(height, ThemePart.ARMOR_SHIELD.height()));
+            if (x == null || y == null || Math.abs(x) > MAX_SPRITE || Math.abs(y) > MAX_SPRITE) {
+                problems.add("\"" + where + "\": \"x\" and \"y\" must be whole numbers from -" + MAX_SPRITE + " to " + MAX_SPRITE + "; the sprite is in the middle");
+            } else {
+                offset = new int[] {x, y};
+            }
+        }
+        int tint = TOUGH_TINT;
+        if (e.has("toughTint")) {
+            Integer color = ThemeColors.parse(e.get("toughTint"));
+            if (color == null) {
+                problems.add(where + ".toughTint = " + e.get("toughTint") + " is not a colour (#RRGGBB)");
+            } else {
+                tint = color & 0xFFFFFF;
+            }
+        }
+        raw.shieldSprite = new ShieldSprite(id, width, height, offset, tint);
+    }
+
+    /** Where something starts that is in the middle of its place. */
+    private static int middle(int size, int place) {
+        return -((size - place) / 2);
     }
 
     private static Integer integer(JsonElement e) {
@@ -605,6 +695,9 @@ public final class ThemeManager {
                 }
             }
         }
+        if (raw.shieldSprite != null) {
+            shieldSprite(manager, raw);
+        }
         for (ThemePart part : raw.offsets.keySet()) {
             if (manager.getResource(raw.location(part.file())).isEmpty()) {
                 warn(raw.id, "theme.json: \"offsets\" has \"" + part.file() + "\", but the theme has no " + part.file() + ".png; that offset is not used");
@@ -631,6 +724,42 @@ public final class ThemeManager {
                 }
             }
         }
+    }
+
+    /**
+     * The sprite of the {@code theme.json} as both graphics of the armor shield. A picture goes first, so a resource pack can replace the
+     * sprite of a theme with pictures like any other graphic.
+     */
+    private static void shieldSprite(ResourceManager manager, Raw raw) {
+        ShieldSprite s = raw.shieldSprite;
+        ThemePart shield = ThemePart.ARMOR_SHIELD;
+        for (ThemePart part : new ThemePart[] {shield, ThemePart.ARMOR_SHIELD_TOUGH}) {
+            Optional<Resource> picture = manager.getResource(raw.location(part.file()));
+            if (picture.isPresent()) {
+                if (picture.get().sourcePackId().equals(raw.pack)) {
+                    warn(raw.id, "theme.json: \"sprites\" has \"" + shield.file() + "\", but the theme also has " + part.file() + ".png; the sprite is not used");
+                }
+                return;
+            }
+        }
+        ResourceLocation file = s.sprite.withPath(path -> "textures/gui/sprites/" + path + ".png");
+        Optional<Resource> resource = manager.getResource(file);
+        if (resource.isEmpty()) {
+            warn(raw.id, shield.file() + ": the sprite " + s.sprite + " is missing (no " + file + "); using the shield of " + fallbackOf(raw));
+            return;
+        }
+        try (InputStream in = resource.get().open(); NativeImage image = NativeImage.read(in)) {
+            // only whether it can be read: the sprite itself is drawn from the GUI atlas
+        } catch (Exception e) {
+            warn(raw.id, shield.file() + ": the sprite " + s.sprite + " cannot be read (" + e + "); using the shield of " + fallbackOf(raw));
+            return;
+        }
+        int x = s.offset != null ? s.offset[0] : middle(s.width, shield.width());
+        int y = s.offset != null ? s.offset[1] : middle(s.height, shield.height());
+        String pack = resource.get().sourcePackId();
+        raw.own.put(shield, Graphic.ofSprite(s.sprite, 0xFFFFFF, s.width, s.height, x, y, shield, raw.id, pack));
+        raw.own.put(ThemePart.ARMOR_SHIELD_TOUGH, Graphic.ofSprite(s.sprite, s.toughTint, s.width, s.height, x, y, ThemePart.ARMOR_SHIELD_TOUGH, raw.id, pack));
+        raw.sprites.add(shield.file() + " = " + s.sprite + ", " + s.width + " x " + s.height + " (" + pack + ")");
     }
 
     /**
@@ -744,7 +873,7 @@ public final class ThemeManager {
                 raw.scaled.add(new Scaled(file + ".png", scale, pack.equals(raw.pack) ? "" : pack, part.kind() == ThemePart.Kind.OVERLAY));
             }
             return new Graphic(scale > 1 || lower ? ScaledTexture.location(location) : location, w, h, x, y, part.width(), part.height(), raw.id,
-                    edges(pixels, pw, ph, scale, x, y, part), keep ? pixels : null, location, scale, pack, soft);
+                    edges(pixels, pw, ph, scale, x, y, part), keep ? pixels : null, location, scale, pack, soft, null);
         } catch (Exception e) {
             warn(raw.id, file + ".png cannot be read (" + e + "); using the one of " + instead);
             return null;
@@ -845,7 +974,7 @@ public final class ThemeManager {
                 raw.scaled.add(new Scaled(file + ".png", scale, pack.equals(raw.pack) ? "" : pack, part.kind() == ThemePart.Kind.OVERLAY));
             }
             return new Graphic(scale > 1 || lower ? ScaledTexture.location(location) : location, canvas.width(), wanted, canvas.x(), canvas.y(), canvas.boxWidth(),
-                    canvas.boxHeight(), raw.id, Graphic.Edges.NONE, null, location, scale, pack, 0);
+                    canvas.boxHeight(), raw.id, Graphic.Edges.NONE, null, location, scale, pack, 0, null);
         } catch (Exception e) {
             warn(raw.id, file + ".png cannot be read (" + e + "); no " + part.name().toLowerCase(Locale.ROOT) + " effect");
             return null;

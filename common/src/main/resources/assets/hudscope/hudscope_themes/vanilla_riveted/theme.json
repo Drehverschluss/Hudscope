@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "name": "Vanilla (Riveted)",
+  "author": "Drehverschluss",
+  "scale": 1,
+  "fallback": "hudscope:vanilla",
+  "orbFrame": { "x": 0, "y": 0, "right": "orb_frame_right" },
+  "groove": { "from": 0, "to": 175 }
+}

@@ -26,9 +26,11 @@ import net.minecraft.resources.ResourceLocation;
  * @param pack      the resource pack the PNG comes from
  * @param soft      orb frames: {@link #SOFT_GLASS}, {@link #SOFT_GROOVE} where the frame hides a fill that reaches a little under it
  *                  (checked when loading); 0 for every other graphic
+ * @param sprite    not null: no PNG of the theme but a sprite of the GUI atlas (then {@code texture} and {@code source} are its id)
  */
 public record Graphic(ResourceLocation texture, int width, int height, int x, int y, int boxWidth, int boxHeight, ResourceLocation theme,
-        Edges edges, int[] pixels, ResourceLocation source, int scale, String pack, int soft) {
+        Edges edges, int[] pixels, ResourceLocation source, int scale, String pack, int soft,
+        Sprite sprite) {
     /**
      * The orb frame is opaque all around the glass from the edge of the liquid's GUI pixels on: the liquid may reach under it, so the
      * frame draws the visible edge of the glass at its own resolution.
@@ -36,6 +38,27 @@ public record Graphic(ResourceLocation texture, int width, int height, int x, in
     public static final int SOFT_GLASS = 1;
     /** The same for the groove (inner and outer side, and at both ends). */
     public static final int SOFT_GROOVE = 2;
+
+    /**
+     * A sprite of the GUI atlas, from the game or any resource pack ({@code "sprites"} in the {@code theme.json}), drawn stretched to
+     * {@link Graphic#width} x {@link Graphic#height}; so a resource pack that changes the sprite changes the HUD too. It always is drawn
+     * whole, also where it reaches beyond its place: it is the graphic itself, no decoration.
+     *
+     * @param id   as in {@code GuiGraphics.blitSprite}, e.g. {@code minecraft:hud/armor_full}
+     * @param tint RGB, multiplied with the sprite (white: as it is)
+     */
+    public record Sprite(ResourceLocation id, int tint) {}
+
+    /**
+     * A graphic that shows a sprite of the GUI atlas.
+     *
+     * @param x    where it starts in the place of the part, in GUI pixels
+     * @param pack the resource pack the sprite comes from
+     */
+    static Graphic ofSprite(ResourceLocation sprite, int tint, int width, int height, int x, int y, ThemePart part, ResourceLocation theme, String pack) {
+        Edges edges = new Edges(Math.max(0, -y), Math.max(0, y + height - part.height()), Math.max(0, -x), Math.max(0, x + width - part.width()));
+        return new Graphic(sprite, width, height, x, y, part.width(), part.height(), theme, edges, null, sprite, 1, pack, 0, new Sprite(sprite, tint));
+    }
 
     public boolean softGlass() {
         return (soft & SOFT_GLASS) != 0;
@@ -62,9 +85,9 @@ public record Graphic(ResourceLocation texture, int width, int height, int x, in
         }
     }
 
-    /** The picture is larger than its box. */
+    /** The picture is larger than its box (never a sprite, which has no decorations). */
     public boolean oversized() {
-        return x < 0 || y < 0 || x + width > boxWidth || y + height > boxHeight;
+        return sprite == null && (x < 0 || y < 0 || x + width > boxWidth || y + height > boxHeight);
     }
 
     /** Same size and same place of the box (in GUI pixels): graphics drawn on top of each other. */

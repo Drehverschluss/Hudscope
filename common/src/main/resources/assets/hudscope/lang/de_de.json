@@ -13,6 +13,7 @@
   "message.hudscope.themes.overlays": "+ %s Overlays",
   "message.hudscope.themes.overlay": "+ 1 Overlay",
   "message.hudscope.themes.edges": "  Kanten: %s",
+  "message.hudscope.themes.sprites": "  Symbole aus dem Spiel: %s",
   "message.hudscope.themes.fine": "  keine Warnungen",
   "message.hudscope.themes.none": "  keine Themen gefunden, das HUD hat keine Grafiken",
   "hudscope.key.left.shift": "SFT",
