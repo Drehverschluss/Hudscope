@@ -44,7 +44,9 @@ import net.minecraft.server.packs.resources.ResourceManager;
  * a {@code scale} from 1 to {@link #MAX_SCALE}, else the theme does not exist. Every graphic that is there must be a readable PNG at least as large as its place
  * (box), with the box inside it at its offset; the orb frame must leave the glass free above the claw zone and the groove free between
  * the angles of its {@code groove}. A graphic that fails is replaced by the one of the {@code fallback} theme ("Forge" if it names none),
- * with one warning in the log; a missing one too, without a warning. Graphics drawn on top of each other ({@link ThemePart#GROUPS})
+ * with one warning in the log; a missing one too, without a warning. "Forge" itself has no fallback theme: if a resource pack replaces one
+ * of its graphics with one that fails, the graphic of the next pack below is used, in the end the built-in one ({@link #graphic}).
+ * Graphics drawn on top of each other ({@link ThemePart#GROUPS})
  * must have the same size and offset, else the whole group comes from the fallback theme. A graphic that covers what the code draws in
  * its box ({@link ThemePart#contentArea}) only gets a warning. Overlays (Cold Sweat) always come from the theme of their canvas, and only
  * from the same resource pack as the canvas picture (a pack that replaces only the belt of a theme gets no frost on it). Missing colours
@@ -631,7 +633,10 @@ public final class ThemeManager {
         }
     }
 
-    /** null: missing (quietly) or failed a check (warning). */
+    /**
+     * null: missing (quietly) or failed a check (warning). A graphic of "Forge" that fails is replaced by the one of the next resource pack
+     * below that passes, since there is no theme behind "Forge" to take it from.
+     */
     private static Graphic graphic(ResourceManager manager, Raw raw, ThemePart part, String file, boolean right) {
         ResourceLocation location = raw.location(file);
         Optional<Resource> resource = manager.getResource(location);
@@ -641,10 +646,34 @@ public final class ThemeManager {
             }
             return null;
         }
-        try (InputStream in = resource.get().open(); NativeImage image = NativeImage.read(in)) {
+        if (right || !raw.id.equals(FORGE)) {
+            return graphic(raw, part, file, right, location, resource.get(), false, fallbackOf(raw));
+        }
+        List<Resource> stack = manager.getResourceStack(location); // the lowest pack first
+        Resource top = resource.get();
+        for (int below = stack.size() - 2; ; below--) {
+            boolean lower = top != resource.get();
+            Graphic g = graphic(raw, part, file, false, location, top, lower, below >= 0 ? "the next resource pack below (" + stack.get(below).sourcePackId() + ")"
+                    : fallbackOf(raw));
+            if (g != null || below < 0) {
+                return g;
+            }
+            top = stack.get(below);
+        }
+    }
+
+    /**
+     * Reads and checks one picture.
+     *
+     * @param lower   it is not the one of the highest pack (see {@link ScaledTexture#location})
+     * @param instead where the graphic comes from if this one fails, for the warning
+     */
+    private static Graphic graphic(Raw raw, ThemePart part, String file, boolean right, ResourceLocation location, Resource resource, boolean lower,
+            String instead) {
+        try (InputStream in = resource.open(); NativeImage image = NativeImage.read(in)) {
             String[] problem = new String[1];
             List<float[]> covered = part == ThemePart.ORB_FRAME ? new ArrayList<>() : null;
-            int scale = scaleOf(raw, resource.get(), file, problem, covered);
+            int scale = scaleOf(raw, resource, file, problem, covered);
             int pw = image.getWidth();
             int ph = image.getHeight();
             if (problem[0] == null && (pw % scale != 0 || ph % scale != 0)) {
@@ -656,7 +685,7 @@ public final class ThemeManager {
                 problem[0] = "has scale " + scale + ", but the code draws it pixel by pixel; it must have scale 1";
             }
             if (problem[0] != null) {
-                warn(raw.id, file + ".png " + problem[0] + "; using the one of " + fallbackOf(raw));
+                warn(raw.id, file + ".png " + problem[0] + "; using the one of " + instead);
                 return null;
             }
             // from here on in GUI pixels
@@ -696,13 +725,13 @@ public final class ThemeManager {
                     soft = soft(pixels, pw, ph, scale, x, y, right, raw.grooveFrom, raw.grooveTo);
                     if (scale > 1) {
                         // /hudscope themes: whether the frame cuts glass and groove at its own resolution (only frames of a higher resolution)
-                        String pack = resource.get().sourcePackId();
+                        String pack = resource.sourcePackId();
                         raw.edges.add(file + ".png" + (pack.equals(raw.pack) ? "" : " (" + pack + ")") + ": " + lastSoft);
                     }
                 }
             }
             if (check != null) {
-                warn(raw.id, file + ".png " + check + "; using the one of " + fallbackOf(raw));
+                warn(raw.id, file + ".png " + check + "; using the one of " + instead);
                 return null;
             }
             String covers = covers(pixels, pw, ph, scale, x, y, part);
@@ -710,14 +739,14 @@ public final class ThemeManager {
                 warn(raw.id, file + ".png " + covers + "; used anyway");
             }
             boolean keep = part == ThemePart.LEVEL_MEDALLION_RING || part == ThemePart.LEVEL_MEDALLION_FILL || part == ThemePart.LEVEL_MEDALLION_FILL_TOP;
-            String pack = resource.get().sourcePackId();
+            String pack = resource.sourcePackId();
             if (scale > 1) {
                 raw.scaled.add(new Scaled(file + ".png", scale, pack.equals(raw.pack) ? "" : pack, part.kind() == ThemePart.Kind.OVERLAY));
             }
-            return new Graphic(scale > 1 ? ScaledTexture.location(location) : location, w, h, x, y, part.width(), part.height(), raw.id,
+            return new Graphic(scale > 1 || lower ? ScaledTexture.location(location) : location, w, h, x, y, part.width(), part.height(), raw.id,
                     edges(pixels, pw, ph, scale, x, y, part), keep ? pixels : null, location, scale, pack, soft);
         } catch (Exception e) {
-            warn(raw.id, file + ".png cannot be read (" + e + "); using the one of " + fallbackOf(raw));
+            warn(raw.id, file + ".png cannot be read (" + e + "); using the one of " + instead);
             return null;
         }
     }
@@ -788,7 +817,13 @@ public final class ThemeManager {
         ResourceLocation location = raw.location(file);
         Optional<Resource> resource = manager.getResource(location);
         Optional<Resource> canvasResource = manager.getResource(canvas.source());
-        if (resource.isEmpty() || canvasResource.isEmpty() || !resource.get().sourcePackId().equals(canvasResource.get().sourcePackId())) {
+        // the canvas may come from a lower pack (a graphic of "Forge" above it failed): then the overlay of that pack belongs to it
+        boolean lowerCanvas = canvasResource.isPresent() && !canvasResource.get().sourcePackId().equals(canvas.pack());
+        boolean lower = lowerCanvas && resource.isPresent() && !resource.get().sourcePackId().equals(canvas.pack());
+        if (lower) {
+            resource = manager.getResourceStack(location).stream().filter(r -> r.sourcePackId().equals(canvas.pack())).findFirst();
+        }
+        if (resource.isEmpty() || canvasResource.isEmpty() || !resource.get().sourcePackId().equals(canvas.pack())) {
             return null;
         }
         try (InputStream in = resource.get().open(); NativeImage image = NativeImage.read(in)) {
@@ -809,7 +844,7 @@ public final class ThemeManager {
             if (scale > 1) {
                 raw.scaled.add(new Scaled(file + ".png", scale, pack.equals(raw.pack) ? "" : pack, part.kind() == ThemePart.Kind.OVERLAY));
             }
-            return new Graphic(scale > 1 ? ScaledTexture.location(location) : location, canvas.width(), wanted, canvas.x(), canvas.y(), canvas.boxWidth(),
+            return new Graphic(scale > 1 || lower ? ScaledTexture.location(location) : location, canvas.width(), wanted, canvas.x(), canvas.y(), canvas.boxWidth(),
                     canvas.boxHeight(), raw.id, Graphic.Edges.NONE, null, location, scale, pack, 0);
         } catch (Exception e) {
             warn(raw.id, file + ".png cannot be read (" + e + "); no " + part.name().toLowerCase(Locale.ROOT) + " effect");

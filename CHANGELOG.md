@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.1 (unreleased)
+
+- The theme Forge, the default look, is now built in at a higher resolution (4 times) like the other seven themes: belt, orb frames, shield and level medallion are drawn new and stay sharp at every GUI scale. Sizes and places are the same as before, and the small parts (slots, frames, selection, cast bar, dividers) stay pixel art.
+- The pixel-art Forge of 0.4.0 is now part of the built-in resource pack "Hudscope Pixel Themes", so the pack gives the classic pixel look to all eight themes. Switch it on under Options > Resource Packs.
+- The HD orb frames of the other seven built-in themes are cut anew: the glass is round and the groove smooth at the full resolution of the picture (no more stairs of GUI pixels). Ornaments over the groove stay whole and the bar runs on under them, claws and gems in the glass keep their own outline, and the groove ends right at the ornaments at both ends instead of at an end cap.
+- The pixel-art orb frames of these seven themes are made from the new HD frames, so their ornaments over the groove are back.
+- The groove of all eight built-in themes follows the new ends (for example Forge 46.7 to 177.9 instead of 55 to 175, Archwood 12.8 to 174 instead of 12 to 170).
+- The Cold Sweat overlays of the HD orb frames lie exactly on the new edge.
+- Under an HD orb frame that hides it, the liquid and the groove reach a little under the frame, so the frame draws the visible edge at its own resolution. Hudscope checks this when the theme is loaded.
+- `/hudscope themes` lists pictures of a higher resolution in one short line and shows for every HD orb frame how glass and groove meet it.
+- Fixed: the check of HD orb frames now accepts a smooth cut. Only the core of glass and groove must be transparent, the outer half GUI pixel may be partly covered. HD frames made for 0.4.0 still load without a warning in themes of your own.
+- Fixed: if a resource pack replaces a picture of Forge with one that cannot be used (broken, wrong size, glass or groove covered), the picture of the next resource pack below is used, in the end the built-in one, with a warning. Before, that part of the HUD was missing.
+- For resource packs that replace only the orb frame of a built-in theme: the grooves of the built-in themes are longer now. A frame cut for 0.4.0 covers the new ends, so it gets a warning and falls back to the built-in frame (in the seven other themes to the one of Forge). To keep your frame, add a copy of the `theme.json` of that theme with the old `groove` to your pack, for example 55 to 175 for Forge, or cut the frame for the new angles. Themes of your own with their own orb frame are not affected.
+- For themes that take parts from Forge: these parts are HD now. For the pixel look add the 1:1 pictures from the theme templates to your theme, or switch on "Hudscope Pixel Themes".
+
 ## 0.4.0 – Layout editor and HD themes (2026-12-17)
 
 - Layout editor: every part of the HUD can be moved, detached from the belt and (except the belt, the orbs and the cast bar) hidden. Open it with the "Edit Layout" button in the config screen, with /hudscope layout or with its own key (not bound by default). It shows the real HUD with example data over the darkened world, a frame with the name of every part and a line from an attached part to the point it hangs on.

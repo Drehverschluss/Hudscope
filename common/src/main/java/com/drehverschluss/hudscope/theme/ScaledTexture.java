@@ -23,7 +23,9 @@ import net.minecraft.server.packs.resources.ResourceManager;
  * <p>
  * The textures are made when they are first drawn (only the themes shown cost memory) under a location of their own,
  * {@code hudscope:scaled/<load>/<namespace>/<path>}; every resource reload releases them and starts a new {@code <load>}. Pictures of
- * scale 1 are never touched: they are the PNG itself, filtered NEAREST as before.
+ * scale 1 are never touched: they are the PNG itself, filtered NEAREST as before. One exception: a picture that is not the one of the
+ * highest resource pack (a replaced graphic of "Forge" failed its check) cannot be bound by its path, so it gets a texture here too, at
+ * scale 1 also NEAREST and without mipmaps.
  */
 public final class ScaledTexture extends AbstractTexture {
     /** Mip levels beyond the one where one texel is one GUI pixel: for the smaller HUD stage and GUI scale 1. */
@@ -36,21 +38,23 @@ public final class ScaledTexture extends AbstractTexture {
 
     private final ResourceLocation source;
     private final int scale;
+    private final String pack;
 
-    private ScaledTexture(ResourceLocation source, int scale) {
+    private ScaledTexture(ResourceLocation source, int scale, String pack) {
         this.source = source;
         this.scale = scale;
+        this.pack = pack;
     }
 
-    /** Where the texture of a scaled picture is registered in this load. */
+    /** Where the texture of a scaled picture (or of one from a lower resource pack) is registered in this load. */
     static ResourceLocation location(ResourceLocation source) {
         return ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "scaled/" + load + "/" + source.getNamespace() + "/" + source.getPath());
     }
 
-    /** What to bind for a graphic: the PNG for scale 1, else its scaled texture, made at its first use. Render thread. */
+    /** What to bind for a graphic: the PNG for scale 1, else its texture here, made at its first use. Render thread. */
     public static ResourceLocation texture(Graphic graphic) {
-        if (graphic.scale() > 1 && REGISTERED.add(graphic.texture())) {
-            Minecraft.getInstance().getTextureManager().register(graphic.texture(), new ScaledTexture(graphic.source(), graphic.scale()));
+        if (graphic.texture() != graphic.source() && REGISTERED.add(graphic.texture())) {
+            Minecraft.getInstance().getTextureManager().register(graphic.texture(), new ScaledTexture(graphic.source(), graphic.scale(), graphic.pack()));
         }
         return graphic.texture();
     }
@@ -89,7 +93,7 @@ public final class ScaledTexture extends AbstractTexture {
 
     @Override
     public void load(ResourceManager manager) throws IOException {
-        Resource resource = manager.getResourceOrThrow(source);
+        Resource resource = resource(manager);
         int[][] levels;
         int width;
         int height;
@@ -103,7 +107,7 @@ public final class ScaledTexture extends AbstractTexture {
                     argb[y * width + x] = abgr & 0xFF00FF00 | (abgr & 0xFF) << 16 | abgr >> 16 & 0xFF;
                 }
             }
-            levels = mipmaps(argb, width, height, maxLevel(width, height, scale));
+            levels = scale > 1 ? mipmaps(argb, width, height, maxLevel(width, height, scale)) : new int[][] {argb};
         }
         int max = levels.length - 1;
         TextureUtil.prepareImage(getId(), max, width, height);
@@ -119,9 +123,18 @@ public final class ScaledTexture extends AbstractTexture {
                     }
                 }
                 // blur, clamp, mipmap; the image is closed by the try
-                image.upload(level, 0, 0, 0, 0, w, h, true, true, max > 0, false);
+                image.upload(level, 0, 0, 0, 0, w, h, scale > 1, true, max > 0, false);
             }
         }
+    }
+
+    /** The picture of the pack the graphic was read from; normally the highest one. */
+    private Resource resource(ResourceManager manager) throws IOException {
+        Resource top = manager.getResourceOrThrow(source);
+        if (top.sourcePackId().equals(pack)) {
+            return top;
+        }
+        return manager.getResourceStack(source).stream().filter(r -> r.sourcePackId().equals(pack)).findFirst().orElse(top);
     }
 
     /** The last mip level: one texel per GUI pixel (log2 of the scale) and {@link #EXTRA_LEVELS} more, while the picture is that large. */

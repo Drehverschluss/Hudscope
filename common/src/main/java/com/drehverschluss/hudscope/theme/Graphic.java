@@ -10,7 +10,8 @@ import net.minecraft.resources.ResourceLocation;
  * pixels all the same, so the code draws a picture of any scale the same way; only the texture differs: scale 1 is the PNG itself,
  * filtered NEAREST like the GUI atlas, a higher scale a {@link ScaledTexture} (linear with mipmaps) under a location of its own.
  *
- * @param texture   what {@code GuiGraphics.blit} binds: the PNG for scale 1, else the location of its {@link ScaledTexture}
+ * @param texture   what {@code GuiGraphics.blit} binds: the PNG for scale 1, else the location of its {@link ScaledTexture} (also at scale 1 if
+ *                  the PNG is not the one of the highest resource pack)
  * @param width     size in GUI pixels (the PNG divided by its scale)
  * @param height    size in GUI pixels (overlays: all stages)
  * @param x         where the picture starts, from the left edge of the box (0 or less)
