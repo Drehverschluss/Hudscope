@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "name": "Steampunk",
+  "author": "The Floofy Poofy",
+  "belt": { "x": -32, "y": -7 },
+  "beltFlat": { "x": -32, "y": -7 },
+  "orbFrame": { "x": -10, "y": -44, "right": "orb_frame_right" },
+  "offsets": {
+    "xp_divider_engraved": { "x": 0, "y": -4 },
+    "xp_divider_bronze": { "x": 0, "y": -4 },
+    "armor_shield": { "x": -1, "y": -2 },
+    "armor_shield_tough": { "x": -1, "y": -2 }
+  },
+  "overhangFront": ["xp_divider"],
+  "animations": [
+    { "file": "steam", "on": "orb_frame", "x": 20, "y": -44, "frames": 16, "time": 1600 },
+    { "file": "steam", "on": "orb_frame_right", "x": 15, "y": -44, "frames": 16, "time": 1600, "start": 700, "mirror": true },
+    { "file": "lantern_glow", "on": "orb_frame", "x": -10, "y": 20, "pulse": "flicker", "from": 0.6, "to": 1.0, "time": 3200 },
+    { "file": "lantern_glow", "on": "orb_frame_right", "x": 74, "y": 20, "pulse": "flicker", "from": 0.6, "to": 1.0, "time": 3200, "start": 1100, "mirror": true },
+    { "file": "lantern_glow_belt_left", "on": "belt", "x": -32, "y": 23, "pulse": "flicker", "from": 0.6, "to": 1.0, "time": 3200, "start": 1900 },
+    { "file": "lantern_glow_belt_right", "on": "belt", "x": 347, "y": 23, "pulse": "flicker", "from": 0.6, "to": 1.0, "time": 3200, "start": 2600 },
+    { "file": "lantern_glow_belt_flat_left", "on": "belt_flat", "x": -30, "y": 11, "pulse": "flicker", "from": 0.6, "to": 1.0, "time": 3200, "start": 1900 },
+    { "file": "lantern_glow_belt_flat_right", "on": "belt_flat", "x": 348, "y": 11, "pulse": "flicker", "from": 0.6, "to": 1.0, "time": 3200, "start": 2600 },
+    { "file": "tube_glow_belt_left", "on": "belt", "x": 8, "y": 36, "pulse": "wave", "from": 0.0, "to": 0.75, "time": 6400, "start": 0 },
+    { "file": "tube_glow_belt_right", "on": "belt", "x": 311, "y": 36, "pulse": "wave", "from": 0.0, "to": 0.75, "time": 6400, "start": 2000 },
+    { "file": "tube_glow_belt_flat_left", "on": "belt_flat", "x": 8, "y": 14, "pulse": "wave", "from": 0.0, "to": 0.75, "time": 6400, "start": 0 },
+    { "file": "tube_glow_belt_flat_right", "on": "belt_flat", "x": 311, "y": 14, "pulse": "wave", "from": 0.0, "to": 0.75, "time": 6400, "start": 2000 }
+  ],
+  "groove": { "from": 9.0, "to": 172.2 },
+  "colors": {
+    "grooveEmpty": "#1C120D",
+    "levelOutlineFilled": "#0B0705",
+    "textOutline": "#0B0705",
+    "keyText": "#F5DFB4",
+    "effectLevelText": "#FFE08A",
+    "effectBarEmpty": "#0B0705"
+  },
+  "fallback": "hudscope:forge"
+}
