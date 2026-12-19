@@ -453,7 +453,7 @@ public abstract class ConfigKey<T> {
      * {@code "hidden": true} for parts that may be hidden. Written only when it differs from the default ({@link #sparse}).
      */
     public static final class PlacementKey extends ConfigKey<com.drehverschluss.hudscope.layout.Placement> {
-        private static final List<String> KNOWN = List.of("anchor", "x", "y", "hidden");
+        private static final List<String> KNOWN = List.of("anchor", "x", "y", "hidden", "layer");
         private final boolean hideable;
 
         public PlacementKey(String section, String name, boolean hideable, String... comment) {
@@ -468,7 +468,7 @@ public abstract class ConfigKey<T> {
 
         @Override
         public String defaultAndRange() {
-            return hideable ? "Default {} (on its place); anchor, x, y, hidden." : "Default {} (on its place); anchor, x, y.";
+            return hideable ? "Default {} (on its place); anchor, x, y, layer, hidden." : "Default {} (on its place); anchor, x, y, layer.";
         }
 
         @Override
@@ -485,6 +485,9 @@ public abstract class ConfigKey<T> {
             }
             if (value.hidden()) {
                 object.addProperty("hidden", true);
+            }
+            if (value.layer() != null) {
+                object.addProperty("layer", value.layer());
             }
             return object;
         }
@@ -532,8 +535,29 @@ public abstract class ConfigKey<T> {
                     hidden = p.getAsBoolean();
                 }
             }
-            com.drehverschluss.hudscope.layout.Placement value = new com.drehverschluss.hudscope.layout.Placement(anchor, x, y, hidden);
+            com.drehverschluss.hudscope.layout.Placement value = new com.drehverschluss.hudscope.layout.Placement(anchor, x, y, hidden,
+                    layer(object, problems));
             return problems.isEmpty() ? Checked.ok(value) : Checked.warn(value, dotted() + ": " + String.join("; ", problems));
+        }
+
+        /** A whole number from -1000 to 1000; one beyond that the nearest of them, anything else none (null), both with a problem. */
+        private static Integer layer(JsonObject object, List<String> problems) {
+            if (!object.has("layer")) {
+                return null;
+            }
+            int limit = com.drehverschluss.hudscope.layout.HudLayers.LIMIT;
+            JsonPrimitive p = primitive(object.get("layer"));
+            if (p == null || !p.isNumber() || p.getAsDouble() != Math.rint(p.getAsDouble())) {
+                problems.add("layer = " + object.get("layer") + " is not a whole number, layer removed");
+                return null;
+            }
+            double v = p.getAsDouble();
+            if (Math.abs(v) > limit) {
+                int nearest = v > 0 ? limit : -limit;
+                problems.add("layer = " + object.get("layer") + " is not between -" + limit + " and " + limit + ", using " + nearest);
+                return nearest;
+            }
+            return (int) v;
         }
 
         /** A whole number of GUI pixels (at most 10000 either way); else 0 with a problem. */

@@ -3,6 +3,8 @@ package com.drehverschluss.hudscope.theme;
 import com.drehverschluss.hudscope.Constants;
 import com.drehverschluss.hudscope.config.ConfigValues;
 import com.drehverschluss.hudscope.config.HudscopeConfig;
+import com.drehverschluss.hudscope.layout.HudLayers;
+import com.drehverschluss.hudscope.layout.HudPart;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -13,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -64,6 +67,10 @@ import net.minecraft.server.packs.resources.ResourceManager;
  * {@code theme.json}, {@link #sprites}), e.g. the armor icon of the game. It is drawn from the atlas, so nothing of the game is copied, and
  * a resource pack that changes the sprite changes the HUD. A sprite that is missing counts like a missing picture, with a warning.
  * <p>
+ * <b>Front and back:</b> {@code "layers"} says which part of the HUD lies in front of which ({@link #layers}, {@link HudLayers}); it belongs to
+ * the pictures of the theme and never comes from a fallback theme. {@code "overhangFront"} puts what the divider or the selection has beyond
+ * its place in front of the skill frames ({@link #overhangFront}); it goes with the pictures of the theme that has it.
+ * <p>
  * <b>Which:</b> {@code theme.default}, or with {@code theme.byDimension} the theme of the current dimension in {@code theme.dimensions}.
  * An id that is not loaded shows "Forge", with one warning in the log and one yellow chat line per game.
  */
@@ -92,7 +99,7 @@ public final class ThemeManager {
 
     /** Until the first resource reload: no graphics, the colours of 0.2.0. */
     private static final Theme NONE = new Theme(FORGE, "Forge", "", Map.of(), Map.of(), null, Map.of(), Theme.FORGE_GROOVE_FROM, Theme.FORGE_GROOVE_TO,
-            ThemeColors.FORGE);
+            ThemeColors.FORGE, Map.of(), Set.of());
 
     /** Loaded themes, "Forge" first. */
     private static volatile Map<ResourceLocation, Theme> themes = Map.of();
@@ -127,9 +134,11 @@ public final class ThemeManager {
      * @param edges    its own orb frames with a scale above 1 and how liquid and groove meet them ({@link #soft}), e.g. "orb_frame.png: glass
      *                 and groove at the resolution of the picture"
      * @param sprites  sprites of the GUI atlas it uses, e.g. "armor_shield = minecraft:hud/armor_full, 27 x 27 (vanilla)"
+     * @param layers   the parts it puts on a layer of its own, e.g. "shield -10"
+     * @param front    the entries of its {@code overhangFront}
      */
     public record Found(ResourceLocation id, String name, String author, String pack, boolean loaded, List<String> messages, List<Scaled> scaled,
-            List<String> edges, List<String> sprites) {}
+            List<String> edges, List<String> sprites, List<String> layers, List<String> front) {}
 
     /**
      * A picture of a theme with a scale above 1, for {@code /hudscope themes}.
@@ -297,6 +306,12 @@ public final class ThemeManager {
             if (!f.sprites().isEmpty()) {
                 lines.add(Component.translatable("message.hudscope.themes.sprites", String.join("; ", f.sprites())).withStyle(ChatFormatting.AQUA));
             }
+            if (!f.layers().isEmpty()) {
+                lines.add(Component.translatable("message.hudscope.themes.layers", String.join(", ", f.layers())).withStyle(ChatFormatting.AQUA));
+            }
+            if (!f.front().isEmpty()) {
+                lines.add(Component.translatable("message.hudscope.themes.front", String.join(", ", f.front())).withStyle(ChatFormatting.AQUA));
+            }
             if (f.messages().isEmpty()) {
                 lines.add(Component.translatable("message.hudscope.themes.fine").withStyle(ChatFormatting.GRAY));
             }
@@ -331,6 +346,12 @@ public final class ThemeManager {
         ShieldSprite shieldSprite;
         /** The sprites used, for the report. */
         final List<String> sprites = new ArrayList<>();
+        /** {@code "layers"} of the theme.json. */
+        final Map<HudPart, Integer> layers = new EnumMap<>(HudPart.class);
+        /** The names in {@code "overhangFront"}. */
+        final Set<String> front = new LinkedHashSet<>();
+        /** Which GUI pixels of the belts and of the graphics on them are covered, for {@link #behindBelt}. */
+        final Map<ThemePart, Mask> masks = new EnumMap<>(ThemePart.class);
         /** Offsets from the theme.json; null: none, the box is in the middle of the picture. */
         int[] belt;
         int[] beltFlat;
@@ -398,7 +419,7 @@ public final class ThemeManager {
                     raws.put(raw.id, raw);
                 } else if (id != null) {
                     folders.put(id, new Found(id, id.getPath(), "", files.get(file).sourcePackId(), false, List.of(), List.of(), List.of(),
-                            List.of()));
+                            List.of(), List.of(), List.of()));
                 }
             }
             for (Raw raw : raws.values()) {
@@ -424,7 +445,8 @@ public final class ThemeManager {
         for (ResourceLocation id : order) {
             Raw raw = raws.get(id);
             folders.put(id, new Found(id, raw.name, raw.author, raw.pack, loaded.containsKey(id), List.of(), List.copyOf(raw.scaled), List.copyOf(raw.edges),
-                    List.copyOf(raw.sprites)));
+                    List.copyOf(raw.sprites), raw.layers.entrySet().stream().map(e -> e.getKey().key() + " " + HudLayers.show(e.getValue())).toList(),
+                    List.copyOf(raw.front)));
         }
         List<ResourceLocation> ids = new ArrayList<>(folders.keySet());
         ids.sort(ORDER);
@@ -432,7 +454,7 @@ public final class ThemeManager {
         for (ResourceLocation id : ids) {
             Found f = folders.get(id);
             report.put(id, new Found(f.id(), f.name(), f.author(), f.pack(), f.loaded(), List.copyOf(MESSAGES.getOrDefault(id, List.of())), f.scaled(),
-                    f.edges(), f.sprites()));
+                    f.edges(), f.sprites(), f.layers(), f.front()));
         }
         MESSAGES.clear();
         found = Collections.unmodifiableMap(report);
@@ -509,6 +531,12 @@ public final class ThemeManager {
         if (json.has("sprites")) {
             sprites(json.get("sprites"), raw, problems);
         }
+        if (json.has("layers")) {
+            layers(json.get("layers"), raw, problems);
+        }
+        if (json.has("overhangFront")) {
+            overhangFront(json.get("overhangFront"), raw, problems);
+        }
         if (json.has("groove")) {
             JsonElement groove = json.get("groove");
             Double from = groove.isJsonObject() ? number(groove.getAsJsonObject().get("from")) : null;
@@ -533,7 +561,8 @@ public final class ThemeManager {
             }
         }
         Set<String> unknown = new LinkedHashSet<>(json.keySet());
-        unknown.removeAll(List.of("format", "name", "author", "scale", "belt", "beltFlat", "orbFrame", "offsets", "sprites", "groove", "colors", "fallback", "_comment"));
+        unknown.removeAll(List.of("format", "name", "author", "scale", "belt", "beltFlat", "orbFrame", "offsets", "sprites", "layers", "overhangFront", "groove", "colors",
+                "fallback", "_comment"));
         if (!unknown.isEmpty()) {
             problems.add("unknown keys " + unknown);
         }
@@ -559,6 +588,54 @@ public final class ThemeManager {
                 if (offset != null) {
                     raw.offsets.put(part, offset);
                 }
+            }
+        }
+    }
+
+    /**
+     * {@code "layers": { "shield": -10 }}: whole numbers by the names of the parts in the layout ({@link HudPart#key}), a higher one is further in
+     * front. A wrong entry is ignored with a warning.
+     */
+    private static void layers(JsonElement layers, Raw raw, List<String> problems) {
+        if (!layers.isJsonObject()) {
+            problems.add("\"layers\": " + layers + " needs an object with one part of the HUD per key, e.g. \"shield\": -10");
+            return;
+        }
+        for (Map.Entry<String, JsonElement> e : layers.getAsJsonObject().entrySet()) {
+            if (e.getKey().equals("_comment")) {
+                continue;
+            }
+            HudPart part = HudPart.byKey(e.getKey());
+            Integer layer = integer(e.getValue());
+            if (part == null) {
+                problems.add("\"layers\" has \"" + e.getKey() + "\", which is no part of the HUD (known: "
+                        + String.join(", ", java.util.Arrays.stream(HudPart.values()).map(HudPart::key).toList()) + "); ignored");
+            } else if (layer == null || Math.abs(layer) > HudLayers.LIMIT) {
+                problems.add("layers." + part.key() + " = " + e.getValue() + " is no whole number from -" + HudLayers.LIMIT + " to " + HudLayers.LIMIT + "; ignored");
+            } else {
+                raw.layers.put(part, layer);
+            }
+        }
+    }
+
+    /** What {@code "overhangFront"} may name, with the graphics it stands for. */
+    private static final Map<String, List<ThemePart>> FRONT = Map.of(
+            "xp_divider", List.of(ThemePart.XP_DIVIDER_ENGRAVED, ThemePart.XP_DIVIDER_BRONZE, ThemePart.XP_DIVIDER_PLAIN),
+            "hotbar_selection", List.of(ThemePart.HOTBAR_SELECTION));
+
+    /** {@code "overhangFront": ["xp_divider"]}; other names are ignored with a warning. */
+    private static void overhangFront(JsonElement front, Raw raw, List<String> problems) {
+        String known = String.join(", ", FRONT.keySet().stream().sorted(Comparator.reverseOrder()).toList());
+        if (!front.isJsonArray()) {
+            problems.add("\"overhangFront\": " + front + " needs a list of names (known: " + known + ")");
+            return;
+        }
+        for (JsonElement e : front.getAsJsonArray()) {
+            String name = e.isJsonPrimitive() ? e.getAsString() : "";
+            if (FRONT.containsKey(name)) {
+                raw.front.add(name);
+            } else {
+                problems.add("\"overhangFront\" has " + e + ", which cannot be in front (known: " + known + "); ignored");
             }
         }
     }
@@ -701,6 +778,11 @@ public final class ThemeManager {
         for (ThemePart part : raw.offsets.keySet()) {
             if (manager.getResource(raw.location(part.file())).isEmpty()) {
                 warn(raw.id, "theme.json: \"offsets\" has \"" + part.file() + "\", but the theme has no " + part.file() + ".png; that offset is not used");
+            }
+        }
+        for (String name : raw.front) {
+            if (FRONT.get(name).stream().noneMatch(raw.own::containsKey)) {
+                warn(raw.id, "theme.json: \"overhangFront\" has \"" + name + "\", but the theme has no picture of its own for it; that entry is not used");
             }
         }
         for (ThemePart part : ThemePart.values()) {
@@ -866,6 +948,9 @@ public final class ThemeManager {
             String covers = covers(pixels, pw, ph, scale, x, y, part);
             if (covers != null) {
                 warn(raw.id, file + ".png " + covers + "; used anyway");
+            }
+            if (!right && (part == ThemePart.BELT || part == ThemePart.BELT_FLAT || ON_BELT.containsValue(part))) {
+                raw.masks.put(part, Mask.of(pixels, pw, scale, w, h, x, y));
             }
             boolean keep = part == ThemePart.LEVEL_MEDALLION_RING || part == ThemePart.LEVEL_MEDALLION_FILL || part == ThemePart.LEVEL_MEDALLION_FILL_TOP;
             String pack = resource.sourcePackId();
@@ -1238,6 +1323,95 @@ public final class ThemeManager {
         return new Graphic.Edges(Math.max(0, -top), Math.max(0, bottom - part.height()), Math.max(0, -left), Math.max(0, right - part.width()));
     }
 
+    // ------------------------------------------------------------------------------------------------ parts behind the belt
+
+    /** The parts with a picture of the theme that sit on or at the belt, for {@link #behindBelt}. */
+    private static final Map<HudPart, ThemePart> ON_BELT = new EnumMap<>(Map.of(HudPart.SHIELD, ThemePart.ARMOR_SHIELD, HudPart.MEDALLION,
+            ThemePart.LEVEL_MEDALLION, HudPart.CAST_BAR, ThemePart.CASTBAR));
+    /** From this share on a part counts as hidden by the belt. */
+    private static final float BEHIND = 0.9f;
+
+    /**
+     * The GUI pixels of a picture that are covered (at least half opaque on average).
+     *
+     * @param x where the picture starts in its place
+     */
+    private record Mask(int x, int y, int w, int h, boolean[] solid) {
+        static Mask of(int[] pixels, int pw, int scale, int w, int h, int x, int y) {
+            boolean[] solid = new boolean[w * h];
+            for (int py = 0; py < h; py++) {
+                for (int px = 0; px < w; px++) {
+                    int alpha = 0;
+                    for (int i = 0; i < scale * scale; i++) {
+                        alpha += pixels[(py * scale + i / scale) * pw + px * scale + i % scale] >>> 24;
+                    }
+                    solid[py * w + px] = alpha * 2 >= 255 * scale * scale;
+                }
+            }
+            return new Mask(x, y, w, h, solid);
+        }
+
+        /** By coordinates of the place. */
+        boolean at(int px, int py) {
+            int cx = px - x;
+            int cy = py - y;
+            return cx >= 0 && cy >= 0 && cx < w && cy < h && solid[cy * w + cx];
+        }
+
+        /** The share of this picture that another one covers, whose place starts {@code dx, dy} from the place of this one. */
+        float coveredBy(Mask other, int dx, int dy) {
+            int all = 0;
+            int covered = 0;
+            for (int py = y; py < y + h; py++) {
+                for (int px = x; px < x + w; px++) {
+                    if (at(px, py)) {
+                        all++;
+                        covered += other.at(px - dx, py - dy) ? 1 : 0;
+                    }
+                }
+            }
+            return all == 0 ? 0f : (float) covered / all;
+        }
+    }
+
+    /**
+     * A warning if the {@code "layers"} of the theme put a part behind the belt that the belt hides nearly whole at its default place. (That is
+     * fine for a player who moves the part, not for a theme.)
+     */
+    private static void behindBelt(Raw raw, Map<ThemePart, Graphic> parts, Map<ResourceLocation, Raw> raws) {
+        if (raw.layers.isEmpty()) {
+            return;
+        }
+        int beltLayer = raw.layers.getOrDefault(HudPart.BELT, HudPart.BELT.defaultLayer());
+        ON_BELT.forEach((part, file) -> {
+            int layer = raw.layers.getOrDefault(part, part.defaultLayer());
+            Mask mask = mask(file, parts, raws);
+            if (mask == null || HudLayers.inFront(part, layer, HudPart.BELT, beltLayer)) {
+                return;
+            }
+            for (ThemePart belt : new ThemePart[] {ThemePart.BELT, ThemePart.BELT_FLAT}) {
+                Mask cover = mask(belt, parts, raws);
+                if (cover == null) {
+                    continue;
+                }
+                int left = part.dock().resolveX(belt.width(), 0, 0) + part.baseX();
+                int top = part.dock().resolveY(belt.height(), 0, 0) + part.baseY();
+                float share = mask.coveredBy(cover, -left, -top);
+                if (share >= BEHIND) {
+                    warn(raw.id, file.file() + ".png: " + Math.round(share * 100f) + " % of it are behind " + belt.file() + ".png (layers: " + part.key() + " "
+                            + HudLayers.show(layer) + ", belt " + HudLayers.show(beltLayer) + ")");
+                }
+            }
+        });
+    }
+
+    /** The mask of the picture the theme draws for this part; null: none (missing, or a sprite of the game). */
+    private static Mask mask(ThemePart part, Map<ThemePart, Graphic> parts, Map<ResourceLocation, Raw> raws) {
+        Graphic g = parts.get(part);
+        Raw owner = g != null && g.sprite() == null ? raws.get(g.theme()) : null;
+        return owner != null ? owner.masks.get(part) : null;
+    }
+
     // ------------------------------------------------------------------------------------------------ putting a theme together
 
     private static Theme resolve(Raw raw, Map<ResourceLocation, Raw> raws) {
@@ -1269,8 +1443,20 @@ public final class ThemeManager {
         for (Raw r : chain(raw, raws)) {
             colors.add(r.colors);
         }
+        // "overhangFront" goes with the picture: the entry of the theme it comes from counts
+        Set<ThemePart> front = EnumSet.noneOf(ThemePart.class);
+        FRONT.forEach((name, files) -> {
+            for (ThemePart part : files) {
+                Graphic g = parts.get(part);
+                Raw owner = g != null ? raws.get(g.theme()) : null;
+                if (owner != null && owner.front.contains(name)) {
+                    front.add(part);
+                }
+            }
+        });
+        behindBelt(raw, parts, raws);
         return new Theme(raw.id, raw.name, raw.author, parts, overlays, frameOwner.rightFrame, frameOwner.rightOverlays, frameOwner.grooveFrom,
-                frameOwner.grooveTo, ThemeColors.resolve(colors));
+                frameOwner.grooveTo, ThemeColors.resolve(colors), raw.layers, front);
     }
 
     /** The theme, its fallback, the fallback of that ..., "Forge" at the end (unknown fallbacks and circles go to "Forge", as in {@link #find}). */

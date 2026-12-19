@@ -1,6 +1,8 @@
 package com.drehverschluss.hudscope.theme;
 
+import com.drehverschluss.hudscope.layout.HudPart;
 import java.util.Map;
+import java.util.Set;
 import net.minecraft.resources.ResourceLocation;
 
 /**
@@ -17,9 +19,12 @@ import net.minecraft.resources.ResourceLocation;
  * @param grooveFrom start of the groove fill in degrees (0 = bottom, 180 = top), of the theme of the orb frame
  * @param grooveTo   end of the groove fill
  * @param colors     colours of the look
+ * @param layers     what lies in front of what ({@code "layers"}, see {@code HudLayers}): only the entries of this theme, never of its fallback
+ * @param overhangFront graphics whose overhang is drawn in front of the skill frames ({@code "overhangFront"} of the theme each picture comes from)
  */
 public record Theme(ResourceLocation id, String name, String author, Map<ThemePart, Graphic> parts, Map<ThemePart, Graphic> overlays,
-        Graphic rightFrame, Map<ThemePart, Graphic> rightOverlays, float grooveFrom, float grooveTo, ThemeColors colors) {
+        Graphic rightFrame, Map<ThemePart, Graphic> rightOverlays, float grooveFrom, float grooveTo, ThemeColors colors, Map<HudPart, Integer> layers,
+        Set<ThemePart> overhangFront) {
     /** Groove of the theme "Forge" (0.2.0): from 55 to 175 degrees. */
     public static final float FORGE_GROOVE_FROM = 55f;
     public static final float FORGE_GROOVE_TO = 175f;
@@ -28,6 +33,8 @@ public record Theme(ResourceLocation id, String name, String author, Map<ThemePa
         parts = Map.copyOf(parts);
         overlays = Map.copyOf(overlays);
         rightOverlays = Map.copyOf(rightOverlays);
+        layers = Map.copyOf(layers);
+        overhangFront = Set.copyOf(overhangFront);
     }
 
     public Graphic part(ThemePart part) {
@@ -36,6 +43,11 @@ public record Theme(ResourceLocation id, String name, String author, Map<ThemePa
 
     public Graphic overlay(ThemePart part, boolean right) {
         return right && rightFrame != null ? rightOverlays.get(part) : overlays.get(part);
+    }
+
+    /** What this graphic has beyond its place is drawn in front of the skill frames instead of right after the belt. */
+    public boolean overhangInFront(ThemePart part) {
+        return overhangFront.contains(part);
     }
 
     /** A graphic other than belt and orb frame is larger than its place. */

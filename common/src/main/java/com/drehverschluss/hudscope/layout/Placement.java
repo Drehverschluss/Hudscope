@@ -13,10 +13,11 @@ package com.drehverschluss.hudscope.layout;
  * @param x      deviation or offset in GUI pixels, positive to the right
  * @param y      deviation or offset in GUI pixels, positive downwards
  * @param hidden the part is not drawn (only parts that {@link HudPart#hideable()})
+ * @param layer  what lies in front of what ({@link HudLayers}), null: the layer of the theme, else the default one
  */
-public record Placement(HudAnchor anchor, int x, int y, boolean hidden) {
-    /** The default layout: attached, at the default place, shown. */
-    public static final Placement DEFAULT = new Placement(null, 0, 0, false);
+public record Placement(HudAnchor anchor, int x, int y, boolean hidden, Integer layer) {
+    /** The default layout: attached, at the default place, shown, on the usual layer. */
+    public static final Placement DEFAULT = new Placement(null, 0, 0, false, null);
 
     public boolean attached() {
         return anchor == null;
@@ -26,22 +27,27 @@ public record Placement(HudAnchor anchor, int x, int y, boolean hidden) {
         return equals(DEFAULT);
     }
 
-    /** Attached again, at its default place; hidden stays. */
+    /** Attached again, at its default place; hidden and the layer stay. */
     public Placement attach() {
-        return new Placement(null, 0, 0, hidden);
+        return new Placement(null, 0, 0, hidden, layer);
     }
 
     /** Attached, this far from its default place. */
     public Placement attached(int dx, int dy) {
-        return new Placement(null, dx, dy, hidden);
+        return new Placement(null, dx, dy, hidden, layer);
     }
 
     /** Detached, on this screen anchor with this offset. */
     public Placement detached(HudAnchor screenAnchor, int offsetX, int offsetY) {
-        return new Placement(screenAnchor, offsetX, offsetY, hidden);
+        return new Placement(screenAnchor, offsetX, offsetY, hidden, layer);
     }
 
     public Placement hidden(boolean hide) {
-        return new Placement(anchor, x, y, hide);
+        return new Placement(anchor, x, y, hide, layer);
+    }
+
+    /** On this layer; null: the one of the theme, else the default one. */
+    public Placement onLayer(Integer newLayer) {
+        return new Placement(anchor, x, y, hidden, newLayer);
     }
 }

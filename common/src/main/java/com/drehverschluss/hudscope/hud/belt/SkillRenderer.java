@@ -18,7 +18,7 @@ import net.minecraft.util.Mth;
 
 /**
  * Draws the content of the skill row. Order: icons → bright edge of the spell being cast and cooldown veils → frames
- * (their rivets reach into the corners of the inside) → cooldown numbers and keys. While the keys go to the hotbar, the filled
+ * (their rivets reach into the corners of the inside) → what the theme wants in front of them → cooldown numbers and keys. While the keys go to the hotbar, the filled
  * slots are dark and have no keys.
  */
 public final class SkillRenderer {
@@ -27,7 +27,8 @@ public final class SkillRenderer {
 
     private SkillRenderer() {}
 
-    static void render(GuiGraphics g, Layout l, HudState.Skills skills, float partialTick) {
+    /** @param inFront draws what belongs between the frames and the cooldown numbers (leaves blending on) */
+    static void render(GuiGraphics g, Layout l, HudState.Skills skills, float partialTick, Runnable inFront) {
         List<HudState.Skills.Slot> slots = skills.slots();
         int count = Math.min(slots.size(), Layout.SKILLS);
         blend();
@@ -55,6 +56,7 @@ public final class SkillRenderer {
             blend();
         }
         frames(g, l, skills, count);
+        inFront.run();
         if (count > 0) {
             g.drawManaged(() -> {
                 for (int i = 0; i < count; i++) {

@@ -10,6 +10,7 @@ import com.drehverschluss.hudscope.hud.HudScale;
 import com.drehverschluss.hudscope.hud.Layout;
 import com.drehverschluss.hudscope.hud.effect.EffectBlock;
 import com.drehverschluss.hudscope.layout.HudAnchor;
+import com.drehverschluss.hudscope.layout.HudLayers;
 import com.drehverschluss.hudscope.layout.HudLayout;
 import com.drehverschluss.hudscope.layout.HudPart;
 import com.drehverschluss.hudscope.layout.Placement;
@@ -48,8 +49,12 @@ import org.lwjgl.glfw.GLFW;
  *     edges and middles of the other parts and to its home, its default place on its parent, which attaches it again. Shift: no snapping
  *     and no grid. The grid (2, 4 or 8 px) puts the place on a multiple, where it does not snap.</li>
  *     <li>Dragging an effect block frees it (position "Free (Editor)"); attaching it again puts it beside its orb.</li>
- *     <li>Right click: a menu to detach or attach the part where it is, to reset it and to hide or show it. Arrow keys move the selected
- *     part by 1 px, with Shift by 10 px. Ctrl+Z undoes the last change, again and again.</li>
+ *     <li>Right click: a menu to detach or attach the part where it is, to bring it forward or send it backward, to reset it and to hide or
+ *     show it. Arrow keys move the selected part by 1 px, with Shift by 10 px; Page Up and Page Down bring it forward and send it backward.
+ *     Ctrl+Z undoes the last change, again and again. A right click in the place of the selected part opens its menu, also where a smaller
+ *     part lies on it.</li>
+ *     <li>Forward and backward ({@link #layerStep}): past the next part that lies on this one; the frames and what a click finds stay the
+ *     same, so a part hidden by another one can still be taken.</li>
  *     <li>Hidden parts are drawn faded, parts of a missing mod grey with a hint ({@code PartTint}).</li>
  * </ul>
  * Every change is in effect at once and is written when the screen closes, however that happens (Done, Esc); "Cancel" puts the layout back
@@ -295,7 +300,8 @@ public final class LayoutEditorScreen extends Screen {
         }
         resetArmed = false;
         View v = view();
-        HudPart part = v != null ? v.partAt(mouseX, mouseY) : null;
+        boolean onSelected = button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && v != null && selected != null && v.contains(selected, mouseX, mouseY);
+        HudPart part = onSelected ? selected : v != null ? v.partAt(mouseX, mouseY) : null;
         selected = part;
         nudged = null;
         if (part == null) {
@@ -359,6 +365,10 @@ public final class LayoutEditorScreen extends Screen {
             int dy = keyCode == GLFW.GLFW_KEY_UP ? -step : keyCode == GLFW.GLFW_KEY_DOWN ? step : 0;
             if (dx != 0 || dy != 0) {
                 nudge(selected, dx, dy);
+                return true;
+            }
+            if (keyCode == GLFW.GLFW_KEY_PAGE_UP || keyCode == GLFW.GLFW_KEY_PAGE_DOWN) {
+                moveLayer(selected, keyCode == GLFW.GLFW_KEY_PAGE_UP);
                 return true;
             }
         }
@@ -505,7 +515,43 @@ public final class LayoutEditorScreen extends Screen {
         }
     }
 
-    /** Back to the default layout: attached at its home and shown; an effect block also gets its default position again. */
+    /** Brings the part forward (or sends it backward) past the next part that lies on it; nothing if there is none. */
+    void moveLayer(HudPart part, boolean front) {
+        View v = view();
+        Placement next = v != null ? layerStep(v, part, front) : null;
+        if (next != null) {
+            change(HudscopeConfig.values().with(HudscopeConfig.placementKey(part), next), true);
+        }
+    }
+
+    /**
+     * One step forward or backward: past the nearest part in that direction whose place overlaps the one of this part. Parts the game never
+     * shows (hidden, or of a missing mod) do not count. Where the part then lies as it would without a layer of its own, it has none.
+     *
+     * @return null: no part in that direction overlaps it
+     */
+    private static Placement layerStep(View v, HudPart part, boolean front) {
+        List<HudPart> order = HudLayers.order();
+        List<HudPart> overlapping = order.stream().filter(other -> other != part && v.overlap(part, other)).toList();
+        int step = front ? 1 : -1;
+        for (int i = order.indexOf(part) + step; i >= 0 && i < order.size(); i += step) {
+            HudPart other = order.get(i);
+            if (!overlapping.contains(other)) {
+                continue;
+            }
+            Integer layer = HudLayers.past(part, other, front);
+            if (layer == null) {
+                return null;
+            }
+            int usual = HudLayers.layerWithoutPlayer(part);
+            boolean same = overlapping.stream().allMatch(o -> HudLayers.inFront(part, layer, o, HudLayers.layer(o))
+                    == HudLayers.inFront(part, usual, o, HudLayers.layer(o)));
+            return HudscopeConfig.placement(part).onLayer(same ? null : layer);
+        }
+        return null;
+    }
+
+    /** Back to the default layout: attached at its home, shown and on its usual layer; an effect block also gets its default position again. */
     void resetPart(HudPart part) {
         ConfigValues next = reset(HudscopeConfig.values(), HudscopeConfig.placementKey(part));
         if (part.floating()) {
@@ -633,6 +679,13 @@ public final class LayoutEditorScreen extends Screen {
             return layout.parts().defaultPlace(part);
         }
 
+        /** The places of both parts overlap, and the game shows the other one (not hidden, its mod is there). */
+        boolean overlap(HudPart part, HudPart other) {
+            HudLayout.Rect a = places.get(part);
+            HudLayout.Rect b = places.get(other);
+            return a != null && b != null && a.overlaps(b) && HudLayout.shown(other) && EditorSamples.missing(other) == null;
+        }
+
         /** The places a dragged part can snap to: all but its own and those of the parts that move with it. */
         List<HudLayout.Rect> others(HudPart part) {
             List<HudLayout.Rect> others = new ArrayList<>();
@@ -649,13 +702,11 @@ public final class LayoutEditorScreen extends Screen {
          * belt before the belt, children before their parents).
          */
         HudPart partAt(double mouseX, double mouseY) {
-            double x = hudX(mouseX);
-            double y = hudY(mouseY);
             HudPart found = null;
             long area = Long.MAX_VALUE;
             for (HudPart part : HudPart.values()) {
-                HudLayout.Rect r = places.get(part);
-                if (r != null && x >= r.x() && x < r.right() && y >= r.y() && y < r.bottom()) {
+                if (contains(part, mouseX, mouseY)) {
+                    HudLayout.Rect r = places.get(part);
                     long a = (long) r.w() * r.h();
                     if (a <= area) {
                         area = a;
@@ -664,6 +715,14 @@ public final class LayoutEditorScreen extends Screen {
                 }
             }
             return found;
+        }
+
+        /** The mouse is in the place of the part. */
+        boolean contains(HudPart part, double mouseX, double mouseY) {
+            double x = hudX(mouseX);
+            double y = hudY(mouseY);
+            HudLayout.Rect r = places.get(part);
+            return r != null && x >= r.x() && x < r.right() && y >= r.y() && y < r.bottom();
         }
 
         /** Guides, lines, frames and names; the selected part last, so it is on top. */
@@ -810,7 +869,7 @@ public final class LayoutEditorScreen extends Screen {
 
         /**
          * The name of a part (HUD pixels) on a nearly opaque dark field with an edge in the colour of the part, a note after it (missing
-         * mod, hidden, not in creative): above the frame at its left or right end, else below it, else inside it at the top; on the screen,
+         * mod, hidden, not in creative, the layer the player set): above the frame at its left or right end, else below it, else inside it at the top; on the screen,
          * where it covers no name placed before. Where there is no such place the name is left out, unless the part is selected or under
          * the mouse. The selected name is white, the one under the mouse light grey, the others grey.
          */
@@ -860,8 +919,19 @@ public final class LayoutEditorScreen extends Screen {
             }
         }
 
-        /** What the name says about the part besides: a missing mod, hidden, not drawn in creative; null: nothing. */
+        /** What the name says about the part besides: its state, and its layer if the player set one; null: nothing. */
         private Component note(HudPart part) {
+            Component state = state(part);
+            Integer layer = HudscopeConfig.placement(part).layer();
+            if (layer == null) {
+                return state;
+            }
+            Component text = Component.translatable("hudscope.editor.layer", HudLayers.show(layer));
+            return state == null ? text : Component.empty().append(state).append(" · ").append(text);
+        }
+
+        /** A missing mod, hidden, not drawn in creative; null: none of these. */
+        private Component state(HudPart part) {
             Component missing = EditorSamples.missing(part);
             if (missing != null) {
                 return missing;
@@ -909,7 +979,7 @@ public final class LayoutEditorScreen extends Screen {
 
     // ------------------------------------------------------------------------------------------------ right click menu
 
-    /** The menu of a part at the mouse (GUI pixels): its name, then detach or attach, reset, hide or show. */
+    /** The menu of a part at the mouse (GUI pixels): its name, then detach or attach, forward, backward, reset, hide or show. */
     private final class Menu {
         private record Entry(Component text, Runnable action, boolean active) {}
 
@@ -926,6 +996,10 @@ public final class LayoutEditorScreen extends Screen {
             Placement p = HudscopeConfig.placement(part);
             entries.add(new Entry(Component.translatable(p.attached() ? "hudscope.editor.menu.detach" : "hudscope.editor.menu.attach"),
                     () -> toggleAttached(part), true));
+            View v = view();
+            entries.add(new Entry(Component.translatable("hudscope.editor.menu.forward"), () -> moveLayer(part, true), v != null && layerStep(v, part, true) != null));
+            entries.add(new Entry(Component.translatable("hudscope.editor.menu.backward"), () -> moveLayer(part, false),
+                    v != null && layerStep(v, part, false) != null));
             entries.add(new Entry(Component.translatable("hudscope.editor.menu.reset"), () -> resetPart(part), !atDefault(part)));
             if (part.hideable()) {
                 entries.add(new Entry(Component.translatable(p.hidden() ? "hudscope.editor.menu.show" : "hudscope.editor.menu.hide"),
@@ -1023,6 +1097,12 @@ public final class LayoutEditorScreen extends Screen {
             }
         }
         return false;
+    }
+
+    /** The open menu has this entry and it can be clicked (not grey). */
+    public boolean menuActive(String key) {
+        return menu != null && menu.entries.stream().anyMatch(entry -> entry.active && entry.text.getContents() instanceof TranslatableContents t
+                && t.getKey().equals("hudscope.editor.menu." + key));
     }
 
     /** The grid in px, 0: off. */

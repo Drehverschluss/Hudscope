@@ -85,8 +85,18 @@ public final class EffectRenderer {
         return boxes;
     }
 
-    /** @param elsewhere effects that are shown as class resources in this frame */
-    public static void render(GuiGraphics g, Layout l, HudScale scale, HudState s, Set<Holder<MobEffect>> elsewhere) {
+    /** What each side shows in this frame ({@link #update}). */
+    private static List<Shown> leftShown = List.of();
+    private static List<Shown> rightShown = List.of();
+    private static List<Text> leftTexts = List.of();
+    private static List<Text> rightTexts = List.of();
+
+    /**
+     * Every frame before the HUD is drawn: the places of the effects of both sides.
+     *
+     * @param elsewhere effects that are shown as class resources in this frame
+     */
+    public static void update(Layout l, HudScale scale, HudState s, Set<Holder<MobEffect>> elsewhere) {
         Object current = Minecraft.getInstance().getConnection();
         if (current != connection) {
             connection = current;
@@ -99,25 +109,26 @@ public final class EffectRenderer {
             SAMPLE_RIGHT.clear();
         }
         long now = Util.getMillis();
-        List<Shown> shown = new ArrayList<>();
-        List<Text> leftTexts = new ArrayList<>();
-        List<Text> rightTexts = new ArrayList<>();
-        side(EffectBlock.of(true, scale, l), samples ? SAMPLE_LEFT : LEFT, effects(s, true, elsewhere), now, shown, leftTexts);
-        int leftCount = shown.size();
-        side(EffectBlock.of(false, scale, l), samples ? SAMPLE_RIGHT : RIGHT, effects(s, false, elsewhere), now, shown, rightTexts);
-        boxes = new int[][] {box(shown.subList(0, leftCount)), box(shown.subList(leftCount, shown.size()))};
-        // one side after the other, so the layout editor can tint each block on its own
-        boolean tint = PartTint.begin(g, HudPart.GOOD_EFFECTS);
-        drawSide(g, shown.subList(0, leftCount), leftTexts);
-        PartTint.end(g, tint);
-        tint = PartTint.begin(g, HudPart.BAD_EFFECTS);
-        drawSide(g, shown.subList(leftCount, shown.size()), rightTexts);
-        PartTint.end(g, tint);
+        leftShown = new ArrayList<>();
+        rightShown = new ArrayList<>();
+        leftTexts = new ArrayList<>();
+        rightTexts = new ArrayList<>();
+        side(EffectBlock.of(true, scale, l), samples ? SAMPLE_LEFT : LEFT, effects(s, true, elsewhere), now, leftShown, leftTexts);
+        side(EffectBlock.of(false, scale, l), samples ? SAMPLE_RIGHT : RIGHT, effects(s, false, elsewhere), now, rightShown, rightTexts);
+        boxes = new int[][] {box(leftShown), box(rightShown)};
     }
 
-    private static void drawSide(GuiGraphics g, List<Shown> shown, List<Text> texts) {
+    /** Draws the block of one side ({@link #update} first). Returns whether a mod drew an icon itself (it may be an item). */
+    public static boolean draw(GuiGraphics g, boolean left) {
+        boolean tint = PartTint.begin(g, left ? HudPart.GOOD_EFFECTS : HudPart.BAD_EFFECTS);
+        boolean byMod = drawSide(g, left ? leftShown : rightShown, left ? leftTexts : rightTexts);
+        PartTint.end(g, tint);
+        return byMod;
+    }
+
+    private static boolean drawSide(GuiGraphics g, List<Shown> shown, List<Text> texts) {
         if (shown.isEmpty() && texts.isEmpty()) {
-            return;
+            return false;
         }
         boolean framed = EffectBlock.framed();
         if (framed) {
@@ -147,6 +158,7 @@ public final class EffectRenderer {
             bars.forEach(bar -> draw(g, bar, framed));
             texts.forEach(t -> PixelFont.draw(g, t.text, t.x, t.y, t.color));
         });
+        return !drawnByMod.isEmpty();
     }
 
     private static int[] box(List<Shown> side) {

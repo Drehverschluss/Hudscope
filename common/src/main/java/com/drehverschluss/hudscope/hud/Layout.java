@@ -2,6 +2,7 @@ package com.drehverschluss.hudscope.hud;
 
 import com.drehverschluss.hudscope.compat.HudSources;
 import com.drehverschluss.hudscope.compat.RollSource;
+import com.drehverschluss.hudscope.layout.HudLayers;
 import com.drehverschluss.hudscope.layout.HudLayout;
 import com.drehverschluss.hudscope.layout.HudPart;
 import com.drehverschluss.hudscope.theme.Graphic;
@@ -364,6 +365,15 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
         return parts.place(HudPart.RIGHT_ORB).y() + ORB_CENTER;
     }
 
+    /** The orbs with their decorations lie on each other (moved by the player). */
+    public boolean orbsOverlap() {
+        int side = Math.max(orb.left(), orb.right());
+        HudLayout.Rect a = parts.place(HudPart.LEFT_ORB);
+        HudLayout.Rect b = parts.place(HudPart.RIGHT_ORB);
+        return a.x() - side < b.right() + side && b.x() - side < a.right() + side
+                && a.y() - orb.up() < b.bottom() + orb.down() && b.y() - orb.up() < a.bottom() + orb.down();
+    }
+
     /** Slot frame of skill {@code slot} (only with the skill row). */
     public int skillX(int slot) {
         return cx + SLOT_X + slot * SLOT_PITCH;
@@ -434,9 +444,9 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
         return !creative && HudLayout.drawn(HudPart.SHIELD);
     }
 
-    /** Its overhang lies behind everything on the belt, as before; a detached shield is drawn in one piece. */
+    /** Its overhang lies behind everything on the belt; detached or with a layer of its own the shield is drawn in one piece. */
     public boolean shieldOnBelt() {
-        return HudLayout.inBeltGroup(HudPart.SHIELD);
+        return HudLayers.overhangOnBelt(HudPart.SHIELD);
     }
 
     public int medallionX() {
@@ -452,9 +462,9 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
         return !creative && HudLayout.drawn(HudPart.MEDALLION);
     }
 
-    /** Its overhang lies behind everything on the belt; a detached medallion is drawn in one piece. */
+    /** Its overhang lies behind everything on the belt; detached or with a layer of its own the medallion is drawn in one piece. */
     public boolean medallionOnBelt() {
-        return HudLayout.inBeltGroup(HudPart.MEDALLION);
+        return HudLayers.overhangOnBelt(HudPart.MEDALLION);
     }
 
     /** The roll charges are drawn (not hidden; hidden ones faded in the layout editor). */
@@ -505,7 +515,7 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
      *
      * @param rolls there can be roll charges (Combat Roll is installed)
      */
-    private boolean attackAbove(boolean rolls) {
+    public boolean attackAbove(boolean rolls) {
         return medallionBelow() || rolls && HudLayout.shown(HudPart.ROLL_CHARGES)
                 && rolls().overlaps(new HudLayout.Rect(cx + ATTACK_X, h - ATTACK_UP, ATTACK_SIZE, ATTACK_SIZE));
     }
@@ -618,9 +628,9 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
         return castbarPlace().y();
     }
 
-    /** The frame of the cast bar reaches beyond its place behind the belt; detached it is drawn in one piece. */
+    /** The overhang of its frame lies behind everything on the belt; detached or with a layer of its own it is drawn in one piece. */
     public boolean castbarOnBelt() {
-        return HudLayout.inBeltGroup(HudPart.CAST_BAR);
+        return HudLayers.overhangOnBelt(HudPart.CAST_BAR);
     }
 
     /** Middle of the cast bar, HUD pixels. */

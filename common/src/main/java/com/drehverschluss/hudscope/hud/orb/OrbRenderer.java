@@ -27,9 +27,10 @@ import net.minecraft.util.Mth;
 import org.joml.Matrix4f;
 
 /**
- * Draws both orbs with their grooves, the orb frames and the numbers (phase 3). Order: liquid and groove (core shader
+ * Draws the orbs with their grooves, the orb frames and the numbers (phase 3). Order: liquid and groove (core shader
  * {@code hudscope:orb}, one quad per orb; fallback {@link OrbPixels}) → frame graphic {@code hudscope:hud/orb_frame}
- * (the right one mirrored) → numbers. Animations run on the real time of the renderer ({@link Gauge}, {@link Liquid}).
+ * (the right one mirrored) → numbers. {@link #update} computes what both orbs show, once per frame; {@link #draw} draws one of them or both in
+ * one pass, {@link #numbers} their numbers. Animations run on the real time of the renderer ({@link Gauge}, {@link Liquid}).
  * <p>
  * What the orbs show (concept §3, §4, §7):
  * <ul>
@@ -135,34 +136,41 @@ public final class OrbRenderer {
     private static long lastFrame;
     private static float previewTime;
     private static float previewNow;
+    /** What the orbs show in this frame ({@link #update}). */
+    private static OrbView leftShown;
+    private static OrbView rightShown;
+    private static double seconds;
     private static boolean warned;
     private static boolean shaderFailed;
 
     private OrbRenderer() {}
 
-    public static void render(GuiGraphics g, Font font, Layout l, HudState s) {
+    /** Every frame the orbs are shown, before anything of the HUD is drawn: levels, liquids, the effects on glass, frames and belt ends. */
+    public static void update(HudState s) {
         long now = Util.getMillis();
         float dt = lastFrame == 0 ? 0f : Mth.clamp((now - lastFrame) / 1000f, 0f, 0.25f);
         lastFrame = now;
-        double seconds = (now - START) / 1000.0;
+        seconds = (now - START) / 1000.0;
         float time = ((now - START) % PULSE_MS) / 1000f;
         MOTION.update(dt);
         boolean trail = HudscopeConfig.damageTrail();
 
         previewNow = previewStrength(s.preview(), dt);
-        OrbView left = leftView(s, now, dt, time, seconds, trail);
-        OrbView right = rightView(s, now, dt, time, seconds, trail);
-        beltEnds(g, l);
-        fills(g, l.leftOrbX() - QUAD_CENTER, l.leftOrbY() - QUAD_CENTER, l.rightOrbX() - QUAD_CENTER, l.rightOrbY() - QUAD_CENTER, left, right);
-        frames(g, l);
-        if (leftBoil > 0f || rightBoil > 0f) {
+        leftShown = leftView(s, now, dt, time, seconds, trail);
+        rightShown = rightView(s, now, dt, time, seconds, trail);
+    }
+
+    /** Draws the left orb, the right one or both in one pass, without the numbers ({@link #update} first). */
+    public static void draw(GuiGraphics g, Layout l, boolean left, boolean right) {
+        fills(g, l, left ? leftShown : null, right ? rightShown : null);
+        frames(g, l, left, right);
+        float boilLeft = left ? leftBoil : 0f;
+        float boilRight = right ? rightBoil : 0f;
+        if (boilLeft > 0f || boilRight > 0f) {
             g.drawManaged(() -> {
-                steam(g, l.leftOrbX(), l.leftOrbY(), leftBoil, seconds, 0);
-                steam(g, l.rightOrbX(), l.rightOrbY(), rightBoil, seconds, 1);
+                steam(g, l.leftOrbX(), l.leftOrbY(), boilLeft, seconds, 0);
+                steam(g, l.rightOrbX(), l.rightOrbY(), boilRight, seconds, 1);
             });
-        }
-        if (HudscopeConfig.showNumbers()) {
-            g.drawManaged(() -> numbers(g, font, l, s));
         }
     }
 
@@ -520,7 +528,12 @@ public final class OrbRenderer {
 
     // ------------------------------------------------------------------------------------------------ drawing
 
-    private static void fills(GuiGraphics g, int leftX, int leftY, int rightX, int rightY, OrbView left, OrbView right) {
+    /** Liquid and groove; null: that orb is not drawn now. */
+    private static void fills(GuiGraphics g, Layout l, OrbView left, OrbView right) {
+        int leftX = l.leftOrbX() - QUAD_CENTER;
+        int leftY = l.leftOrbY() - QUAD_CENTER;
+        int rightX = l.rightOrbX() - QUAD_CENTER;
+        int rightY = l.rightOrbY() - QUAD_CENTER;
         Theme theme = ThemeManager.active();
         Graphic leftFrame = theme.part(ThemePart.ORB_FRAME);
         Graphic rightFrame = theme.rightFrame() != null ? theme.rightFrame() : leftFrame;
@@ -534,8 +547,12 @@ public final class OrbRenderer {
                 RenderSystem.enableBlend();
                 RenderSystem.defaultBlendFunc();
                 RenderSystem.setShader(() -> shader);
-                quad(g, shader, leftX, leftY, left, leftSoft);
-                quad(g, shader, rightX, rightY, right, rightSoft);
+                if (left != null) {
+                    quad(g, shader, leftX, leftY, left, leftSoft);
+                }
+                if (right != null) {
+                    quad(g, shader, rightX, rightY, right, rightSoft);
+                }
                 return;
             } catch (RuntimeException e) {
                 shaderFailed = true;
@@ -549,8 +566,12 @@ public final class OrbRenderer {
                     + "instead (same look, a bit slower)", problem());
         }
         g.drawManaged(() -> {
-            OrbPixels.draw(g, leftX, leftY, left, leftSoft);
-            OrbPixels.draw(g, rightX, rightY, right, rightSoft);
+            if (left != null) {
+                OrbPixels.draw(g, leftX, leftY, left, leftSoft);
+            }
+            if (right != null) {
+                OrbPixels.draw(g, rightX, rightY, right, rightSoft);
+            }
         });
     }
 
@@ -618,11 +639,11 @@ public final class OrbRenderer {
     }
 
     /**
-     * The frame graphic of the theme over both orbs; the right one is the left one mirrored (u swapped), or a file of its own. Then the
+     * The frame graphic of the theme over the orbs; the right one is the left one mirrored (u swapped), or a file of its own. Then the
      * temperature overlays on each frame (under the numbers and the steam): soot, glow, lava, frost, icicles. Without decorations only the
      * 81 x 81 box of each frame is drawn.
      */
-    private static void frames(GuiGraphics g, Layout l) {
+    private static void frames(GuiGraphics g, Layout l, boolean drawLeft, boolean drawRight) {
         Theme theme = ThemeManager.active();
         Graphic frame = theme.part(ThemePart.ORB_FRAME);
         if (frame == null) {
@@ -636,20 +657,28 @@ public final class OrbRenderer {
         boolean mirror = theme.rightFrame() == null;
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        ThemeDraw.canvas(g, frame, left, leftY, clip, 0, frame.height());
-        ThemeDraw.quad(g, mirror ? frame : theme.rightFrame(), right, rightY, FRAME_SIZE, clip, mirror);
-        overlays(g, theme, left, leftY, false, false, leftFrame, clip);
-        overlays(g, theme, right, rightY, true, mirror, rightFrame, clip);
+        if (drawLeft) {
+            ThemeDraw.canvas(g, frame, left, leftY, clip, 0, frame.height());
+        }
+        if (drawRight) {
+            ThemeDraw.quad(g, mirror ? frame : theme.rightFrame(), right, rightY, FRAME_SIZE, clip, mirror);
+        }
+        if (drawLeft) {
+            overlays(g, theme, left, leftY, false, false, leftFrame, clip);
+        }
+        if (drawRight) {
+            overlays(g, theme, right, rightY, true, mirror, rightFrame, clip);
+        }
         RenderSystem.disableBlend();
     }
 
     /**
-     * Frost, soot and glow creeping onto the ends of the belt (drawn on the belt, under the frames and the items). The overlays of the
+     * Frost, soot and glow creeping onto the ends of the belt (drawn with the belt, under its items). The overlays of the
      * belt of the theme hold {@link #BELT_STAGES} stages one below the other, each reaching further towards the middle; the stage follows
      * the strength of the crystals (frost) or of the soot (soot and glow): at full strength both sides nearly meet. The next stage fades
      * in between two. The left half (up to the middle of the box) follows the left orb, the right half the right one.
      */
-    private static void beltEnds(GuiGraphics g, Layout l) {
+    public static void beltEnds(GuiGraphics g, Layout l) {
         if (!leftFrame.any() && !rightFrame.any() || !HudscopeConfig.temperatureBeltEffects()) {
             return;
         }
@@ -726,18 +755,29 @@ public final class OrbRenderer {
 
     // ------------------------------------------------------------------------------------------------ numbers
 
-    /** current/max in the middle of each orb, "+N" for absorption below, with a dark outline (one batch). */
-    private static void numbers(GuiGraphics g, Font font, Layout l, HudState s) {
-        String health = Mth.ceil(s.health()) + "/" + Mth.ceil(s.maxHealth());
-        if (s.absorption() > 0f) {
-            centered(g, font, health, l.leftOrbX(), l.leftOrbY() - 8, OrbStyle.TEXT);
-            centered(g, font, "+" + Mth.ceil(s.absorption()), l.leftOrbX(), l.leftOrbY() + 2, OrbStyle.TEXT_ABSORPTION);
-        } else {
-            centered(g, font, health, l.leftOrbX(), l.leftOrbY() - 3, OrbStyle.TEXT);
+    /** The numbers of the left orb, the right one or both, unless they are switched off. */
+    public static void numbers(GuiGraphics g, Font font, Layout l, HudState s, boolean left, boolean right) {
+        if (HudscopeConfig.showNumbers()) {
+            g.drawManaged(() -> drawNumbers(g, font, l, s, left, right));
         }
-        HudState.Mana mana = s.mana();
-        String right = mana.present() ? manaText(mana) : Mth.ceil(s.food() - 0.001f) + "/20";
-        centered(g, font, right, l.rightOrbX(), l.rightOrbY() - 3, OrbStyle.TEXT);
+    }
+
+    /** current/max in the middle of each orb, "+N" for absorption below, with a dark outline (one batch). */
+    private static void drawNumbers(GuiGraphics g, Font font, Layout l, HudState s, boolean left, boolean right) {
+        if (left) {
+            String health = Mth.ceil(s.health()) + "/" + Mth.ceil(s.maxHealth());
+            if (s.absorption() > 0f) {
+                centered(g, font, health, l.leftOrbX(), l.leftOrbY() - 8, OrbStyle.TEXT);
+                centered(g, font, "+" + Mth.ceil(s.absorption()), l.leftOrbX(), l.leftOrbY() + 2, OrbStyle.TEXT_ABSORPTION);
+            } else {
+                centered(g, font, health, l.leftOrbX(), l.leftOrbY() - 3, OrbStyle.TEXT);
+            }
+        }
+        if (right) {
+            HudState.Mana mana = s.mana();
+            String text = mana.present() ? manaText(mana) : Mth.ceil(s.food() - 0.001f) + "/20";
+            centered(g, font, text, l.rightOrbX(), l.rightOrbY() - 3, OrbStyle.TEXT);
+        }
     }
 
     /**

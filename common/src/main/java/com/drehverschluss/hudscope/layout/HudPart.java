@@ -111,6 +111,27 @@ public enum HudPart {
         };
     }
 
+    /**
+     * The layer of the part where nothing else is set: a higher number is further in front. These are the places in the drawing order the
+     * HUD always had, with the belt at 0.
+     */
+    public int defaultLayer() {
+        return switch (this) {
+            case BELT -> 0;
+            case LEFT_ORB -> 10;
+            case RIGHT_ORB -> 11;
+            case SHIELD -> 20;
+            case MEDALLION -> 30;
+            case ROLL_CHARGES -> 40;
+            case ARTIFACTS -> 50;
+            case TEMPERATURE -> 60;
+            case CAST_BAR -> 70;
+            case CLASS_RESOURCES -> 80;
+            case GOOD_EFFECTS -> 90;
+            case BAD_EFFECTS -> 100;
+        };
+    }
+
     /** The effect blocks: their place comes from {@code EffectBlock} (size and place depend on the effect settings), not from the tree. */
     public boolean floating() {
         return this == GOOD_EFFECTS || this == BAD_EFFECTS;

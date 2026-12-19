@@ -13,6 +13,7 @@ import com.drehverschluss.hudscope.hud.ThemeDraw;
 import com.drehverschluss.hudscope.layout.HudPart;
 import com.drehverschluss.hudscope.state.HudState;
 import com.drehverschluss.hudscope.theme.Graphic;
+import com.drehverschluss.hudscope.theme.Theme;
 import com.drehverschluss.hudscope.theme.ThemeColors;
 import com.drehverschluss.hudscope.theme.ThemeManager;
 import com.drehverschluss.hudscope.theme.ThemePart;
@@ -30,8 +31,9 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * Draws the belt. The 18 slots, the offhand slot and the XP groove are part of the belt graphic; on top come the skills
- * ({@link SkillRenderer}), the divider over the XP groove ({@link XpRenderer}) or its fill and the selection frame ({@link #belt}, below
- * the orb frames), the armor shield and the level medallion ({@link #badges}), the items ({@link #items}) and the attack indicator ({@link #attackIndicator}).
+ * ({@link SkillRenderer}), the divider over the XP groove ({@link XpRenderer}) or its fill and the selection frame ({@link #belt}), the
+ * items ({@link #items}) and the attack indicator ({@link #attackIndicator}). The armor shield ({@link #shield}), the level medallion
+ * ({@link #medallion}) and the artifacts ({@link #artifacts}) are parts of their own.
  * All positions come from {@link Layout}, all colours from {@link BeltStyle}.
  */
 public final class BeltRenderer {
@@ -52,7 +54,9 @@ public final class BeltRenderer {
             XpRenderer.divider(g, l);
         }
         if (l.skillRow()) {
-            SkillRenderer.render(g, l, s.skills(), partialTick);
+            SkillRenderer.render(g, l, s.skills(), partialTick, () -> overhangsInFront(g, l, s));
+        } else {
+            overhangsInFront(g, l, s);
         }
         groove(g, l, s);
         blend();
@@ -63,26 +67,29 @@ public final class BeltRenderer {
     /**
      * What the graphics on and above the belt have beyond their places (a crown on the divider, gems on the shield ...), right after the
      * belt: behind the places themselves and behind every item, icon and number, also of the neighbouring places. Nothing without
-     * decorations, and nothing for graphics as large as their places ("Forge").
+     * decorations, and nothing for graphics as large as their places ("Forge"). The graphics the theme lists in {@code overhangFront} come
+     * later ({@link #overhangsInFront}).
      */
     private static void overhangs(GuiGraphics g, Layout l, HudState s) {
         if (!ThemeManager.decorations() || !ThemeManager.active().oversized()) {
             return;
         }
         ThemeDraw.Clip all = ThemeDraw.Clip.NONE;
-        if (XpRenderer.inMedallion() && !s.vehicle().jumpShown()) {
+        if (XpRenderer.inMedallion() && !s.vehicle().jumpShown() && !ThemeManager.active().overhangInFront(XpRenderer.dividerPart(l))) {
             ThemeDraw.overhang(g, ThemeManager.part(XpRenderer.dividerPart(l)), l.dividerX(), l.dividerY(), all);
         }
         if (l.skillRow()) {
             SkillRenderer.overhangs(g, l, s.skills());
             blend();
         }
-        ThemeDraw.overhang(g, ThemeManager.part(ThemePart.HOTBAR_SELECTION), l.selectionX(Mth.clamp(s.selected(), 0, 8)), l.selectionY(), all);
+        if (!ThemeManager.active().overhangInFront(ThemePart.HOTBAR_SELECTION)) {
+            ThemeDraw.overhang(g, ThemeManager.part(ThemePart.HOTBAR_SELECTION), l.selectionX(Mth.clamp(s.selected(), 0, 8)), l.selectionY(), all);
+        }
         if (HudSources.rarity().active()) {
             Graphic corners = ThemeManager.part(ThemePart.HOTBAR_SOCKET_CORNERS);
             forEachItem(l, s, (stack, x, y, seed) -> ThemeDraw.overhang(g, corners, x - Layout.SOCKET_MARGIN, y - Layout.SOCKET_MARGIN, all));
         }
-        // a shield or medallion that is not attached to the belt draws its overhang with its place (badges)
+        // a shield or medallion that is detached or has a layer of its own draws its overhang with its place (shield, medallion)
         if (l.shieldShown() && l.shieldOnBelt()) {
             boolean tint = PartTint.begin(g, HudPart.SHIELD);
             ThemeDraw.overhang(g, ThemeManager.part(ThemePart.ARMOR_SHIELD), l.shieldX(), l.shieldY(), all);
@@ -106,6 +113,27 @@ public final class BeltRenderer {
         }
         blend();
         // ImmediatelyFast would draw these together with the places of the same graphics, in front of the icons
+        g.flush();
+    }
+
+    /**
+     * The overhang of the divider and of the selection, if the theme wants it in front ({@code overhangFront}): after the skill frames, before
+     * the cooldowns, the keys, the selection itself and the items.
+     */
+    private static void overhangsInFront(GuiGraphics g, Layout l, HudState s) {
+        Theme theme = ThemeManager.active();
+        if (!ThemeManager.decorations() || theme.overhangFront().isEmpty()) {
+            return;
+        }
+        // ImmediatelyFast would draw them together with the places of the same graphics, behind the skill frames
+        g.flush();
+        blend();
+        if (XpRenderer.inMedallion() && !s.vehicle().jumpShown() && theme.overhangInFront(XpRenderer.dividerPart(l))) {
+            ThemeDraw.overhang(g, theme.part(XpRenderer.dividerPart(l)), l.dividerX(), l.dividerY(), ThemeDraw.Clip.NONE);
+        }
+        if (theme.overhangInFront(ThemePart.HOTBAR_SELECTION)) {
+            ThemeDraw.overhang(g, theme.part(ThemePart.HOTBAR_SELECTION), l.selectionX(Mth.clamp(s.selected(), 0, 8)), l.selectionY(), ThemeDraw.Clip.NONE);
+        }
         g.flush();
     }
 
@@ -135,68 +163,76 @@ public final class BeltRenderer {
         }
     }
 
-    // ------------------------------------------------------------------------------------------------ badges
+    // ------------------------------------------------------------------------------------------------ shield and medallion
 
     /**
-     * Armor shield with toughness and number, level medallion with number (not in creative, each unless hidden). Attached to the belt they
-     * draw their places here (the overhang came right after the belt); detached they draw overhang and place in one piece.
+     * Armor shield with the toughness (not in creative, unless hidden), without its number ({@link #armor}). Attached to the belt it draws its
+     * place here (the overhang came right after the belt); detached or with a layer of its own it draws overhang and place in one piece.
      */
-    public static void badges(GuiGraphics g, Font font, Layout l, HudState s) {
+    public static void shield(GuiGraphics g, Layout l, HudState s) {
+        if (!l.shieldShown()) {
+            return;
+        }
         blend();
-        if (l.shieldShown()) {
-            boolean tint = PartTint.begin(g, HudPart.SHIELD);
-            Graphic shield = ThemeManager.part(ThemePart.ARMOR_SHIELD);
-            Graphic tough = ThemeManager.part(ThemePart.ARMOR_SHIELD_TOUGH);
-            // a sprite of the game gets dark over its own rows, not over those of the place
-            boolean sprite = tough != null && tough.sprite() != null;
-            int rows = sprite ? tough.height() : Layout.SHIELD_HEIGHT;
-            int dark = toughnessRows(s.toughness(), HudscopeConfig.toughnessFull(), rows);
-            int skip = (sprite ? tough.y() : 0) + rows - dark;
-            if (l.shieldOnBelt()) {
-                ThemeDraw.blit(g, shield, l.shieldX(), l.shieldY());
-                if (dark > 0) {
-                    ThemeDraw.blitRows(g, tough, l.shieldX(), l.shieldY(), skip, dark);
-                }
-            } else {
-                ThemeDraw.Clip all = whole(shield);
-                ThemeDraw.canvas(g, shield, l.shieldX(), l.shieldY(), all, 0, shield != null ? shield.height() : 0);
-                if (dark > 0) {
-                    ThemeDraw.canvas(g, tough, l.shieldX(), l.shieldY(), new ThemeDraw.Clip(all.x0(), skip == 0 ? all.y0() : skip, all.x1(), all.y1()), 0,
-                            tough != null ? tough.height() : 0);
-                }
+        boolean tint = PartTint.begin(g, HudPart.SHIELD);
+        Graphic shield = ThemeManager.part(ThemePart.ARMOR_SHIELD);
+        Graphic tough = ThemeManager.part(ThemePart.ARMOR_SHIELD_TOUGH);
+        // a sprite of the game gets dark over its own rows, not over those of the place
+        boolean sprite = tough != null && tough.sprite() != null;
+        int rows = sprite ? tough.height() : Layout.SHIELD_HEIGHT;
+        int dark = toughnessRows(s.toughness(), HudscopeConfig.toughnessFull(), rows);
+        int skip = (sprite ? tough.y() : 0) + rows - dark;
+        if (l.shieldOnBelt()) {
+            ThemeDraw.blit(g, shield, l.shieldX(), l.shieldY());
+            if (dark > 0) {
+                ThemeDraw.blitRows(g, tough, l.shieldX(), l.shieldY(), skip, dark);
             }
-            PartTint.end(g, tint);
-        }
-        if (l.medallionShown()) {
-            boolean tint = PartTint.begin(g, HudPart.MEDALLION);
-            Graphic medallion = ThemeManager.part(ThemePart.LEVEL_MEDALLION);
-            if (l.medallionOnBelt()) {
-                ThemeDraw.blit(g, medallion, l.medallionX(), l.medallionY());
-            } else {
-                ThemeDraw.canvas(g, medallion, l.medallionX(), l.medallionY(), whole(medallion), 0, medallion != null ? medallion.height() : 0);
+        } else {
+            ThemeDraw.Clip all = whole(shield);
+            ThemeDraw.canvas(g, shield, l.shieldX(), l.shieldY(), all, 0, shield != null ? shield.height() : 0);
+            if (dark > 0) {
+                ThemeDraw.canvas(g, tough, l.shieldX(), l.shieldY(), new ThemeDraw.Clip(all.x0(), skip == 0 ? all.y0() : skip, all.x1(), all.y1()), 0,
+                        tough != null ? tough.height() : 0);
             }
-            PartTint.end(g, tint);
         }
+        PartTint.end(g, tint);
         RenderSystem.disableBlend();
-        if (l.medallionShown() && XpRenderer.inMedallion()) {
-            boolean tint = PartTint.begin(g, HudPart.MEDALLION);
-            XpRenderer.medallion(g, l, s);
-            PartTint.end(g, tint);
-        }
+    }
 
-        if (l.shieldShown()) {
-            boolean tint = PartTint.begin(g, HudPart.SHIELD);
-            Graphic shield = ThemeManager.part(ThemePart.ARMOR_SHIELD);
-            // in the middle of a sprite of the game, at its fixed row in a shield
-            int textY = shield != null && shield.sprite() != null ? shield.y() + (shield.height() - font.lineHeight + 1) / 2 : Layout.SHIELD_TEXT_Y;
-            Texts.outlined(g, font, String.valueOf(s.armor()), l.shieldX() + Layout.SHIELD_WIDTH / 2, l.shieldY() + textY,
-                    ThemeManager.colors().armorText());
-            PartTint.end(g, tint);
+    /** The number in the shield, with a tint of its own: faded it needs the blending {@link PartTint#begin} switches on. */
+    public static void armor(GuiGraphics g, Font font, Layout l, HudState s) {
+        if (!l.shieldShown()) {
+            return;
         }
-        // vanilla hides the level together with the XP bar on a mount that can jump; the medallion keeps both
-        if (l.medallionShown() && (XpRenderer.inMedallion() || !s.vehicle().jumpShown())) {
-            boolean tint = PartTint.begin(g, HudPart.MEDALLION);
-            level(g, font, l, s.xpLevel());
+        boolean tint = PartTint.begin(g, HudPart.SHIELD);
+        Graphic shield = ThemeManager.part(ThemePart.ARMOR_SHIELD);
+        // in the middle of a sprite of the game, at its fixed row in a shield
+        int textY = shield != null && shield.sprite() != null ? shield.y() + (shield.height() - font.lineHeight + 1) / 2 : Layout.SHIELD_TEXT_Y;
+        Texts.outlined(g, font, String.valueOf(s.armor()), l.shieldX() + Layout.SHIELD_WIDTH / 2, l.shieldY() + textY, ThemeManager.colors().armorText());
+        PartTint.end(g, tint);
+    }
+
+    /**
+     * Level medallion with the XP as ring or fill (not in creative, unless hidden), without the {@link #level}; its overhang like that of the
+     * {@link #shield}.
+     */
+    public static void medallion(GuiGraphics g, Layout l, HudState s) {
+        if (!l.medallionShown()) {
+            return;
+        }
+        blend();
+        boolean tint = PartTint.begin(g, HudPart.MEDALLION);
+        Graphic medallion = ThemeManager.part(ThemePart.LEVEL_MEDALLION);
+        if (l.medallionOnBelt()) {
+            ThemeDraw.blit(g, medallion, l.medallionX(), l.medallionY());
+        } else {
+            ThemeDraw.canvas(g, medallion, l.medallionX(), l.medallionY(), whole(medallion), 0, medallion != null ? medallion.height() : 0);
+        }
+        PartTint.end(g, tint);
+        RenderSystem.disableBlend();
+        if (XpRenderer.inMedallion()) {
+            tint = PartTint.begin(g, HudPart.MEDALLION);
+            XpRenderer.medallion(g, l, s);
             PartTint.end(g, tint);
         }
     }
@@ -205,7 +241,14 @@ public final class BeltRenderer {
         return ThemeDraw.whole(graphic);
     }
 
-    private static void level(GuiGraphics g, Font font, Layout l, int level) {
+    /** The level in the medallion. */
+    public static void level(GuiGraphics g, Font font, Layout l, HudState s) {
+        // vanilla hides the level together with the XP bar on a mount that can jump; the medallion keeps both
+        if (!l.medallionShown() || !XpRenderer.inMedallion() && s.vehicle().jumpShown()) {
+            return;
+        }
+        boolean tint = PartTint.begin(g, HudPart.MEDALLION);
+        int level = s.xpLevel();
         String text = String.valueOf(level);
         ThemeColors c = ThemeManager.colors();
         int color = XpRenderer.filled() ? c.levelTextFilled() : c.levelText();
@@ -217,6 +260,7 @@ public final class BeltRenderer {
             int y = l.medallionY() + (Layout.MEDALLION_SIZE - PixelFont.HEIGHT) / 2;
             g.drawManaged(() -> PixelFont.draw(g, text, x, y, color, outline));
         }
+        PartTint.end(g, tint);
     }
 
     /** Dark rows of the shield from below: all {@code rows} at {@code full} armor toughness and above. */
@@ -228,9 +272,9 @@ public final class BeltRenderer {
 
     /**
      * Hotbar and offhand with vanilla items, count, durability, cooldown veil and the pop animation (as vanilla). With RarityCore the
-     * rarity backgrounds fill the inside of the sockets, below the bronze corners.
+     * rarity backgrounds fill the inside of the sockets, below the bronze corners. Returns whether there were any.
      */
-    public static void items(GuiGraphics g, Font font, Layout l, HudState s, Player player, float partialTick) {
+    public static boolean items(GuiGraphics g, Font font, Layout l, HudState s, Player player, float partialTick) {
         RaritySource rarity = HudSources.rarity();
         if (rarity.active()) {
             int inner = Layout.SOCKET_INNER_MARGIN;
@@ -244,6 +288,7 @@ public final class BeltRenderer {
             RenderSystem.disableBlend();
         }
         rarity.withoutOwn(() -> forEachItem(l, s, (stack, x, y, seed) -> item(g, font, x, y, player, stack, seed, partialTick)));
+        return !s.offhand().isEmpty() || s.hotbar().stream().anyMatch(stack -> !stack.isEmpty());
     }
 
     @FunctionalInterface
@@ -308,6 +353,11 @@ public final class BeltRenderer {
         RenderSystem.disableBlend();
     }
 
+    /** The attack indicator has to leave the belt and stands on the third place of the artifacts ({@link Layout#attackAbove}). */
+    public static boolean attackIndicatorAbove(Layout l) {
+        return l.attackAbove(hasRolls());
+    }
+
     private static boolean hasRolls() {
         return HudSources.roll() != RollSource.NONE;
     }
@@ -337,11 +387,11 @@ public final class BeltRenderer {
 
     /**
      * Worn artifacts on cooldown as items with the dark veil of the skills (the white one of vanilla hides them without a slot behind).
-     * More than there are places: the last place counts the others.
+     * More than there are places: the last place counts the others. Returns whether there were any.
      */
-    public static void artifacts(GuiGraphics g, Layout l, List<ItemStack> artifacts, Player player, float partialTick) {
+    public static boolean artifacts(GuiGraphics g, Layout l, List<ItemStack> artifacts, Player player, float partialTick) {
         if (!l.artifactsShown()) {
-            return;
+            return false;
         }
         int places = l.artifactPlaces(hotbarAttackIndicator(), hasRolls());
         int shown = artifacts.size() > places ? places - 1 : artifacts.size();
@@ -358,6 +408,7 @@ public final class BeltRenderer {
             int y = l.artifactY() + (Layout.ARTIFACT_SIZE - PixelFont.HEIGHT) / 2;
             g.drawManaged(() -> PixelFont.draw(g, more, x, y, ThemeManager.colors().smallText()));
         }
+        return shown > 0;
     }
 
     private static void blend() {
