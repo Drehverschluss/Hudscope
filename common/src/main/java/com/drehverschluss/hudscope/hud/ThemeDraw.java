@@ -1,7 +1,9 @@
 package com.drehverschluss.hudscope.hud;
 
+import com.drehverschluss.hudscope.config.HudscopeConfig;
 import com.drehverschluss.hudscope.theme.Graphic;
 import com.drehverschluss.hudscope.theme.ScaledTexture;
+import com.drehverschluss.hudscope.theme.ThemeAnimation;
 import com.drehverschluss.hudscope.theme.ThemeManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -9,6 +11,9 @@ import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import java.util.List;
+import java.util.function.Predicate;
+import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.GameRenderer;
 import org.joml.Matrix4f;
@@ -125,6 +130,36 @@ public final class ThemeDraw {
      * ({@code boxWidth} wide), as the right orb frame is the left one mirrored. Clip and box are in screen direction (after the mirror).
      */
     public static void quad(GuiGraphics g, Graphic graphic, int boxX, int boxY, int boxWidth, Clip clip, boolean mirrored) {
+        quad(g, graphic, boxX, boxY, boxWidth, clip, mirrored, mirrored);
+    }
+
+    /**
+     * What moves on a canvas ({@code theme.animations}; else it stands still), right after the canvas and cut like it. Blending must be on.
+     *
+     * @param mirrored the canvas is drawn mirrored: places and pictures are too
+     * @param hidden   pictures that cannot be seen and are left out
+     */
+    public static void animations(GuiGraphics g, List<ThemeAnimation> animations, int boxX, int boxY, int boxWidth, Clip clip, boolean mirrored,
+            Predicate<Graphic> hidden) {
+        if (animations.isEmpty()) {
+            return;
+        }
+        boolean running = HudscopeConfig.themeAnimations();
+        long now = Util.getMillis();
+        for (ThemeAnimation a : animations) {
+            float alpha = a.alpha(now, running);
+            Graphic picture = a.picture(now, running);
+            if (alpha <= 0f || hidden.test(picture)) {
+                continue;
+            }
+            RenderSystem.setShaderColor(1f, 1f, 1f, alpha);
+            quad(g, picture, boxX, boxY, boxWidth, clip, mirrored, mirrored != a.mirror());
+        }
+        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+    }
+
+    /** @param mirrored its place in the box; @param flipped the picture itself */
+    private static void quad(GuiGraphics g, Graphic graphic, int boxX, int boxY, int boxWidth, Clip clip, boolean mirrored, boolean flipped) {
         if (graphic == null) {
             return;
         }
@@ -143,9 +178,9 @@ public final class ThemeDraw {
         int x1 = boxX + left + c1;
         int y0 = boxY + graphic.y() + v0;
         int y1 = boxY + graphic.y() + v1;
-        // screen columns c0..c1 of the placed canvas; mirrored they show the canvas columns w - c1 .. w - c0 backwards
-        float uLeft = mirrored ? (float) (w - c0) / w : (float) c0 / w;
-        float uRight = mirrored ? (float) (w - c1) / w : (float) c1 / w;
+        // screen columns c0..c1 of the placed canvas; flipped they show the canvas columns w - c1 .. w - c0 backwards
+        float uLeft = flipped ? (float) (w - c0) / w : (float) c0 / w;
+        float uRight = flipped ? (float) (w - c1) / w : (float) c1 / w;
         float vTop = (float) v0 / h;
         float vBottom = (float) v1 / h;
         RenderSystem.setShaderTexture(0, ScaledTexture.texture(graphic));

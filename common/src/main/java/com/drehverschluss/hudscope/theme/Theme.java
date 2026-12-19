@@ -1,6 +1,7 @@
 package com.drehverschluss.hudscope.theme;
 
 import com.drehverschluss.hudscope.layout.HudPart;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.resources.ResourceLocation;
@@ -21,10 +22,12 @@ import net.minecraft.resources.ResourceLocation;
  * @param colors     colours of the look
  * @param layers     what lies in front of what ({@code "layers"}, see {@code HudLayers}): only the entries of this theme, never of its fallback
  * @param overhangFront graphics whose overhang is drawn in front of the skill frames ({@code "overhangFront"} of the theme each picture comes from)
+ * @param animations what moves on the canvases above ({@code "animations"}), from the same theme as their canvas, in drawing order
+ * @param rightAnimations what moves on {@code rightFrame}
  */
 public record Theme(ResourceLocation id, String name, String author, Map<ThemePart, Graphic> parts, Map<ThemePart, Graphic> overlays,
         Graphic rightFrame, Map<ThemePart, Graphic> rightOverlays, float grooveFrom, float grooveTo, ThemeColors colors, Map<HudPart, Integer> layers,
-        Set<ThemePart> overhangFront) {
+        Set<ThemePart> overhangFront, Map<ThemePart, List<ThemeAnimation>> animations, List<ThemeAnimation> rightAnimations) {
     /** Groove of the theme "Forge" (0.2.0): from 55 to 175 degrees. */
     public static final float FORGE_GROOVE_FROM = 55f;
     public static final float FORGE_GROOVE_TO = 175f;
@@ -35,6 +38,8 @@ public record Theme(ResourceLocation id, String name, String author, Map<ThemePa
         rightOverlays = Map.copyOf(rightOverlays);
         layers = Map.copyOf(layers);
         overhangFront = Set.copyOf(overhangFront);
+        animations = Map.copyOf(animations);
+        rightAnimations = List.copyOf(rightAnimations);
     }
 
     public Graphic part(ThemePart part) {
@@ -43,6 +48,11 @@ public record Theme(ResourceLocation id, String name, String author, Map<ThemePa
 
     public Graphic overlay(ThemePart part, boolean right) {
         return right && rightFrame != null ? rightOverlays.get(part) : overlays.get(part);
+    }
+
+    /** What moves on a canvas; for the right orb without a frame of its own the same as for the left one (then drawn mirrored with it). */
+    public List<ThemeAnimation> animations(ThemePart canvas, boolean right) {
+        return right && rightFrame != null ? rightAnimations : animations.getOrDefault(canvas, List.of());
     }
 
     /** What this graphic has beyond its place is drawn in front of the skill frames instead of right after the belt. */

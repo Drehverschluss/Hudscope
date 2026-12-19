@@ -5,6 +5,8 @@ import com.drehverschluss.hudscope.config.HudscopeConfig;
 import com.drehverschluss.hudscope.config.OrbEffects;
 import com.drehverschluss.hudscope.hud.Layout;
 import com.drehverschluss.hudscope.hud.ThemeDraw;
+import com.drehverschluss.hudscope.layout.HudLayers;
+import com.drehverschluss.hudscope.layout.HudPart;
 import com.drehverschluss.hudscope.platform.ClientServices;
 import com.drehverschluss.hudscope.state.HudState;
 import com.drehverschluss.hudscope.theme.Graphic;
@@ -52,6 +54,8 @@ public final class OrbRenderer {
     /** The frame graphic: 81 x 81, centre = pixel 40. */
     static final int FRAME_SIZE = 81;
     static final int FRAME_CENTER = 40;
+    /** The glass is every pixel whose middle is closer than 27.5 to the middle of the orb (squared; a soft frame fills more). */
+    static final float GLASS_PIXELS = 756.25f;
 
     /**
      * The groove is filled between the angles of the theme (0 = bottom, 180 = top; "Forge" 55 to 175 degrees). It is drawn one degree
@@ -158,6 +162,23 @@ public final class OrbRenderer {
         previewNow = previewStrength(s.preview(), dt);
         leftShown = leftView(s, now, dt, time, seconds, trail);
         rightShown = rightView(s, now, dt, time, seconds, trail);
+    }
+
+    /**
+     * A rectangle on the belt lies completely in the glass of an orb that is drawn in front of the belt. Every pixel of the glass is opaque (liquid,
+     * empty glass, ice, soot; shader and fallback alike), so nothing of the rectangle can be seen. Not for the ring and the groove, which may have
+     * gaps.
+     */
+    public static boolean hides(Layout l, int x, int y, int width, int height) {
+        return !l.creative() && (inGlass(x - l.leftOrbX(), y - l.leftOrbY(), width, height) && HudLayers.inFront(HudPart.LEFT_ORB, HudPart.BELT)
+                || inGlass(x - l.rightOrbX(), y - l.rightOrbY(), width, height) && HudLayers.inFront(HudPart.RIGHT_ORB, HudPart.BELT));
+    }
+
+    /** All pixels from {@code dx, dy} (from the middle pixel of the orb) on belong to the glass: then those in its corners do. */
+    private static boolean inGlass(int dx, int dy, int width, int height) {
+        int x = Math.max(Math.abs(dx), Math.abs(dx + width - 1));
+        int y = Math.max(Math.abs(dy), Math.abs(dy + height - 1));
+        return x * x + y * y < GLASS_PIXELS;
     }
 
     /** Draws the left orb, the right one or both in one pass, without the numbers ({@link #update} first). */
@@ -639,8 +660,8 @@ public final class OrbRenderer {
     }
 
     /**
-     * The frame graphic of the theme over the orbs; the right one is the left one mirrored (u swapped), or a file of its own. Then the
-     * temperature overlays on each frame (under the numbers and the steam): soot, glow, lava, frost, icicles. Without decorations only the
+     * The frame graphic of the theme over the orbs with what moves on it; the right one is the left one mirrored (u swapped), or a file of its
+     * own. Then the temperature overlays on each frame (under the numbers and the steam): soot, glow, lava, frost, icicles. Without decorations only the
      * 81 x 81 box of each frame is drawn.
      */
     private static void frames(GuiGraphics g, Layout l, boolean drawLeft, boolean drawRight) {
@@ -659,9 +680,11 @@ public final class OrbRenderer {
         RenderSystem.defaultBlendFunc();
         if (drawLeft) {
             ThemeDraw.canvas(g, frame, left, leftY, clip, 0, frame.height());
+            ThemeDraw.animations(g, theme.animations(ThemePart.ORB_FRAME, false), left, leftY, FRAME_SIZE, clip, false, p -> false);
         }
         if (drawRight) {
             ThemeDraw.quad(g, mirror ? frame : theme.rightFrame(), right, rightY, FRAME_SIZE, clip, mirror);
+            ThemeDraw.animations(g, theme.animations(ThemePart.ORB_FRAME, true), right, rightY, FRAME_SIZE, clip, mirror, p -> false);
         }
         if (drawLeft) {
             overlays(g, theme, left, leftY, false, false, leftFrame, clip);

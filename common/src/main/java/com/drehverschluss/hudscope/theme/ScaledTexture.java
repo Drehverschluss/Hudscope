@@ -25,7 +25,8 @@ import net.minecraft.server.packs.resources.ResourceManager;
  * {@code hudscope:scaled/<load>/<namespace>/<path>}; every resource reload releases them and starts a new {@code <load>}. Pictures of
  * scale 1 are never touched: they are the PNG itself, filtered NEAREST as before. One exception: a picture that is not the one of the
  * highest resource pack (a replaced graphic of "Forge" failed its check) cannot be bound by its path, so it gets a texture here too, at
- * scale 1 also NEAREST and without mipmaps.
+ * scale 1 also NEAREST and without mipmaps. The other: a strip of pictures ({@link ThemeAnimation}) is cut into one texture per picture at
+ * every scale, so neighbouring pictures never run into each other in the mipmaps.
  */
 public final class ScaledTexture extends AbstractTexture {
     /** Mip levels beyond the one where one texel is one GUI pixel: for the smaller HUD stage and GUI scale 1. */
@@ -39,11 +40,14 @@ public final class ScaledTexture extends AbstractTexture {
     private final ResourceLocation source;
     private final int scale;
     private final String pack;
+    /** The picture of a strip; null: the whole PNG. */
+    private final Graphic.Slice slice;
 
-    private ScaledTexture(ResourceLocation source, int scale, String pack) {
-        this.source = source;
-        this.scale = scale;
-        this.pack = pack;
+    private ScaledTexture(Graphic graphic) {
+        this.source = graphic.source();
+        this.scale = graphic.scale();
+        this.pack = graphic.pack();
+        this.slice = graphic.slice();
     }
 
     /** Where the texture of a scaled picture (or of one from a lower resource pack) is registered in this load. */
@@ -51,10 +55,15 @@ public final class ScaledTexture extends AbstractTexture {
         return ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "scaled/" + load + "/" + source.getNamespace() + "/" + source.getPath());
     }
 
+    /** The same for one picture of a strip. */
+    static ResourceLocation location(ResourceLocation source, Graphic.Slice slice) {
+        return location(source).withSuffix("/" + slice.index() + "-" + slice.count());
+    }
+
     /** What to bind for a graphic: the PNG for scale 1, else its texture here, made at its first use. Render thread. */
     public static ResourceLocation texture(Graphic graphic) {
         if (graphic.texture() != graphic.source() && REGISTERED.add(graphic.texture())) {
-            Minecraft.getInstance().getTextureManager().register(graphic.texture(), new ScaledTexture(graphic.source(), graphic.scale(), graphic.pack()));
+            Minecraft.getInstance().getTextureManager().register(graphic.texture(), new ScaledTexture(graphic));
         }
         return graphic.texture();
     }
@@ -99,11 +108,12 @@ public final class ScaledTexture extends AbstractTexture {
         int height;
         try (InputStream in = resource.open(); NativeImage image = NativeImage.read(in)) {
             width = image.getWidth();
-            height = image.getHeight();
+            height = slice == null ? image.getHeight() : image.getHeight() / slice.count();
+            int top = slice == null ? 0 : slice.index() * height;
             int[] argb = new int[width * height];
             for (int y = 0; y < height; y++) {
                 for (int x = 0; x < width; x++) {
-                    int abgr = image.getPixelRGBA(x, y);
+                    int abgr = image.getPixelRGBA(x, top + y);
                     argb[y * width + x] = abgr & 0xFF00FF00 | (abgr & 0xFF) << 16 | abgr >> 16 & 0xFF;
                 }
             }

@@ -10,6 +10,7 @@ import com.drehverschluss.hudscope.hud.PartTint;
 import com.drehverschluss.hudscope.hud.PixelFont;
 import com.drehverschluss.hudscope.hud.Texts;
 import com.drehverschluss.hudscope.hud.ThemeDraw;
+import com.drehverschluss.hudscope.hud.orb.OrbRenderer;
 import com.drehverschluss.hudscope.layout.HudPart;
 import com.drehverschluss.hudscope.state.HudState;
 import com.drehverschluss.hudscope.theme.Graphic;
@@ -44,11 +45,14 @@ public final class BeltRenderer {
 
     // ------------------------------------------------------------------------------------------------ belt
 
-    /** Belt graphic, what the other graphics have beyond their places, divider or fill of the XP groove, skills, selection frame. */
+    /** Belt graphic with what moves on it, what the other graphics have beyond their places, divider or fill of the XP groove, skills, selection frame. */
     public static void belt(GuiGraphics g, Layout l, HudState s, float partialTick) {
         blend();
-        Graphic belt = ThemeManager.part(l.skillRow() ? ThemePart.BELT : ThemePart.BELT_FLAT);
+        ThemePart canvas = l.skillRow() ? ThemePart.BELT : ThemePart.BELT_FLAT;
+        Graphic belt = ThemeManager.part(canvas);
         ThemeDraw.canvas(g, belt, l.beltLeft(), l.beltTop(), l.beltClip(), 0, belt != null ? belt.height() : 0);
+        ThemeDraw.animations(g, ThemeManager.active().animations(canvas, false), l.beltLeft(), l.beltTop(), Layout.BELT_WIDTH, l.beltClip(), false,
+                p -> OrbRenderer.hides(l, l.beltLeft() + p.x(), l.beltTop() + p.y(), p.width(), p.height()));
         overhangs(g, l, s);
         if (XpRenderer.inMedallion() && !s.vehicle().jumpShown()) {
             XpRenderer.divider(g, l);

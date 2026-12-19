@@ -27,10 +27,11 @@ import net.minecraft.resources.ResourceLocation;
  * @param soft      orb frames: {@link #SOFT_GLASS}, {@link #SOFT_GROOVE} where the frame hides a fill that reaches a little under it
  *                  (checked when loading); 0 for every other graphic
  * @param sprite    not null: no PNG of the theme but a sprite of the GUI atlas (then {@code texture} and {@code source} are its id)
+ * @param slice     not null: only one picture of a strip ({@link ThemeAnimation}), with a texture of its own
  */
 public record Graphic(ResourceLocation texture, int width, int height, int x, int y, int boxWidth, int boxHeight, ResourceLocation theme,
         Edges edges, int[] pixels, ResourceLocation source, int scale, String pack, int soft,
-        Sprite sprite) {
+        Sprite sprite, Slice slice) {
     /**
      * The orb frame is opaque all around the glass from the edge of the liquid's GUI pixels on: the liquid may reach under it, so the
      * frame draws the visible edge of the glass at its own resolution.
@@ -49,6 +50,9 @@ public record Graphic(ResourceLocation texture, int width, int height, int x, in
      */
     public record Sprite(ResourceLocation id, int tint) {}
 
+    /** One picture of a PNG that holds {@code count} of them one below the other. */
+    public record Slice(int index, int count) {}
+
     /**
      * A graphic that shows a sprite of the GUI atlas.
      *
@@ -57,7 +61,12 @@ public record Graphic(ResourceLocation texture, int width, int height, int x, in
      */
     static Graphic ofSprite(ResourceLocation sprite, int tint, int width, int height, int x, int y, ThemePart part, ResourceLocation theme, String pack) {
         Edges edges = new Edges(Math.max(0, -y), Math.max(0, y + height - part.height()), Math.max(0, -x), Math.max(0, x + width - part.width()));
-        return new Graphic(sprite, width, height, x, y, part.width(), part.height(), theme, edges, null, sprite, 1, pack, 0, new Sprite(sprite, tint));
+        return new Graphic(sprite, width, height, x, y, part.width(), part.height(), theme, edges, null, sprite, 1, pack, 0, new Sprite(sprite, tint), null);
+    }
+
+    /** The same graphic that reaches at least this far beyond its place (with what moves on it). */
+    Graphic reaching(Edges other) {
+        return new Graphic(texture, width, height, x, y, boxWidth, boxHeight, theme, edges.max(other), pixels, source, scale, pack, soft, sprite, slice);
     }
 
     public boolean softGlass() {
@@ -78,6 +87,10 @@ public record Graphic(ResourceLocation texture, int width, int height, int x, in
      */
     public record Edges(int up, int down, int left, int right) {
         public static final Edges NONE = new Edges(0, 0, 0, 0);
+
+        Edges mirrored() {
+            return new Edges(up, down, right, left);
+        }
 
         /** The larger reach on each side. */
         public Edges max(Edges other) {

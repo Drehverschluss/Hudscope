@@ -54,6 +54,8 @@ public final class HudscopeConfig {
     public static final ConfigKey.Bool THEME_DECORATIONS = new ConfigKey.Bool(THEME_SECTION, "decorations", true,
             "true: the decorations of a theme around the belt and the orbs (battlements, lanterns) are drawn; the item name, the effects and the",
             "chat move up where a crown needs it. false: everything outside the belt (332 x 67) and the orb frames (81 x 81) is cut off.");
+    public static final ConfigKey.Bool THEME_ANIMATIONS = new ConfigKey.Bool(THEME_SECTION, "animations", true,
+            "true: moving decorations of a theme move (steam, flickering lanterns), if it has any. false: they stand still.");
 
     public static final String LAYOUT_SECTION = "layout";
     public static final ConfigKey.PlacementKey LAYOUT_BELT = new ConfigKey.PlacementKey(LAYOUT_SECTION, HudPart.BELT.key(), false,
@@ -187,7 +189,7 @@ public final class HudscopeConfig {
                     new ConfigSpec.Section(CHAT_SECTION, "The chat."),
                     new ConfigSpec.Section(LAYERS_SECTION, "HUD layers of other mods.")),
             List.of(ENABLED, SHOW_NUMBERS, LOW_HEALTH_PULSE, DAMAGE_TRAIL, SLOSH, TOUGHNESS_FULL, THEME_DEFAULT, THEME_BY_DIMENSION, THEME_DIMENSIONS,
-                    THEME_DECORATIONS, LAYOUT_BELT, LAYOUT_LEFT_ORB, LAYOUT_RIGHT_ORB, LAYOUT_SHIELD, LAYOUT_MEDALLION,
+                    THEME_DECORATIONS, THEME_ANIMATIONS, LAYOUT_BELT, LAYOUT_LEFT_ORB, LAYOUT_RIGHT_ORB, LAYOUT_SHIELD, LAYOUT_MEDALLION,
                     LAYOUT_ROLL_CHARGES, LAYOUT_CAST_BAR, LAYOUT_ARTIFACTS, LAYOUT_CLASS_RESOURCES, LAYOUT_TEMPERATURE, LAYOUT_GOOD_EFFECTS, LAYOUT_BAD_EFFECTS, XP_STYLE, XP_MEDALLION, XP_DIVIDER,
                     SHOW_KEYS, SHOW_COOLDOWN_NUMBERS,
                     GOOD_EFFECTS_POSITION, BAD_EFFECTS_POSITION, EFFECT_FRAME, EFFECT_TIME, MAX_EFFECT_ROWS, NEUTRAL_EFFECTS_SIDE, SHOW_HIDDEN_EFFECTS,
@@ -242,6 +244,10 @@ public final class HudscopeConfig {
 
     public static boolean themeDecorations() {
         return values.get(THEME_DECORATIONS);
+    }
+
+    public static boolean themeAnimations() {
+        return values.get(THEME_ANIMATIONS);
     }
 
     public static XpStyle xpStyle() {
