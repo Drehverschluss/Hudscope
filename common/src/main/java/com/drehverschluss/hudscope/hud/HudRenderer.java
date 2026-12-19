@@ -68,11 +68,13 @@ public final class HudRenderer {
             OrbRenderer.render(g, mc.font, l, s);
             BeltRenderer.badges(g, mc.font, l, s);
         }
+        boolean tint = PartTint.begin(g, HudPart.ROLL_CHARGES);
         RollRenderer.render(g, l, s.roll());
+        PartTint.end(g, tint);
         Player camera = mc.getCameraEntity() instanceof Player p ? p : mc.player;
         BeltRenderer.items(g, mc.font, l, s, camera, partialTick);
         BeltRenderer.attackIndicator(g, l);
-        boolean tint = PartTint.begin(g, HudPart.ARTIFACTS);
+        tint = PartTint.begin(g, HudPart.ARTIFACTS);
         BeltRenderer.artifacts(g, l, s.artifacts(), camera, partialTick);
         PartTint.end(g, tint);
         tint = PartTint.begin(g, HudPart.TEMPERATURE);

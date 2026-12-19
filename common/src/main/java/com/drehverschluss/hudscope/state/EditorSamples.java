@@ -3,6 +3,7 @@ package com.drehverschluss.hudscope.state;
 import com.drehverschluss.hudscope.Constants;
 import com.drehverschluss.hudscope.compat.ArtifactSource;
 import com.drehverschluss.hudscope.compat.HudSources;
+import com.drehverschluss.hudscope.compat.RollSource;
 import com.drehverschluss.hudscope.compat.SkillSource;
 import com.drehverschluss.hudscope.compat.TemperatureSource;
 import com.drehverschluss.hudscope.layout.HudPart;
@@ -20,7 +21,7 @@ import net.minecraft.world.item.Items;
 
 /**
  * Example data for the layout editor, so every part of the HUD can be seen and placed: the cast bar half full, two artifacts, one class
- * resource, the temperature readout (only with a temperature mod) and the example effects of the config screen ({@link SampleEffects}).
+ * resource, two of four roll charges (only with Combat Roll), the temperature readout (only with a temperature mod) and the example effects of the config screen ({@link SampleEffects}).
  * Like the example effects they are only drawn; the player and the server never get them. The skill row, the orbs and everything in the
  * belt show the player's own values.
  */
@@ -33,6 +34,11 @@ public final class EditorSamples {
     /** The example class resource: 3 of 5 stacks, as Arcane Charge or Rage would show them. */
     private static final int STACKS = 3;
     private static final int MAX_STACKS = 5;
+    /** The example roll charges: two of four ready, the third one recharging. */
+    private static final int ROLLS_READY = 2;
+    private static final int ROLLS_MAX = 4;
+    private static final int ROLL_ELAPSED = 12;
+    private static final int ROLL_TOTAL = 20;
     /** Artifacts of the mod Artifacts if it is there, else vanilla items in their place. */
     private static final String[] ARTIFACTS = {"artifacts:panic_necklace", "artifacts:chorus_totem"};
     private static final Item[] STAND_INS = {Items.TOTEM_OF_UNDYING, Items.ENDER_PEARL};
@@ -56,12 +62,13 @@ public final class EditorSamples {
 
     /**
      * What a part needs that is missing, for the layout editor (it draws the part grey with this hint); null: nothing is missing. The cast
-     * bar needs Spell Engine, the artifacts the mod Artifacts, the temperature readout Cold Sweat, the class resources a mod with an effect
+     * bar needs Spell Engine, the roll charges Combat Roll, the artifacts the mod Artifacts, the temperature readout Cold Sweat, the class resources a mod with an effect
      * of {@code class_resources.json}.
      */
     public static Component missing(HudPart part) {
         return switch (part) {
             case CAST_BAR -> HudSources.skills() == SkillSource.NONE ? needs("Spell Engine") : null;
+            case ROLL_CHARGES -> HudSources.roll() == RollSource.NONE ? needs("Combat Roll") : null;
             case ARTIFACTS -> HudSources.artifacts() == ArtifactSource.NONE ? needs("Artifacts") : null;
             case TEMPERATURE -> HudSources.temperature() == TemperatureSource.NONE ? needs("Cold Sweat") : null;
             case CLASS_RESOURCES -> ClassResources.effects().isEmpty() ? Component.translatable("hudscope.editor.needs_class_mod") : null;
@@ -88,7 +95,7 @@ public final class EditorSamples {
                 s.armor(), s.toughness(),
                 s.xpProgress(), s.xpLevel(), s.xpShown(),
                 s.hotbar(), s.selected(), s.offhand(),
-                s.vehicle(), s.mana(), s.stamina(), s.roll(), skills, s.preview(), resources(s), s.effects(), artifacts(), temperature(s));
+                s.vehicle(), s.mana(), s.stamina(), HudSources.roll().example(ROLLS_READY, ROLLS_MAX, ROLL_ELAPSED, ROLL_TOTAL), skills, s.preview(), resources(s), s.effects(), artifacts(), temperature(s));
     }
 
     /** The player's class resources; without any, the first one the game knows, else a vanilla effect in its place. */

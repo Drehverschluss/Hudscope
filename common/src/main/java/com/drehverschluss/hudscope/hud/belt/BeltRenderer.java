@@ -283,8 +283,8 @@ public final class BeltRenderer {
     // ------------------------------------------------------------------------------------------------ attack indicator
 
     /**
-     * The vanilla attack indicator of the hotbar (option "Attack Indicator: Hotbar"), while the attack recharges. With Combat Roll
-     * always above the belt, so it does not jump when the charges come and go.
+     * The vanilla attack indicator of the hotbar (option "Attack Indicator: Hotbar"), while the attack recharges. Above
+     * the belt where the place of the roll charges is in its way, whether or not there are any, so it does not jump.
      */
     public static void attackIndicator(GuiGraphics g, Layout l) {
         boolean rolls = hasRolls();

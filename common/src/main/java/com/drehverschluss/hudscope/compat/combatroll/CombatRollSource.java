@@ -22,7 +22,7 @@ public final class CombatRollSource implements RollSource {
 
     private static final String WIDGET_LISTENER = "net.combat_roll.neoforge.client.ClientEventsNeoForge";
 
-    private final ModLink link = new ModLink("Combat Roll", "no roll charges in the belt, Combat Roll shows its own widget");
+    private final ModLink link = new ModLink("Combat Roll", "no roll charges, Combat Roll shows its own widget");
     private RollSource roll;
 
     /** Only call this if Combat Roll is installed. */
@@ -45,6 +45,11 @@ public final class CombatRollSource implements RollSource {
     @Override
     public HudState.Roll read(Player player) {
         return link.get(() -> roll.read(player), HudState.Roll.ABSENT);
+    }
+
+    @Override
+    public HudState.Roll example(int ready, int max, int elapsed, int total) {
+        return link.get(() -> roll.example(ready, max, elapsed, total), HudState.Roll.ABSENT);
     }
 
     /** Classes, methods and fields of Combat Roll, looked up once. */
@@ -106,12 +111,26 @@ public final class CombatRollSource implements RollSource {
                 if (count <= 0 || player.isCreative() && !showInCreative.getBoolean(options) || ready >= count && !showWhenFull.getBoolean(options)) {
                     return HudState.Roll.ABSENT;
                 }
-                return new HudState.Roll(true, ready, count, (int) elapsed.invoke(info), (int) total.invoke(info),
-                        arrowColor.getInt(options) & 0xFFFFFF, Math.clamp(backgroundOpacity.getInt(options) / 100f, 0f, 1f), flash.getBoolean(options),
-                        showKey.getBoolean(options) ? key((KeyMapping) rollKey.get(null)) : null);
+                return roll(options, ready, count, (int) elapsed.invoke(info), (int) total.invoke(info));
             } catch (ReflectiveOperationException e) {
                 throw new IllegalStateException(e);
             }
+        }
+
+        @Override
+        public HudState.Roll example(int ready, int count, int ticks, int length) {
+            try {
+                return roll(config.get(null), ready, count, ticks, length);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+
+        /** These charges with the look of Combat Roll's config. */
+        private HudState.Roll roll(Object options, int ready, int count, int ticks, int length) throws IllegalAccessException {
+            return new HudState.Roll(true, ready, count, ticks, length, arrowColor.getInt(options) & 0xFFFFFF,
+                    Math.clamp(backgroundOpacity.getInt(options) / 100f, 0f, 1f), flash.getBoolean(options),
+                    showKey.getBoolean(options) ? key((KeyMapping) rollKey.get(null)) : null);
         }
     }
 }

@@ -21,6 +21,11 @@ import net.minecraft.util.Mth;
 public record HudLayout(int width, int height, boolean skillRow, Map<HudPart, Rect> places, Map<HudPart, Rect> defaults) {
     /** A place: left, top, width, height. */
     public record Rect(int x, int y, int w, int h) {
+        /** Both have at least one pixel in common. */
+        public boolean overlaps(Rect other) {
+            return x < other.right() && other.x < right() && y < other.bottom() && other.y < bottom();
+        }
+
         public int right() {
             return x + w;
         }
@@ -39,15 +44,16 @@ public record HudLayout(int width, int height, boolean skillRow, Map<HudPart, Re
 
     /** The default layout without the shifts for the decorations of the cast bar (tests, the editor's first look). */
     public static HudLayout of(int width, int height, boolean skillRow) {
-        return of(width, height, skillRow, 0, 0);
+        return of(width, height, skillRow, false, 0, 0);
     }
 
     /**
+     * @param creative   creative layout: no medallion, so the roll charges stay in the flat belt
      * @param shiftLeft  how far the artifacts (and with them the temperature readout) move left for the frame of the cast bar, while they
      *                   are attached to it ({@code Layout.artifactShift})
      * @param shiftRight the same for the class resources, to the right
      */
-    public static HudLayout of(int width, int height, boolean skillRow, int shiftLeft, int shiftRight) {
+    public static HudLayout of(int width, int height, boolean skillRow, boolean creative, int shiftLeft, int shiftRight) {
         Map<HudPart, Rect> places = new EnumMap<>(HudPart.class);
         Map<HudPart, Rect> defaults = new EnumMap<>(HudPart.class);
         for (HudPart part : HudPart.values()) {
@@ -57,7 +63,7 @@ public record HudLayout(int width, int height, boolean skillRow, Map<HudPart, Re
             Placement p = placement(part);
             int w = part.width(p.attached());
             int h = part.height(skillRow);
-            Rect standard = standard(part, places, width, height, skillRow, w, h, shiftLeft, shiftRight);
+            Rect standard = standard(part, places, width, height, skillRow, creative, w, h, shiftLeft, shiftRight);
             Rect place = p.attached() ? standard.moved(p.x(), p.y())
                     : new Rect(p.anchor().resolveX(width, w, p.x()), p.anchor().resolveY(height, h, p.y()), w, h);
             defaults.put(part, standard);
@@ -71,11 +77,12 @@ public record HudLayout(int width, int height, boolean skillRow, Map<HudPart, Re
      * layout could be changed):
      * <ul>
      *     <li>the artifacts and the class resources move outwards for the decorations of the frame of the cast bar;</li>
-     *     <li>the temperature readout stands above the shield with the flat belt (the shield rises above it there), without that shift.</li>
+     *     <li>the temperature readout stands above the shield with the flat belt (the shield rises above it there), without that shift;</li>
+     *     <li>the roll charges stand above the flat belt while the medallion is in its right column (not in creative).</li>
      * </ul>
      */
-    private static Rect standard(HudPart part, Map<HudPart, Rect> places, int width, int height, boolean skillRow, int w, int h, int shiftLeft,
-            int shiftRight) {
+    private static Rect standard(HudPart part, Map<HudPart, Rect> places, int width, int height, boolean skillRow, boolean creative, int w, int h,
+            int shiftLeft, int shiftRight) {
         if (part == HudPart.TEMPERATURE && !skillRow && inBeltGroup(part)) {
             Rect belt = places.get(HudPart.BELT);
             return new Rect(belt.x() + Layout.BELT_WIDTH / 2 + Layout.TEMPERATURE_RIGHT - w, belt.bottom() - Layout.TEMPERATURE_BOTTOM_UP_FLAT - h,
@@ -84,6 +91,9 @@ public record HudLayout(int width, int height, boolean skillRow, Map<HudPart, Re
         Rect r = attached(part, places.get(part.parent()), width, height, w, h, 0, 0);
         if (part == HudPart.ARTIFACTS) {
             return r.moved(-shiftLeft, 0);
+        }
+        if (part == HudPart.ROLL_CHARGES && !skillRow && !creative) {
+            return r.moved(0, Layout.ROLLS_UP - Layout.ROLLS_UP_FLAT);
         }
         return part == HudPart.CLASS_RESOURCES ? r.moved(shiftRight, 0) : r;
     }

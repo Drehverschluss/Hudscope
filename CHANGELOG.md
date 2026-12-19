@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0 (unreleased)
+
+- The roll charges of Combat Roll are now a part of their own in the layout editor ("Roll Charges"): move them within the belt, detach them and put them anywhere on the screen, for example below the crosshair, or hide them. Detached, the key for rolling always stands above the arrows, also with the flat belt. The default layout looks the same as before. The item name and the action bar stay where they are and only move above the roll charges if they would lie on them. The attack indicator (video setting *Hotbar*) only leaves the belt while the roll charges cover its place; if you move them away or hide them, it stands in the right column of the belt again, as without Combat Roll. With the flat belt, the class resources use the free room up to the end of the belt once the roll charges are moved or hidden. Without Combat Roll the editor shows the frame of the part with the hint "needs Combat Roll".
+
 ## 0.4.1 – Forge in HD, smooth edges and Vanilla themes (2026-12-18)
 
 - Two new themes in the look of the normal Minecraft interface, for everyone who does not want a fantasy look: Vanilla (`hudscope:vanilla`) with smooth rings around the orbs and Vanilla (Riveted) (`hudscope:vanilla_riveted`) with four rivets on each ring. Light stone, slots like in the inventory, and only a narrow strip behind the slots instead of a belt across the whole HUD. Orb frames and level medallion are drawn at 4 times the resolution, the straight parts are pixel art, and both themes have their own Cold Sweat frost, soot and lava. Choose them in the config screen, section Theme.

@@ -1,5 +1,7 @@
 package com.drehverschluss.hudscope.hud;
 
+import com.drehverschluss.hudscope.compat.HudSources;
+import com.drehverschluss.hudscope.compat.RollSource;
 import com.drehverschluss.hudscope.layout.HudLayout;
 import com.drehverschluss.hudscope.layout.HudPart;
 import com.drehverschluss.hudscope.theme.Graphic;
@@ -11,8 +13,8 @@ import net.minecraft.util.Mth;
  * All measures of the HUD (layout variant A, measurement list {@code Hudscope-Grafik-Massliste.md}, belt 67 px high since
  * phase 7.6) in HUD pixels (= GUI pixels unless {@link HudScale} draws the HUD smaller), in one place. Reference
  * point: {@code cx} = middle of the belt, {@code h} = its bottom edge; "up" values count from there. In the default layout
- * that is the middle of the screen and its bottom edge. Since phase 21 the belt, the orbs, the shield and the medallion are
- * placed by the anchor tree of {@link HudLayout} (the player may move them); everything in the belt moves with it. A new
+ * that is the middle of the screen and its bottom edge. Since phase 21 the belt, the orbs, the shield, the medallion and (since
+ * phase 30) the roll charges are placed by the anchor tree of {@link HudLayout} (the player may move them); everything in the belt moves with it. A new
  * {@code Layout} is made every frame, so window size, GUI scale and config changes apply at once.
  * <p>
  * The HUD is 470 wide (cx - 235 to cx + 234). Everything below the skill row is in the same place with and without it.
@@ -124,23 +126,28 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
     public static final int MEDALLION_FILL_ROWS = 16;
     public static final int MEDALLION_FILL_END = 21;
 
-    // ---- combat roll charges (Combat Roll's arrows, 15 x 15): nested into each other in the right column below the medallion,
-    // at most 4 (39 px, up to cx + 154). Flat belt: the medallion is there, so they sit in the same column above the belt.
-    public static final int ROLL_X = 115;
-    public static final int ROLL_UP = 24;
+    // ---- combat roll charges: a place of 40 x 26 in the right column below the medallion, with the key for rolling (Combat Roll's key
+    // cap, 12 high) at the top and Combat Roll's arrows (15 x 15, nested into each other, at most 4) below it. Flat belt: the medallion
+    // is there, so the place is in the same column above the belt, and the key (while attached) left of the arrows.
     public static final int ROLL_SIZE = 15;
-    public static final int ROLL_UP_FLAT = BELT_HEIGHT_FLAT + 1 + ROLL_SIZE;
     public static final int ROLL_ARROW_SIZE = 13;
     public static final int ROLL_PITCH = 8;
     public static final int ROLLS = 4;
-    /** The key for rolling (Combat Roll's key cap, 12 high): above the arrows, with the flat belt to their left. */
     public static final int ROLL_KEY_HEIGHT = 12;
-    private static final int ROLL_KEY_MIN_X = 114;
+    /** The first arrow in the place; the key overlaps the arrows by one pixel. */
+    private static final int ROLL_ARROWS_X = 1;
+    private static final int ROLL_ARROWS_Y = ROLL_KEY_HEIGHT - 1;
+    public static final int ROLLS_WIDTH = ROLL_ARROWS_X + ROLL_SIZE + (ROLLS - 1) * ROLL_PITCH;
+    public static final int ROLLS_HEIGHT = ROLL_ARROWS_Y + ROLL_SIZE;
     /** Right edge of the charges and of the class resources. */
     public static final int RIGHT_COLUMN_END = 154;
+    public static final int ROLLS_X = RIGHT_COLUMN_END - ROLLS_WIDTH;
+    public static final int ROLLS_UP = 35;
+    /** Flat belt: the arrows end one pixel above it. */
+    public static final int ROLLS_UP_FLAT = BELT_HEIGHT_FLAT + 1 + ROLLS_HEIGHT;
 
     // ---- attack indicator (vanilla sprites 18 x 18): in the right column, level with the hotbar slots. If the medallion (flat
-    // belt) or the roll charges are there: left of the cast bar, between the belt and the item name (third place of the artifacts).
+    // belt) or the place of the roll charges is there: left of the cast bar, between the belt and the item name (third place of the artifacts).
     public static final int ATTACK_X = 128;
     public static final int ATTACK_UP = 26;
     public static final int ATTACK_SIZE = 18;
@@ -236,11 +243,12 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
     /** Distance of the lines above the action bar (messages of Spell Engine, name of the target). */
     public static final int RAISED_TEXT_PITCH = 12;
     private static final int TEXT_HEIGHT = 8;
+    private static final int TEXT_SHADOW = 1;
 
     /** @param width screen width in HUD pixels; @param height its height */
     public static Layout of(int width, int height, boolean skillRow, boolean creative) {
         Graphic.Edges castbar = ThemeManager.edges(ThemePart.CASTBAR);
-        HudLayout parts = HudLayout.of(width, height, skillRow, sideShift(castbar.left()), sideShift(castbar.right()));
+        HudLayout parts = HudLayout.of(width, height, skillRow, creative, sideShift(castbar.left()), sideShift(castbar.right()));
         HudLayout.Rect belt = parts.place(HudPart.BELT);
         return new Layout(belt.x() + BELT_WIDTH / 2, belt.bottom(), skillRow, creative, ThemeManager.beltEdges(skillRow), ThemeManager.orbEdges(),
                 crown(parts, skillRow, creative), castbar, parts);
@@ -449,26 +457,41 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
         return HudLayout.inBeltGroup(HudPart.MEDALLION);
     }
 
+    /** The roll charges are drawn (not hidden; hidden ones faded in the layout editor). */
+    public boolean rollsShown() {
+        return HudLayout.drawn(HudPart.ROLL_CHARGES);
+    }
+
     /** Background of the arrow at place {@code i} (0-3). */
     public int rollX(int i) {
-        return cx + ROLL_X + i * ROLL_PITCH;
+        return rolls().x() + ROLL_ARROWS_X + i * ROLL_PITCH;
     }
 
     public int rollY() {
-        return h - (medallionBelow() ? ROLL_UP_FLAT : ROLL_UP);
+        return rolls().y() + ROLL_ARROWS_Y;
+    }
+
+    /** Right edge of the place of the charges (of four arrows). */
+    public int rollsRight() {
+        return rolls().right();
+    }
+
+    /** The key for rolling is left of the arrows: above the flat belt, while the charges are attached to it. Else it is above them. */
+    private boolean rollKeyBeside() {
+        return medallionBelow() && HudLayout.inBeltGroup(HudPart.ROLL_CHARGES);
     }
 
     /** Left edge of the key for rolling, {@code width} px wide, for this many arrows. */
     public int rollKeyX(int width, int arrows) {
-        if (medallionBelow()) {
-            return cx + ROLL_X - width;
+        if (rollKeyBeside()) {
+            return rollX(0) - width;
         }
-        int middle = ROLL_X + (ROLL_SIZE + (arrows - 1) * ROLL_PITCH) / 2;
-        return cx + Math.max(ROLL_KEY_MIN_X, middle - width / 2);
+        int middle = rollX(0) + (ROLL_SIZE + (arrows - 1) * ROLL_PITCH) / 2;
+        return Math.max(rolls().x(), middle - width / 2);
     }
 
     public int rollKeyY() {
-        return medallionBelow() ? rollY() + (ROLL_SIZE - ROLL_KEY_HEIGHT) / 2 : rollY() + 1 - ROLL_KEY_HEIGHT;
+        return rollKeyBeside() ? rollY() + (ROLL_SIZE - ROLL_KEY_HEIGHT) / 2 : rolls().y();
     }
 
     /** The flat belt with the medallion in its right column (there is none in creative). */
@@ -476,9 +499,15 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
         return !skillRow && !creative;
     }
 
-    /** The attack indicator has to leave the right column of the belt. @param rolls the belt shows roll charges */
+    /**
+     * The attack indicator has to leave the right column of the belt: for the medallion of the flat belt, or for the roll charges if their
+     * place covers its own there. That depends on the layout, not on the charges the player has right now, so it does not jump.
+     *
+     * @param rolls there can be roll charges (Combat Roll is installed)
+     */
     private boolean attackAbove(boolean rolls) {
-        return rolls || medallionBelow();
+        return medallionBelow() || rolls && HudLayout.shown(HudPart.ROLL_CHARGES)
+                && rolls().overlaps(new HudLayout.Rect(cx + ATTACK_X, h - ATTACK_UP, ATTACK_SIZE, ATTACK_SIZE));
     }
 
     /** In the right column of the belt; if it has to leave it, on the third place of the artifacts, wherever they are. */
@@ -498,7 +527,7 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
         return artifacts().y();
     }
 
-    /** Places for artifacts. @param attackIndicator the attack indicator of the hotbar is in use; @param rolls the belt shows roll charges */
+    /** Places for artifacts. @param attackIndicator the attack indicator of the hotbar is in use; @param rolls Combat Roll is installed */
     public int artifactPlaces(boolean attackIndicator, boolean rolls) {
         return attackIndicator && attackAbove(rolls) ? ARTIFACTS - 1 : ARTIFACTS;
     }
@@ -517,8 +546,8 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
     }
 
     /**
-     * Where the class resources have to end: attached up to the right column of the belt (with the flat belt and roll charges up to
-     * the key for rolling, which is on their line), counted from where they would be without the shift for the cast bar; detached at
+     * Where the class resources have to end: attached up to the right column of the belt (with the flat belt and roll charges at
+     * their default place up to the key for rolling, which is on their line), counted from where they would be without the shift for the cast bar; detached at
      * the end of their place.
      *
      * @param rolls    roll charges are shown
@@ -530,7 +559,9 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
             return r.right();
         }
         int origin = r.x() - resourceShift() - RESOURCE_X;
-        return origin + (rolls && medallionBelow() && HudLayout.inBeltGroup(HudPart.CLASS_RESOURCES) ? ROLL_X - keyWidth - 2 : RIGHT_COLUMN_END);
+        boolean key = rolls && medallionBelow() && HudLayout.inBeltGroup(HudPart.CLASS_RESOURCES)
+                && HudLayout.shown(HudPart.ROLL_CHARGES) && parts.atDefault(HudPart.ROLL_CHARGES);
+        return origin + (key ? ROLLS_X + ROLL_ARROWS_X - keyWidth - 2 : RIGHT_COLUMN_END);
     }
 
     /** How many class resources may stand in their place; the others are shown with the effects. */
@@ -638,7 +669,9 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
      *     <li>the cast bar: {@link #TEXT_ABOVE_CASTBAR} above it, and a crown of its frame {@link #CROWN_TEXT_GAP} below the name; what
      *     is attached to the cast bar (artifacts, class resources, temperature) is on its line and counts like it;</li>
      *     <li>the belt with its crown (and the shield and medallion at their places), the orbs, a moved shield or medallion, detached parts
-     *     and the effect blocks: {@link #CROWN_TEXT_GAP} above their top with the crown.</li>
+     *     and the effect blocks: {@link #CROWN_TEXT_GAP} above their top with the crown;</li>
+     *     <li>moved roll charges, only if the texts would lie on them: above their top like the others. Below the crosshair, for example, they
+     *     leave the texts where they are.</li>
      * </ul>
      * If the HUD is drawn smaller, its heights shrink, but not the gaps: the texts keep the size of the GUI. Nothing in the band: 0, the
      * vanilla height stays. The default layout gives the same height as before.
@@ -684,6 +717,10 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
                 band.top(block.reserved(), 0);
             }
         }
+        // last: it depends on where the texts are because of all the others
+        if (rollsReserved() && !counts(parts, HudPart.ROLL_CHARGES)) {
+            band.avoid(rolls(), creative ? CREATIVE_ITEM_NAME_SHIFT : 0);
+        }
         return band.up;
     }
 
@@ -728,6 +765,23 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
             }
         }
 
+        /**
+         * The part only needs the texts above its top if they would lie on it where they are so far.
+         *
+         * @param shift how much lower than the action bar vanilla draws the item name besides (creative)
+         */
+        void avoid(HudLayout.Rect r, int shift) {
+            if (!covers(r)) {
+                return;
+            }
+            int name = Math.max(up + shift, MIN_TEXT_HEIGHT) - shift;
+            boolean below = scale.toGui(height - r.y()) <= name - TEXT_HEIGHT - TEXT_SHADOW;
+            boolean above = scale.toGui(height - r.bottom()) >= name + shift + ACTION_BAR_ABOVE;
+            if (!below && !above) {
+                top(r, 0);
+            }
+        }
+
         void add(int textUp) {
             up = Math.max(up, textUp);
         }
@@ -743,6 +797,18 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
 
     public HudLayout.Rect castbarPlace() {
         return parts.place(HudPart.CAST_BAR);
+    }
+
+    private HudLayout.Rect rolls() {
+        return parts.place(HudPart.ROLL_CHARGES);
+    }
+
+    /**
+     * The texts and the chat have to mind the place of the roll charges where it is moved: Combat Roll is installed and they are not
+     * hidden. Also while there are none to show, so nothing jumps when they come and go.
+     */
+    boolean rollsReserved() {
+        return HudSources.roll() != RollSource.NONE && HudLayout.shown(HudPart.ROLL_CHARGES);
     }
 
     private HudLayout.Rect artifacts() {

@@ -3,6 +3,7 @@ package com.drehverschluss.hudscope.hud.belt;
 import com.drehverschluss.hudscope.theme.ThemeManager;
 import com.drehverschluss.hudscope.compat.combatroll.CombatRollSource;
 import com.drehverschluss.hudscope.hud.Layout;
+import com.drehverschluss.hudscope.hud.PartTint;
 import com.drehverschluss.hudscope.hud.PixelFont;
 import com.drehverschluss.hudscope.state.HudState;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -16,6 +17,7 @@ import net.minecraft.util.Mth;
  * The charges of Combat Roll as a row of at most four arrows, with the textures of the installed Combat Roll. With more charges
  * the arrows show the one that is recharging and the ones before it, "+N" counts the ready ones that have no arrow: full arrows
  * plus N are all ready charges. The key for rolling is drawn with Combat Roll's key caps, if its config shows the key.
+ * Where they are: {@link Layout#rollX}, in the place of {@code HudPart.ROLL_CHARGES} (the player may move or hide it).
  */
 public final class RollRenderer {
     private static final ResourceLocation ARROW = texture("arrow");
@@ -49,7 +51,7 @@ public final class RollRenderer {
     }
 
     public static void render(GuiGraphics g, Layout l, HudState.Roll roll) {
-        if (!roll.present()) {
+        if (!roll.present() || !l.rollsShown()) {
             return;
         }
         int skipped = skipped(roll.available(), roll.max());
@@ -60,7 +62,7 @@ public final class RollRenderer {
             int charge = skipped + i;
             int x = l.rollX(i);
             int size = Layout.ROLL_SIZE;
-            g.setColor(1f, 1f, 1f, roll.backgroundOpacity());
+            PartTint.setColor(g, 1f, 1f, 1f, roll.backgroundOpacity());
             g.blit(BACKGROUND, x, l.rollY(), 0f, 0f, size, size, size, size);
             if (charge < roll.available()) {
                 arrow(g, x + 1, l.rollY() + 1, roll.color(), 1f);
@@ -68,12 +70,12 @@ public final class RollRenderer {
                 arrow(g, x + 1, l.rollY() + 1, chargingColor(roll), roll.progress());
             }
         }
-        g.setColor(1f, 1f, 1f, 1f);
+        PartTint.setColor(g, 1f, 1f, 1f, 1f);
         key(g, l, roll, arrows);
         RenderSystem.disableBlend();
         if (skipped > 0) {
             String text = "+" + skipped;
-            int x = l.cx() + Layout.RIGHT_COLUMN_END - 1 - PixelFont.width(text);
+            int x = l.rollsRight() - 1 - PixelFont.width(text);
             int y = l.rollY() + Layout.ROLL_SIZE - 1 - PixelFont.HEIGHT;
             g.drawManaged(() -> PixelFont.draw(g, text, x, y, ThemeManager.colors().smallText()));
         }
@@ -117,7 +119,7 @@ public final class RollRenderer {
         int size = Layout.ROLL_ARROW_SIZE;
         int rows = Math.round(size * filled);
         if (rows > 0) {
-            g.setColor((color >> 16 & 255) / 255f, (color >> 8 & 255) / 255f, (color & 255) / 255f, filled);
+            PartTint.setColor(g, (color >> 16 & 255) / 255f, (color >> 8 & 255) / 255f, (color & 255) / 255f, filled);
             g.blit(ARROW, x, y + size - rows, 0f, size - rows, size, rows, size, size);
         }
     }

@@ -51,6 +51,9 @@ final class PartBoxes {
         if (l.medallionShown()) {
             place(boxes, parts, HudPart.MEDALLION, ThemeManager.edges(ThemePart.LEVEL_MEDALLION).up());
         }
+        if (l.rollsReserved()) {
+            place(boxes, parts, HudPart.ROLL_CHARGES, 0);
+        }
         if (orbs) {
             for (HudPart orb : new HudPart[] {HudPart.LEFT_ORB, HudPart.RIGHT_ORB}) {
                 HudLayout.Rect r = parts.place(orb);

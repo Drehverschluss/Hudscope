@@ -99,6 +99,7 @@
   "hudscope.editor.part.rightOrb": "Mana Orb",
   "hudscope.editor.part.shield": "Shield",
   "hudscope.editor.part.medallion": "Medallion",
+  "hudscope.editor.part.rollCharges": "Roll Charges",
   "hudscope.editor.part.castBar": "Cast Bar",
   "hudscope.editor.part.artifacts": "Artifacts",
   "hudscope.editor.part.classResources": "Class Resources",

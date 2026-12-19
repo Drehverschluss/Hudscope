@@ -88,7 +88,8 @@ public final class LayoutEditorScreen extends Screen {
     private static final int HOVER_ALPHA = 0xD0;
     /** Which names get their place first: the large parts, the belt last (its name may go inside it). */
     private static final List<HudPart> LABEL_ORDER = List.of(HudPart.LEFT_ORB, HudPart.RIGHT_ORB, HudPart.GOOD_EFFECTS, HudPart.BAD_EFFECTS,
-            HudPart.CAST_BAR, HudPart.CLASS_RESOURCES, HudPart.ARTIFACTS, HudPart.TEMPERATURE, HudPart.SHIELD, HudPart.MEDALLION, HudPart.BELT);
+            HudPart.CAST_BAR, HudPart.CLASS_RESOURCES, HudPart.ARTIFACTS, HudPart.TEMPERATURE, HudPart.SHIELD, HudPart.MEDALLION,
+            HudPart.ROLL_CHARGES, HudPart.BELT);
     /** Not drawn in creative (the editor shows their frames, so they can be placed all the same). */
     private static final List<HudPart> NOT_IN_CREATIVE = List.of(HudPart.LEFT_ORB, HudPart.RIGHT_ORB, HudPart.SHIELD, HudPart.MEDALLION);
     /** Half the size of the marks at the ends of a line: a diamond on the dock point, a square on the part. */
@@ -896,6 +897,7 @@ public final class LayoutEditorScreen extends Screen {
             case RIGHT_ORB -> 0x60A0FF;
             case SHIELD -> 0xD0D0D0;
             case MEDALLION -> 0x70E070;
+            case ROLL_CHARGES -> 0x5488E3;
             case CAST_BAR -> 0xC080FF;
             case ARTIFACTS -> 0xFFA040;
             case CLASS_RESOURCES -> 0xFF80C0;

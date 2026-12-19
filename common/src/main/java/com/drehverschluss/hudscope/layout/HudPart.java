@@ -8,7 +8,8 @@ import com.drehverschluss.hudscope.hud.Layout;
  * starts {@link #baseX()}, {@link #baseY()} from there. These are the measures of {@link Layout} (layout variant A), each exactly once:
  * <ul>
  *     <li>the belt: the root, at the middle of the bottom edge of the screen;</li>
- *     <li>the orbs and the shield: at the lower edge of the belt (they stay at the bottom when the belt is flat);</li>
+ *     <li>the orbs, the shield and the combat roll charges: at the lower edge of the belt (they stay at the bottom when the belt is flat;
+ *     the charges then stand above it, {@link HudLayout});</li>
  *     <li>the medallion and the cast bar: at the upper edge of the belt (they move down with the flat belt);</li>
  *     <li>the artifacts (left) and the class resources (right): at the lower corners of the cast bar, the temperature readout left of
  *     the artifacts;</li>
@@ -17,7 +18,7 @@ import com.drehverschluss.hudscope.hud.Layout;
  * </ul>
  * Places are the boxes the HUD reserves (without the overhang of a theme); anchors, offsets and snapping refer to them.
  * <p>
- * Hotbar, offhand, skill row, XP, selection and the combat roll charges are drawn into the belt picture and only move with the belt.
+ * Hotbar, offhand, skill row, XP and selection are drawn into the belt picture and only move with the belt.
  */
 public enum HudPart {
     BELT("belt", null, HudAnchor.BOTTOM_CENTER, 0, 0, Layout.BELT_WIDTH, false),
@@ -25,6 +26,7 @@ public enum HudPart {
     RIGHT_ORB("rightOrb", BELT, HudAnchor.BOTTOM_RIGHT, Layout.ORB_RIGHT_X - Layout.ORB_CENTER - Layout.BELT_WIDTH / 2, -Layout.ORB_UP, Layout.ORB_UP, false),
     SHIELD("shield", BELT, HudAnchor.BOTTOM_LEFT, Layout.SHIELD_X + Layout.BELT_WIDTH / 2, -Layout.SHIELD_UP, Layout.SHIELD_WIDTH, true),
     MEDALLION("medallion", BELT, HudAnchor.TOP_LEFT, Layout.MEDALLION_X + Layout.BELT_WIDTH / 2, Layout.BELT_HEIGHT - Layout.MEDALLION_UP, Layout.MEDALLION_SIZE, true),
+    ROLL_CHARGES("rollCharges", BELT, HudAnchor.BOTTOM_RIGHT, Layout.ROLLS_X - Layout.BELT_WIDTH / 2, -Layout.ROLLS_UP, Layout.ROLLS_WIDTH, true),
     CAST_BAR("castBar", BELT, HudAnchor.TOP_CENTER, Layout.CASTBAR_X, Layout.BELT_HEIGHT - Layout.CASTBAR_UP, Layout.CASTBAR_WIDTH, false),
     ARTIFACTS("artifacts", CAST_BAR, HudAnchor.BOTTOM_LEFT, Layout.ARTIFACT_X - Layout.CASTBAR_X,
             Layout.CASTBAR_UP - Layout.CASTBAR_HEIGHT - Layout.RESOURCE_BOTTOM_UP - Layout.ARTIFACT_SIZE, Layout.ARTIFACTS_WIDTH, true),
@@ -100,6 +102,7 @@ public enum HudPart {
             case LEFT_ORB, RIGHT_ORB -> Layout.ORB_UP;
             case SHIELD -> Layout.SHIELD_HEIGHT;
             case MEDALLION -> Layout.MEDALLION_SIZE;
+            case ROLL_CHARGES -> Layout.ROLLS_HEIGHT;
             case CAST_BAR -> Layout.CASTBAR_HEIGHT;
             case ARTIFACTS -> Layout.ARTIFACT_SIZE;
             case CLASS_RESOURCES -> Layout.RESOURCE_ICON;

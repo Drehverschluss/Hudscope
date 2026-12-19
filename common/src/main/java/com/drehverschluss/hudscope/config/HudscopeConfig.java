@@ -66,6 +66,8 @@ public final class HudscopeConfig {
             "The armor shield. Attached to the lower left corner of the belt.");
     public static final ConfigKey.PlacementKey LAYOUT_MEDALLION = new ConfigKey.PlacementKey(LAYOUT_SECTION, HudPart.MEDALLION.key(), true,
             "The level medallion. Attached to the upper left corner of the belt.");
+    public static final ConfigKey.PlacementKey LAYOUT_ROLL_CHARGES = new ConfigKey.PlacementKey(LAYOUT_SECTION, HudPart.ROLL_CHARGES.key(), true,
+            "The roll charges of Combat Roll with the key for rolling. Attached to the lower right corner of the belt (above the flat belt).");
     public static final ConfigKey.PlacementKey LAYOUT_CAST_BAR = new ConfigKey.PlacementKey(LAYOUT_SECTION, HudPart.CAST_BAR.key(), false,
             "The cast bar of Spell Engine with its messages above it. Attached to the middle of the upper edge of the belt.");
     public static final ConfigKey.PlacementKey LAYOUT_ARTIFACTS = new ConfigKey.PlacementKey(LAYOUT_SECTION, HudPart.ARTIFACTS.key(), true,
@@ -81,6 +83,7 @@ public final class HudscopeConfig {
     private static final java.util.Map<HudPart, ConfigKey.PlacementKey> PLACEMENTS = java.util.Map.ofEntries(java.util.Map.entry(HudPart.BELT, LAYOUT_BELT),
             java.util.Map.entry(HudPart.LEFT_ORB, LAYOUT_LEFT_ORB), java.util.Map.entry(HudPart.RIGHT_ORB, LAYOUT_RIGHT_ORB),
             java.util.Map.entry(HudPart.SHIELD, LAYOUT_SHIELD), java.util.Map.entry(HudPart.MEDALLION, LAYOUT_MEDALLION),
+            java.util.Map.entry(HudPart.ROLL_CHARGES, LAYOUT_ROLL_CHARGES),
             java.util.Map.entry(HudPart.CAST_BAR, LAYOUT_CAST_BAR), java.util.Map.entry(HudPart.ARTIFACTS, LAYOUT_ARTIFACTS),
             java.util.Map.entry(HudPart.CLASS_RESOURCES, LAYOUT_CLASS_RESOURCES), java.util.Map.entry(HudPart.TEMPERATURE, LAYOUT_TEMPERATURE),
             java.util.Map.entry(HudPart.GOOD_EFFECTS, LAYOUT_GOOD_EFFECTS), java.util.Map.entry(HudPart.BAD_EFFECTS, LAYOUT_BAD_EFFECTS));
@@ -182,7 +185,7 @@ public final class HudscopeConfig {
                     new ConfigSpec.Section(LAYERS_SECTION, "HUD layers of other mods.")),
             List.of(ENABLED, SHOW_NUMBERS, LOW_HEALTH_PULSE, DAMAGE_TRAIL, SLOSH, TOUGHNESS_FULL, THEME_DEFAULT, THEME_BY_DIMENSION, THEME_DIMENSIONS,
                     THEME_DECORATIONS, LAYOUT_BELT, LAYOUT_LEFT_ORB, LAYOUT_RIGHT_ORB, LAYOUT_SHIELD, LAYOUT_MEDALLION,
-                    LAYOUT_CAST_BAR, LAYOUT_ARTIFACTS, LAYOUT_CLASS_RESOURCES, LAYOUT_TEMPERATURE, LAYOUT_GOOD_EFFECTS, LAYOUT_BAD_EFFECTS, XP_STYLE, XP_MEDALLION, XP_DIVIDER,
+                    LAYOUT_ROLL_CHARGES, LAYOUT_CAST_BAR, LAYOUT_ARTIFACTS, LAYOUT_CLASS_RESOURCES, LAYOUT_TEMPERATURE, LAYOUT_GOOD_EFFECTS, LAYOUT_BAD_EFFECTS, XP_STYLE, XP_MEDALLION, XP_DIVIDER,
                     SHOW_KEYS, SHOW_COOLDOWN_NUMBERS,
                     GOOD_EFFECTS_POSITION, BAD_EFFECTS_POSITION, EFFECT_FRAME, EFFECT_TIME, MAX_EFFECT_ROWS, NEUTRAL_EFFECTS_SIDE, SHOW_HIDDEN_EFFECTS,
                     HIDDEN_EFFECTS, TEMPERATURE_ENABLED, TEMPERATURE_ORB_EFFECTS, TEMPERATURE_BELT_EFFECTS, TEMPERATURE_INDICATOR, CHAT_LIFT, HIDDEN_LAYERS));
