@@ -1,0 +1,18 @@
+{
+  "_comment": "A theme.json for the templates as they are: every value is the default, so it changes nothing. offsets is only for pictures larger than their place. Put it next to your pictures and change name and author. Every key: https://github.com/Drehverschluss/Hudscope/wiki/Creating-a-theme",
+  "format": 1,
+  "name": "My Theme",
+  "author": "me",
+  "belt": { "x": 0, "y": 0 },
+  "beltFlat": { "x": 0, "y": 0 },
+  "orbFrame": { "x": 0, "y": 0, "right": "mirror" },
+  "offsets": {},
+  "layers": {
+    "_comment": "since Hudscope 0.5.0: lower numbers lie further back, the belt is at 0. A shield behind the belt needs an opening in belt.png, see https://github.com/Drehverschluss/Hudscope/wiki/Creating-a-theme#layers-since-050 - delete the line of the shield if you do not need it",
+    "shield": 20
+  },
+  "overhangFront": [],
+  "groove": { "from": 55, "to": 175 },
+  "colors": {},
+  "fallback": "hudscope:forge"
+}

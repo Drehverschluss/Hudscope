@@ -43,5 +43,7 @@ Credits
 -------
 Theme design: The Floofy Poofy designed the look this theme is based on and allowed me to use it.
 
+License: MIT, like the theme kit of Hudscope. Use the files for your own themes as you like.
+
 Hudscope and this pack are made by Drehverschluss.
 https://github.com/Drehverschluss/Hudscope

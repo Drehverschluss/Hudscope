@@ -4,8 +4,13 @@ Everything you need to make your own Hudscope theme in a resource pack. How it w
 
 | What | Download |
 |---|---|
-| `templates/`: every graphic of a theme as a 1:1 template (the pixel-art version of the theme Forge at the size of its place), a guide layer for each, an overview of all parts in 4x, the orb frame with its groove angles and the edges for frames in a higher resolution in 8x and a picture that explains offsets | [Hudscope-Theme-Templates.zip](Hudscope-Theme-Templates.zip) |
+| `templates/`: every graphic of a theme as a 1:1 template (the pixel-art version of the theme Forge at the size of its place), a guide layer for each, an overview of all parts in 4x, the orb frame with its groove angles and the edges for frames in a higher resolution in 8x, a picture that explains offsets and a `theme.json` with the default values | [Hudscope-Theme-Templates.zip](Hudscope-Theme-Templates.zip) |
 | `example-pack/Hudscope Example Theme/`: a resource pack with its own theme "Verdigris (Example)" and one replaced graphic of Forge | [Hudscope-Example-Theme.zip](Hudscope-Example-Theme.zip) (put it into your `resourcepacks` folder) |
+| `steampunk/`: the resource pack "Hudscope Steampunk Theme" 1.1.0, a complete theme in high resolution and as pixel art, with animations. Needs Hudscope 0.5.0 | [Hudscope-Steampunk-Theme.zip](Hudscope-Steampunk-Theme.zip) (put it into your `resourcepacks` folder) |
+
+**Where to start:** the example pack is small and easy to read, with 1:1 pictures and few files. Steampunk shows everything a theme can do: steam, turning gears and lanterns that follow the player, a gauge for the body temperature of Cold Sweat, a right orb frame of its own, pictures in high resolution and Cold Sweat overlays. It is explained file by file on the wiki: [Example: Steampunk](https://github.com/Drehverschluss/Hudscope/wiki/Example-Steampunk).
+
+Steampunk is under the MIT license too. Its design is by The Floofy Poofy, who designed the look it is based on and allowed me to use it.
 
 The templates and the example pack are made from the pixel-art Forge of Hudscope and are under the MIT license like the rest of this repository: use them for your own themes as you like.
 
@@ -34,6 +39,24 @@ Instead of `armor_shield.png` and `armor_shield_tough.png` a theme can name a GU
 ```
 
 The sprite is read from the installed game, so nothing of it is in your pack. All rules: [Creating a theme, sprites](https://github.com/Drehverschluss/Hudscope/wiki/Creating-a-theme#sprites-since-041).
+
+## Layers, overhang in front and animations (since Hudscope 0.5.0)
+
+Three optional keys of the `theme.json`; the `format` stays 1:
+
+```json
+"layers": { "leftOrb": -10, "rightOrb": -10 },
+"overhangFront": ["xp_divider"],
+"animations": [
+  { "file": "steam", "on": "orb_frame", "x": 20, "y": -44, "frames": 16, "time": 1600 }
+]
+```
+
+- `layers`: which part of the HUD lies in front of which. The belt is at 0, so here the orbs lie behind its ends. The player can change it in the layout editor. [Layers](https://github.com/Drehverschluss/Hudscope/wiki/Creating-a-theme#layers-since-050)
+- `overhangFront`: what the XP divider or the selection has beyond its place lies in front of the skill frames instead of behind them.
+- `animations`: strips of pictures and pulsing lights on the belt, the orb frames and the XP divider. They can follow the movement of the player or show a value such as health or temperature. [Animations](https://github.com/Drehverschluss/Hudscope/wiki/Creating-a-theme#animations-since-050)
+
+Hudscope 0.4.1 and older warns about these keys and draws the theme without them, so say in your pack that it needs Hudscope 0.5.0 or later.
 
 ## The built-in HD themes
 

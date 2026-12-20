@@ -20,4 +20,8 @@ Colours of the guides:
 
 Larger pictures are allowed: enlarge the canvas and say in the theme.json where the place is ("offsets", "belt", "beltFlat",
 "orbFrame"); see Hudscope-Theme-Offsets.png. The overview of all parts: Hudscope-Theme-Overview.png (4x).
+
+theme.json: a working one for these templates with the default values, also for the keys "layers" (what lies in front of what) and
+"overhangFront" (since Hudscope 0.5.0; it may name "xp_divider" and "hotbar_selection"). It has no "animations": how steam, gears and
+lanterns move is shown file by file in https://github.com/Drehverschluss/Hudscope/wiki/Example-Steampunk
 Guide: https://github.com/Drehverschluss/Hudscope/wiki/Creating-a-theme

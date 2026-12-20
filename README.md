@@ -11,7 +11,7 @@
   <img alt="Client-side" src="https://img.shields.io/badge/Side-Client-8a5cc2">
 </p>
 
-🔮 **One HUD instead of ten.** Hudscope is a client-side NeoForge mod for Minecraft 1.21.1 (Java 21) that replaces the vanilla HUD with one layout inspired by Diablo: a health orb on the left, a mana orb on the right and a belt between them with the hotbar, nine skill slots, armor and level. Mana, spells, cooldowns, roll charges, stamina, class resources and status effects all have their place in that one HUD instead of being spread across the screen by different mods. A layout editor lets you move, detach and hide every part. Ten themes change its look, by dimension if you like: eight fantasy themes in high resolution and two in the look of the normal Minecraft interface. Resource packs can add their own.
+🔮 **One HUD instead of ten.** Hudscope is a client-side NeoForge mod for Minecraft 1.21.1 (Java 21) that replaces the vanilla HUD with one layout inspired by Diablo: a health orb on the left, a mana orb on the right and a belt between them with the hotbar, nine skill slots, armor and level. Mana, spells, cooldowns, roll charges, stamina, class resources and status effects all have their place in that one HUD instead of being spread across the screen by different mods. A layout editor lets you move, detach and hide every part and decide which one lies in front. Ten themes change its look, by dimension if you like: eight fantasy themes in high resolution and two in the look of the normal Minecraft interface. Resource packs can add their own, since 0.5.0 also with animations.
 
 I built Hudscope mainly for my modpack [ImmersiveRPG & MineColonies](https://www.curseforge.com/minecraft/modpacks/immersiverpg-minecolonies), but it works in any pack and on its own.
 
@@ -63,7 +63,7 @@ Once per client tick, Hudscope collects the values of the player and of the inst
 
 The liquid in the orbs is drawn by a small shader in whole GUI pixels. Under an orb frame in a higher resolution it reaches a little under the frame, so the frame draws a smooth edge. If the shader cannot be loaded, the same picture is drawn without it. The belt, frames and slots come from the active theme: pictures at one texture pixel per GUI pixel, or in a higher resolution that is drawn smoothly scaled down. Themes are loaded like any other resource, from the mod and from resource packs, and every file is checked when resources load; what is broken or missing comes from the theme's fallback, at the end from Forge.
 
-Every part of the HUD hangs on an anchor: the belt at the bottom of the screen, the other parts on the belt or on each other, or, once detached in the layout editor, on one of nine screen anchors. The layout stores only what differs from the default, so the default layout is exactly the one of 0.3.
+Every part of the HUD hangs on an anchor: the belt at the bottom of the screen, the other parts on the belt or on each other, or, once detached in the layout editor, on one of nine screen anchors. The layout stores only what differs from the default, so the default layout is exactly the one of 0.3. Every part is drawn on a layer of its own, with the belt at 0: the player's layer counts first, then the one of the theme, then the default.
 
 Hudscope raises Minecraft's `leftHeight` and `rightHeight`, so the item name, the action bar and displays of other mods that follow these values move above the HUD by themselves. One small optional mixin lifts the chat above the left orb.
 
@@ -72,7 +72,7 @@ Optional mods are only touched from Hudscope's own `compat` classes, which are l
 ## Installation
 
 1. Install NeoForge `21.1.265` or newer for Minecraft `1.21.1`.
-2. Put `hudscope-neoforge-0.4.1+1.21.1.jar` into the `mods` folder of your **client**. A server does not need it.
+2. Put `hudscope-neoforge-0.5.0+1.21.1.jar` into the `mods` folder of your **client**. A server does not need it.
 3. Optional: any of the mods below; Hudscope picks them up automatically.
 
 | Mod | Lowest version | What it adds |
@@ -96,12 +96,15 @@ These are the versions I tested. NeoForge does not start the game with an older 
 
 ![Dragging the health orb: it snaps to the edge of the screen and back home](docs/images/layout-drag.gif)
 
-- **Move every part:** the belt, both orbs, the shield, the medallion, the cast bar, the artifacts, the class resources, the temperature readout and both blocks of status effects. Open the editor with the *Edit Layout* button in the config screen, with `/hudscope layout` or with its own key (*Options → Controls → Hudscope*, not bound by default).
+- **Move every part:** the belt, both orbs, the shield, the medallion, the roll charges, the cast bar, the artifacts, the class resources, the temperature readout and both blocks of status effects. Open the editor with the *Edit Layout* button in the config screen, with `/hudscope layout` or with its own key (*Options → Controls → Hudscope*, not bound by default).
 - **Attached or detached:** an attached part moves with its parent (the shield with the belt, the class resources with the cast bar); a detached part hangs on a corner, an edge or the middle of the screen and keeps its distance to it at every window size and GUI scale. Right click a part to detach, attach, reset, hide or show it.
+- **In front or behind:** right click a part and choose *Bring forward* or *Send backward*, or press Page Up and Page Down. That way the shield can stand half behind the belt. The numbers for armor, level, health and mana stay readable: the belt never covers them.
 - **Snapping** to the edges and the middle of the screen, to other parts and to the part's home, which attaches it again; hold Shift to place freely. A grid of 2, 4 or 8 pixels, arrow keys for single pixels, Undo with Ctrl+Z, Reset Part and Reset All.
 - **The real HUD with example data**, so the cast bar, artifacts, class resources and effects can be placed even when you have none right now. Hidden parts stay visible, faded; parts of mods you don't have are grey with a hint.
 - **Where an orb is moved away,** the end of the belt below it shows in full, with all the decorations of the theme.
 - The layout is the same for every theme and is stored in the section `layout` of `client.json`, so a modpack can ship it.
+
+![The shield at its usual place and half behind the belt](docs/images/layer-shield.png)
 
 ![Three own layouts: orbs in the corners, the whole HUD in the lower left, effects in the upper corners](docs/images/layouts.png)
 
@@ -119,7 +122,7 @@ These are the versions I tested. NeoForge does not start the game with an older 
 - **Hotbar and offhand**, both always visible.
 - **Armor** as a shield with its value; armor toughness darkens the shield from below.
 - **Level medallion** with the progress to the next level as a fill or a ring, or a classic XP bar between skills and hotbar.
-- **Combat Roll charges** as arrows with the key for rolling; with more than four charges, a number counts the others.
+- **Combat Roll charges** as arrows with the key for rolling; with more than four charges, a number counts the others. In the layout editor you can move them, for example below the crosshair, detach them or hide them.
 - **Without Spell Engine** there is no skill row and the belt is lower.
 
 ### Above the belt
@@ -159,9 +162,18 @@ Good effects on the left, harmful and neutral ones on the right, each with icon,
 - **The classic pixel look:** if you prefer it, switch on the built-in resource pack *Hudscope Pixel Themes* under *Options → Resource Packs*, the same way as Programmer Art. It has pixel-art versions of all ten themes and needs no download.
 - **By dimension:** Nether Fortress in the Nether and End in the End by default, any theme for any dimension (also of other mods) in the config. The HUD switches the moment you change dimension.
 - **Decorations** such as battlements, lanterns or crystals may reach beyond the belt and the orbs. They lie behind items, icons and numbers, and the item name and the effects move only where a decoration needs it. Switch them off and every graphic is cut to its place.
+- **Animations:** a theme can move, for example with steam, turning gears or flickering lanterns. The built-in themes have no animations; the example theme Steampunk below shows them. One switch in the config lets everything stand still.
 - **Your own themes** come in resource packs (see [Data-driven customization](#data-driven-customization)). `/hudscope themes` lists every theme found, the pack it comes from and the warnings of the last resource load.
 
 ![The themes Vanilla and Vanilla (Riveted)](docs/images/themes-vanilla.png)
+
+**Steampunk, an example theme to download** (since 0.5.0): the steam and the gears follow you, calm while you stand and fast while you sprint, the lanterns flicker, and with Cold Sweat the gauge at the health orb shows your body temperature.
+
+![The theme Steampunk while standing, walking and sprinting](docs/images/steampunk.gif)
+
+It is not part of the mod. Put [Hudscope-Steampunk-Theme.zip](https://github.com/Drehverschluss/Hudscope/raw/main/theme-kit/Hudscope-Steampunk-Theme.zip) into your `resourcepacks` folder, switch it on under *Options → Resource Packs* and choose "Steampunk" or "Steampunk (Pixel)" in the Hudscope settings, section *Theme*.
+
+![Steampunk in high resolution and as pixel art](docs/images/steampunk-hd-pixel.png)
 
 ![The HUD switches its theme by dimension](docs/images/themes-by-dimension.png)
 
@@ -194,7 +206,8 @@ Open the config screen from the mod list, with `/hudscope config` or with the ke
 | `theme` | `byDimension` | In a dimension of `dimensions` the HUD shows its theme (default `true`) |
 | `theme` | `dimensions` | Pairs of dimension and theme (default `minecraft:the_nether` = `hudscope:nether_fortress`, `minecraft:the_end` = `hudscope:end`) |
 | `theme` | `decorations` | Draw the decorations of a theme beyond the belt and the orbs (default `true`) |
-| `layout` | `belt`, `leftOrb`, `rightOrb`, `shield`, `medallion`, `castBar`, `artifacts`, `classResources`, `temperature`, `goodEffects`, `badEffects` | Where each part is, written by the layout editor; only parts that differ from the default are listed. `{ "x": 0, "y": -40 }`: attached, moved by that many GUI pixels; with `"anchor": "BOTTOM_LEFT"` (one of nine screen anchors): detached, `x`/`y` count from that edge; `"hidden": true` hides it (not the belt, the orbs or the cast bar) |
+| `theme` | `animations` | Parts of a theme may move, for example steam or gears (default `true`). `false`: they stand still, only gauges keep showing their value |
+| `layout` | `belt`, `leftOrb`, `rightOrb`, `shield`, `medallion`, `rollCharges`, `castBar`, `artifacts`, `classResources`, `temperature`, `goodEffects`, `badEffects` | Where each part is, written by the layout editor; only parts that differ from the default are listed. `{ "x": 0, "y": -40 }`: attached, moved by that many GUI pixels; with `"anchor": "BOTTOM_LEFT"` (one of nine screen anchors): detached, `x`/`y` count from that edge; `"hidden": true` hides it (not the belt, the orbs or the cast bar); `"layer": -1` puts it behind the belt (-1000 to 1000, higher is further in front, the belt is at 0) |
 | `xp` | `style` | `MEDALLION` (default) or `BAR` |
 | `xp` | `medallion` | `FILL` (default) or `RING` |
 | `xp` | `divider` | `ENGRAVED` (default) or `BRONZE` |
@@ -264,19 +277,39 @@ Both files are in `config/hudscope/`, so a modpack can ship them as its defaults
 }
 ```
 
-Every file, size, area that must stay transparent and key is explained on the wiki page [Creating a theme](https://github.com/Drehverschluss/Hudscope/wiki/Creating-a-theme). Templates of every graphic and the example resource pack "Hudscope Example Theme" are in [theme-kit/](theme-kit/).
+**In front, behind and moving** (since 0.5.0): three more optional keys of the `theme.json`. `layers` sets which part of the HUD lies in front of which, `overhangFront` draws a gear or a gem on the XP divider in front of the skill frames, and `animations` lets parts of the theme move:
+
+```json
+{
+  "layers": { "leftOrb": -10, "rightOrb": -10 },
+  "overhangFront": ["xp_divider"],
+  "animations": [
+    { "file": "steam", "on": "orb_frame", "x": 20, "y": -44, "frames": 16, "time": 1600, "speed": { "by": "movement", "still": 0.6, "sprint": 2.0 } },
+    { "file": "lantern_glow", "on": "orb_frame", "x": -10, "y": 20, "pulse": "flicker", "from": 0.6, "to": 1.0, "time": 3200 },
+    { "file": "gauge_needle", "on": "orb_frame", "x": 60, "y": -11, "frames": 49, "value": { "by": "temperature", "from": -150, "to": 150 } }
+  ]
+}
+```
+
+An animation is a strip of pictures (`frames`) or one picture that pulses (`pulse`). `speed` lets it follow the movement of the player, `link` keeps gears that mesh together, and `value` shows the body temperature, health, mana, hunger or air, like the needle of a gauge:
+
+![The gauge of Steampunk from cold to hot and back](docs/images/steampunk-gauge.gif)
+
+Every file, size, area that must stay transparent and key is explained on the wiki page [Creating a theme](https://github.com/Drehverschluss/Hudscope/wiki/Creating-a-theme), and [Example: Steampunk](https://github.com/Drehverschluss/Hudscope/wiki/Example-Steampunk) goes through a complete theme file by file. Templates of every graphic and the two example resource packs, "Hudscope Example Theme" (small and simple) and "Hudscope Steampunk Theme" (everything a theme can do), are in [theme-kit/](theme-kit/).
 
 ![The theme of the example resource pack](docs/images/example-theme.png)
 
-`/hudscope themes` shows whether your theme loaded and what is wrong with it; the same lines are in the log. Themes with pictures in a higher resolution also get the lines "higher resolution: ..." and "edges: ...", themes with a sprite of the game the line "game sprites: ...". The end of the list:
+`/hudscope themes` shows whether your theme loaded and what is wrong with it; the same lines are in the log. Themes with pictures in a higher resolution also get the lines "higher resolution: ..." and "edges: ...", themes with a sprite of the game the line "game sprites: ...", and themes with layers, an overhang in front or animations the lines "layers: ...", "overhang in front: ..." and "animations: ...". The end of the list with the built-in themes, and the entry of Steampunk:
 
 ![/hudscope themes](docs/images/hudscope-themes-command.png)
+
+![/hudscope themes: the entry of Steampunk with its animations](docs/images/hudscope-themes-steampunk.png)
 
 ## Mod compatibility
 
 - **Spell Engine:** its spell hotbar and cast bar are replaced. Keys and order stay Spell Engine's own. The row turns dark while the keys go to the hotbar (bypass key or sneaking option).
 - **RunelessRPG:** its mana bar is handed over to Hudscope (from 0.4.3 on through its API).
-- **Combat Roll:** its display is replaced; color, opacity and visibility still follow Combat Roll's config.
+- **Combat Roll:** its display is replaced; color, opacity and visibility still follow Combat Roll's config. If you hide the roll charges in the layout editor, its own display stays hidden too.
 - **Paraglider, Icarus:** the stamina wheel and the stamina bar are replaced by the ring.
 - **AppleSkin:** its overlays are replaced; the preview follows AppleSkin's switches.
 - **Artifacts:** its cooldown display is replaced, with Curios or Accessories.
@@ -291,7 +324,8 @@ Every file, size, area that must stay transparent and key is explained on the wi
 
 ### Known limitations
 
-- Parts can be moved, but not resized: the HUD follows Minecraft's GUI scale and has no scale of its own. The roll charges stay in the belt.
+- Parts can be moved, but not resized: the HUD follows Minecraft's GUI scale and has no scale of its own.
+- The parts drawn into the belt (hotbar, skill row, XP) have no layers of their own. Displays of other mods that are drawn after the HUD lie in front of it.
 - Shader packs and multiplayer servers have only been tested a little.
 - HUD parts of other mods that are drawn at fixed places may overlap; hide them with `hiddenLayers` or move them in their own config.
 
@@ -305,15 +339,16 @@ The project uses the MultiLoader layout: shared code in `common`, loader-specifi
 | `common` → `state` | Collects the values once per tick (`HudState`, `StateCollector`) |
 | `common` → `hud` | Layout, scaling and drawing: `orb` (liquid, shader and fallback), `belt`, `effect` |
 | `common` → `compat` | Optional integrations, one package per mod, only used when the mod is installed |
-| `common` → `theme` | Loading and checking the themes (`ThemeManager`), the list of all graphics (`ThemePart`) |
-| `common` → `layout` | Anchors and places of the parts (`HudLayout`, `HudPart`, `Placement`) |
+| `common` → `theme` | Loading and checking the themes (`ThemeManager`), the list of all graphics (`ThemePart`), animations (`ThemeAnimation`) |
+| `common` → `layout` | Anchors, places and layers of the parts (`HudLayout`, `HudPart`, `Placement`, `HudLayers`) |
 | `common` → `config`, `screen` | JSON config, config screen and layout editor |
 | `common` → `mixin` | The optional chat mixin |
 | `neoforge` | Entry points, HUD layers, commands, the built-in resource pack, the NeoForge side of the platform services |
 | `buildSrc` | Shared Gradle setup of the modules |
 | `common/src/main/resources/assets/hudscope/hudscope_themes/` | The ten built-in themes |
 | `common/src/main/resources/resourcepacks/hudscope_pixel_themes/` | The built-in resource pack Hudscope Pixel Themes (the pixel-art versions) |
-| `theme-kit/` | Templates and the example resource pack for theme makers (not in the jar) |
+| `theme-kit/` | Templates and two example resource packs for theme makers (not in the jar) |
+| `theme-kit/steampunk/` | The resource pack Hudscope Steampunk Theme, with its ZIP next to it |
 
 ## Development
 
@@ -336,8 +371,8 @@ Requires Java 21.
 4. `/hudscope config`: switch on the example effects and try positions, frame and time.
 5. GUI scale 2, 3 and 4, a small window, riding, creative and spectator mode.
 6. With Cold Sweat: `/temp set @s -120`, `-60`, `0`, `60` and `120` for ice and heat in the orbs, frames and belt; a thermometer in the hotbar for the numbers in the readout.
-7. Switch through the themes in the config screen, go to the Nether and the End, and run `/hudscope themes`; with the example resource pack from `theme-kit/` its theme loads without warnings. Switch on *Hudscope Pixel Themes* in the resource pack list: all ten themes are pixel art, `/hudscope themes` shows no "higher resolution" lines.
-8. `/hudscope layout`: drag a few parts with and without Shift, detach an orb (the end of the belt below it shows in full), undo with Ctrl+Z, then Done; after a restart the layout is still there.
+7. Switch through the themes in the config screen, go to the Nether and the End, and run `/hudscope themes`; with the two example resource packs from `theme-kit/` their themes load without warnings. With Steampunk, stand, walk and sprint: steam and gears change their speed. Switch on *Hudscope Pixel Themes* in the resource pack list: all ten themes are pixel art, `/hudscope themes` shows no "higher resolution" lines.
+8. `/hudscope layout`: drag a few parts with and without Shift, detach an orb (the end of the belt below it shows in full), send the shield behind the belt with Page Down, undo with Ctrl+Z, then Done; after a restart the layout is still there.
 9. Turn the HUD off in the config: the vanilla HUD and the displays of the other mods are back.
 10. `runServer`: the server starts, Hudscope does nothing there.
 
@@ -345,7 +380,7 @@ Requires Java 21.
 
 MIT, see [LICENSE](LICENSE). Details on all mods Hudscope works with are in [CREDITS.md](CREDITS.md).
 
-- Theme designs: The Floofy Poofy designed the looks the themes are based on and allowed me to use them.
+- Theme designs: The Floofy Poofy designed the looks the themes are based on and allowed me to use them. The Steampunk theme in `theme-kit/` is based on one of these designs too.
 - The pictures of the Vanilla themes were made for Hudscope. Their armor icon is drawn at runtime from the installed game; nothing by Mojang is part of Hudscope.
 - The look is inspired by the HUD of the Diablo games. Hudscope is not affiliated with Blizzard Entertainment, uses no graphics, fonts or logos of these games, and all trademarks belong to their owners.
 - The roll arrows and the key cap are drawn at runtime from the textures of the installed [Combat Roll](https://www.curseforge.com/minecraft/mc-mods/combat-roll) by Daedelus (GPL-3.0). They are not part of Hudscope.
