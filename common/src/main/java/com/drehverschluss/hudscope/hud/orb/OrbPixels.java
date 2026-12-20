@@ -406,7 +406,7 @@ final class OrbPixels {
             grooveMax = theme.grooveTo() + OrbRenderer.GROOVE_OVERHANG;
             boolean softGlass = (soft & Graphic.SOFT_GLASS) != 0;
             boolean softGroove = (soft & Graphic.SOFT_GROOVE) != 0;
-            liquidTo = softGlass ? 841f : 756.25f;
+            liquidTo = softGlass ? OrbRenderer.SOFT_GLASS_PIXELS : OrbRenderer.GLASS_PIXELS;
             grooveIn = softGroove ? 930.25f : 992.25f;
             grooveOut = softGroove ? 1332.25f : 1260.25f;
             crack = ice.clone();

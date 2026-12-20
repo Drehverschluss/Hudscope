@@ -27,7 +27,7 @@ public final class Interpolation {
                 to.hotbar(), to.selected(), to.offhand(),
                 vehicle(k, from.vehicle(), to.vehicle()), mana(k, from.mana(), to.mana()), stamina(k, from.stamina(), to.stamina()),
                 roll(k, from.roll(), to.roll()), to.skills(), to.preview(), to.resources(), to.effects(), to.artifacts(),
-                from.temperature().blend(to.temperature(), k));
+                from.temperature().blend(to.temperature(), k), to.movement());
     }
 
     private static float lerp(float k, float a, float b) {

@@ -119,7 +119,8 @@ public final class StateCollector {
                 ClassResources.read(local),
                 ActiveEffects.read(local),
                 read("artifacts", camera, p -> HudSources.artifacts().read(p), List.of()),
-                read("temperature", camera, p -> HudSources.temperature().read(p), HudState.Temperature.ABSENT)));
+                read("temperature", camera, p -> HudSources.temperature().read(p), HudState.Temperature.ABSENT),
+                PlayerMovement.read(camera)));
     }
 
     /**

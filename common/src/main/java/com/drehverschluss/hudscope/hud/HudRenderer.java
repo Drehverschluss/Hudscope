@@ -8,6 +8,7 @@ import com.drehverschluss.hudscope.layout.HudLayers;
 import com.drehverschluss.hudscope.layout.HudPart;
 import com.drehverschluss.hudscope.state.HudState;
 import com.drehverschluss.hudscope.state.StateCollector;
+import com.drehverschluss.hudscope.theme.ThemeManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -76,6 +77,7 @@ public final class HudRenderer {
         Minecraft mc = Minecraft.getInstance();
         Player camera = mc.getCameraEntity() instanceof Player p ? p : mc.player;
         CastRenderer.update(s.skills(), partialTick);
+        AnimationClocks.update(ThemeManager.active(), s);
         if (!l.creative()) {
             OrbRenderer.update(s);
         }

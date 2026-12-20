@@ -3,7 +3,10 @@ package com.drehverschluss.hudscope.theme;
 import com.drehverschluss.hudscope.layout.HudPart;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.minecraft.resources.ResourceLocation;
 
 /**
@@ -22,12 +25,17 @@ import net.minecraft.resources.ResourceLocation;
  * @param colors     colours of the look
  * @param layers     what lies in front of what ({@code "layers"}, see {@code HudLayers}): only the entries of this theme, never of its fallback
  * @param overhangFront graphics whose overhang is drawn in front of the skill frames ({@code "overhangFront"} of the theme each picture comes from)
- * @param animations what moves on the canvases above ({@code "animations"}), from the same theme as their canvas, in drawing order
+ * @param animations what moves on the canvases above and the dividers ({@code "animations"}), from the same theme as their picture, in drawing order
  * @param rightAnimations what moves on {@code rightFrame}
+ * @param frameCells opaque GUI pixels of the orb frame; null: no frame
+ * @param rightFrameCells the same of {@code rightFrame}
+ * @param clocks     the clocks its animations run on ({@code hud.AnimationClocks})
+ * @param showsValues some animation shows a value of the game
  */
 public record Theme(ResourceLocation id, String name, String author, Map<ThemePart, Graphic> parts, Map<ThemePart, Graphic> overlays,
         Graphic rightFrame, Map<ThemePart, Graphic> rightOverlays, float grooveFrom, float grooveTo, ThemeColors colors, Map<HudPart, Integer> layers,
-        Set<ThemePart> overhangFront, Map<ThemePart, List<ThemeAnimation>> animations, List<ThemeAnimation> rightAnimations) {
+        Set<ThemePart> overhangFront, Map<ThemePart, List<ThemeAnimation>> animations, List<ThemeAnimation> rightAnimations,
+        Cells frameCells, Cells rightFrameCells, Set<ThemeAnimation.Clock> clocks, boolean showsValues) {
     /** Groove of the theme "Forge" (0.2.0): from 55 to 175 degrees. */
     public static final float FORGE_GROOVE_FROM = 55f;
     public static final float FORGE_GROOVE_TO = 175f;
@@ -40,6 +48,21 @@ public record Theme(ResourceLocation id, String name, String author, Map<ThemePa
         overhangFront = Set.copyOf(overhangFront);
         animations = Map.copyOf(animations);
         rightAnimations = List.copyOf(rightAnimations);
+        clocks = Set.copyOf(clocks);
+    }
+
+    /** The clocks of all these animations, and whether any of them shows a value. */
+    Theme(ResourceLocation id, String name, String author, Map<ThemePart, Graphic> parts, Map<ThemePart, Graphic> overlays, Graphic rightFrame,
+            Map<ThemePart, Graphic> rightOverlays, float grooveFrom, float grooveTo, ThemeColors colors, Map<HudPart, Integer> layers,
+            Set<ThemePart> overhangFront, Map<ThemePart, List<ThemeAnimation>> animations, List<ThemeAnimation> rightAnimations, Cells frameCells,
+            Cells rightFrameCells) {
+        this(id, name, author, parts, overlays, rightFrame, rightOverlays, grooveFrom, grooveTo, colors, layers, overhangFront, animations, rightAnimations,
+                frameCells, rightFrameCells, all(animations, rightAnimations).map(ThemeAnimation::clock).filter(Objects::nonNull).collect(Collectors.toSet()),
+                all(animations, rightAnimations).anyMatch(a -> a.value() != null));
+    }
+
+    private static Stream<ThemeAnimation> all(Map<ThemePart, List<ThemeAnimation>> animations, List<ThemeAnimation> right) {
+        return Stream.concat(animations.values().stream().flatMap(List::stream), right.stream());
     }
 
     public Graphic part(ThemePart part) {
@@ -50,7 +73,7 @@ public record Theme(ResourceLocation id, String name, String author, Map<ThemePa
         return right && rightFrame != null ? rightOverlays.get(part) : overlays.get(part);
     }
 
-    /** What moves on a canvas; for the right orb without a frame of its own the same as for the left one (then drawn mirrored with it). */
+    /** What moves on a canvas or a divider; for the right orb without a frame of its own the same as for the left one (then drawn mirrored with it). */
     public List<ThemeAnimation> animations(ThemePart canvas, boolean right) {
         return right && rightFrame != null ? rightAnimations : animations.getOrDefault(canvas, List.of());
     }

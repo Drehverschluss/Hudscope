@@ -47,6 +47,7 @@ import net.minecraft.world.level.GameType;
  * @param effects        status effects that may be shown above the orbs, class resources included
  * @param artifacts      worn artifacts on cooldown (copies)
  * @param temperature    body temperature of a temperature mod (Cold Sweat)
+ * @param movement       how the player moves
  */
 public record HudState(
         GameType gameMode, boolean creativeLayout,
@@ -57,7 +58,10 @@ public record HudState(
         float xpProgress, int xpLevel, boolean xpShown,
         List<ItemStack> hotbar, int selected, ItemStack offhand,
         Vehicle vehicle, Mana mana, Stamina stamina, Roll roll, Skills skills, FoodPreview preview, List<Resource> resources,
-        List<Effect> effects, List<ItemStack> artifacts, Temperature temperature) {
+        List<Effect> effects, List<ItemStack> artifacts, Temperature temperature, Movement movement) {
+
+    /** Standing (also against a wall, hovering, falling); sneaking or crawling; everything between; sprinting, gliding, a fast mount. */
+    public enum Movement { STILL, SNEAK, WALK, SPRINT }
 
     /** Fatal Poison of More RPG Library, then the heart kinds of vanilla {@code Gui.HeartType.forPlayer} (poison before wither before frozen). */
     public enum HeartKind { NORMAL, FATALLY_POISONED, POISONED, WITHERED, FROZEN }

@@ -148,7 +148,7 @@
   "config.hudscope.theme.decorations": "Verzierungen",
   "config.hudscope.theme.decorations.tooltip": "Zinnen, Laternen und anderes Zierwerk eines Themas rund um Gürtel und Kugeln. Aus: Alles außerhalb des Gürtels und der runden Fassungen wird abgeschnitten.",
   "config.hudscope.theme.animations": "Animationen",
-  "config.hudscope.theme.animations.tooltip": "Bewegtes Zierwerk eines Themas, zum Beispiel Dampf oder flackernde Laternen. Aus: Es steht still. Nur manche Themen haben welches.",
+  "config.hudscope.theme.animations.tooltip": "Bewegtes Zierwerk eines Themas, zum Beispiel Dampf, Zahnräder oder flackernde Laternen. Aus: Es steht still, nur Anzeigen folgen weiter ihrem Wert. Nur manche Themen haben welches.",
   "config.hudscope.theme.unknownTheme": "%s (nicht geladen, zeigt Forge)",
   "config.hudscope.unknownThemes": "Nicht geladen, zeigt Forge: %s",
   "config.hudscope.section.xp": "Erfahrung",

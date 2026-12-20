@@ -6,7 +6,9 @@ import com.mojang.blaze3d.platform.TextureUtil;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.AbstractTexture;
@@ -35,6 +37,8 @@ public final class ScaledTexture extends AbstractTexture {
     private static final int BLEED_ROUNDS = 4;
 
     private static final Set<ResourceLocation> REGISTERED = new HashSet<>();
+    /** Strips of which some pictures have no texture yet: read once, kept until the last one has (or until the next reload). */
+    private static final Map<String, Strip> STRIPS = new HashMap<>();
     private static int load;
 
     private final ResourceLocation source;
@@ -42,6 +46,16 @@ public final class ScaledTexture extends AbstractTexture {
     private final String pack;
     /** The picture of a strip; null: the whole PNG. */
     private final Graphic.Slice slice;
+
+    private static final class Strip {
+        final NativeImage image;
+        int left;
+
+        Strip(NativeImage image, int left) {
+            this.image = image;
+            this.left = left;
+        }
+    }
 
     private ScaledTexture(Graphic graphic) {
         this.source = graphic.source();
@@ -77,6 +91,8 @@ public final class ScaledTexture extends AbstractTexture {
             return;
         }
         Runnable release = () -> {
+            STRIPS.values().forEach(s -> s.image.close());
+            STRIPS.clear();
             TextureManager textures = Minecraft.getInstance().getTextureManager();
             old.forEach(textures::release);
         };
@@ -102,11 +118,14 @@ public final class ScaledTexture extends AbstractTexture {
 
     @Override
     public void load(ResourceManager manager) throws IOException {
-        Resource resource = resource(manager);
+        String key = source + "|" + pack + "|" + (slice != null ? slice.count() : 1);
+        Strip strip = STRIPS.remove(key);
+        NativeImage image = strip != null ? strip.image : read(manager);
         int[][] levels;
         int width;
         int height;
-        try (InputStream in = resource.open(); NativeImage image = NativeImage.read(in)) {
+        boolean keep = false;
+        try {
             width = image.getWidth();
             height = slice == null ? image.getHeight() : image.getHeight() / slice.count();
             int top = slice == null ? 0 : slice.index() * height;
@@ -118,23 +137,38 @@ public final class ScaledTexture extends AbstractTexture {
                 }
             }
             levels = scale > 1 ? mipmaps(argb, width, height, maxLevel(width, height, scale)) : new int[][] {argb};
+            int left = (strip != null ? strip.left : slice != null ? slice.count() : 1) - 1;
+            if (left > 0) {
+                STRIPS.put(key, new Strip(image, left));
+                keep = true;
+            }
+        } finally {
+            if (!keep) {
+                image.close();
+            }
         }
         int max = levels.length - 1;
         TextureUtil.prepareImage(getId(), max, width, height);
         for (int level = 0; level <= max; level++) {
             int w = Math.max(1, width >> level);
             int h = Math.max(1, height >> level);
-            try (NativeImage image = new NativeImage(w, h, false)) {
+            try (NativeImage picture = new NativeImage(w, h, false)) {
                 int[] px = levels[level];
                 for (int y = 0; y < h; y++) {
                     for (int x = 0; x < w; x++) {
                         int c = px[y * w + x];
-                        image.setPixelRGBA(x, y, c & 0xFF00FF00 | (c & 0xFF) << 16 | c >> 16 & 0xFF);
+                        picture.setPixelRGBA(x, y, c & 0xFF00FF00 | (c & 0xFF) << 16 | c >> 16 & 0xFF);
                     }
                 }
                 // blur, clamp, mipmap; the image is closed by the try
-                image.upload(level, 0, 0, 0, 0, w, h, scale > 1, true, max > 0, false);
+                picture.upload(level, 0, 0, 0, 0, w, h, scale > 1, true, max > 0, false);
             }
+        }
+    }
+
+    private NativeImage read(ResourceManager manager) throws IOException {
+        try (InputStream in = resource(manager).open()) {
+            return NativeImage.read(in);
         }
     }
 

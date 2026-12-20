@@ -95,7 +95,7 @@ public final class EditorSamples {
                 s.armor(), s.toughness(),
                 s.xpProgress(), s.xpLevel(), s.xpShown(),
                 s.hotbar(), s.selected(), s.offhand(),
-                s.vehicle(), s.mana(), s.stamina(), HudSources.roll().example(ROLLS_READY, ROLLS_MAX, ROLL_ELAPSED, ROLL_TOTAL), skills, s.preview(), resources(s), s.effects(), artifacts(), temperature(s));
+                s.vehicle(), s.mana(), s.stamina(), HudSources.roll().example(ROLLS_READY, ROLLS_MAX, ROLL_ELAPSED, ROLL_TOTAL), skills, s.preview(), resources(s), s.effects(), artifacts(), temperature(s), s.movement());
     }
 
     /** The player's class resources; without any, the first one the game knows, else a vanilla effect in its place. */

@@ -148,7 +148,7 @@
   "config.hudscope.theme.decorations": "Decorations",
   "config.hudscope.theme.decorations.tooltip": "Battlements, lanterns and other decorations of a theme around the belt and the orbs. Off: everything outside the belt and the round frames is cut off.",
   "config.hudscope.theme.animations": "Animations",
-  "config.hudscope.theme.animations.tooltip": "Moving decorations of a theme, for example steam or flickering lanterns. Off: they stand still. Only some themes have them.",
+  "config.hudscope.theme.animations.tooltip": "Moving decorations of a theme, for example steam, gears or flickering lanterns. Off: they stand still, only gauges keep showing their value. Only some themes have them.",
   "config.hudscope.theme.unknownTheme": "%s (not loaded, shows Forge)",
   "config.hudscope.unknownThemes": "Not loaded, shows Forge: %s",
   "config.hudscope.section.xp": "Experience",

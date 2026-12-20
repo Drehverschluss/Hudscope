@@ -10,11 +10,11 @@ import com.drehverschluss.hudscope.hud.PartTint;
 import com.drehverschluss.hudscope.hud.PixelFont;
 import com.drehverschluss.hudscope.hud.Texts;
 import com.drehverschluss.hudscope.hud.ThemeDraw;
-import com.drehverschluss.hudscope.hud.orb.OrbRenderer;
 import com.drehverschluss.hudscope.layout.HudPart;
 import com.drehverschluss.hudscope.state.HudState;
 import com.drehverschluss.hudscope.theme.Graphic;
 import com.drehverschluss.hudscope.theme.Theme;
+import com.drehverschluss.hudscope.theme.ThemeAnimation;
 import com.drehverschluss.hudscope.theme.ThemeColors;
 import com.drehverschluss.hudscope.theme.ThemeManager;
 import com.drehverschluss.hudscope.theme.ThemePart;
@@ -51,11 +51,17 @@ public final class BeltRenderer {
         ThemePart canvas = l.skillRow() ? ThemePart.BELT : ThemePart.BELT_FLAT;
         Graphic belt = ThemeManager.part(canvas);
         ThemeDraw.canvas(g, belt, l.beltLeft(), l.beltTop(), l.beltClip(), 0, belt != null ? belt.height() : 0);
-        ThemeDraw.animations(g, ThemeManager.active().animations(canvas, false), l.beltLeft(), l.beltTop(), Layout.BELT_WIDTH, l.beltClip(), false,
-                p -> OrbRenderer.hides(l, l.beltLeft() + p.x(), l.beltTop() + p.y(), p.width(), p.height()));
+        List<ThemeAnimation> animations = ThemeManager.active().animations(canvas, false);
+        if (!animations.isEmpty()) {
+            HiddenAnimations.update(l, ThemeManager.active());
+            ThemeDraw.animations(g, animations, l.beltLeft(), l.beltTop(), Layout.BELT_WIDTH, l.beltClip(), false, HiddenAnimations::hidden);
+        }
         overhangs(g, l, s);
         if (XpRenderer.inMedallion() && !s.vehicle().jumpShown()) {
             XpRenderer.divider(g, l);
+            if (!dividerInFront(l)) {
+                dividerAnimations(g, l);
+            }
         }
         if (l.skillRow()) {
             SkillRenderer.render(g, l, s.skills(), partialTick, () -> overhangsInFront(g, l, s));
@@ -120,9 +126,28 @@ public final class BeltRenderer {
         g.flush();
     }
 
+    /** What the divider has beyond its place, and with it what moves on it, is drawn in front of the skill frames. */
+    private static boolean dividerInFront(Layout l) {
+        return ThemeManager.decorations() && ThemeManager.active().overhangInFront(XpRenderer.dividerPart(l));
+    }
+
+    /** What moves on the divider, in one piece with what it has beyond its place. */
+    private static void dividerAnimations(GuiGraphics g, Layout l) {
+        ThemePart part = XpRenderer.dividerPart(l);
+        List<ThemeAnimation> animations = ThemeManager.active().animations(part, false);
+        if (animations.isEmpty()) {
+            return;
+        }
+        // ImmediatelyFast would draw the divider after them
+        g.flush();
+        blend();
+        ThemeDraw.animations(g, animations, l.dividerX(), l.dividerY(), part.width(), ThemeManager.decorations() ? ThemeDraw.Clip.NONE
+                : ThemeDraw.Clip.box(part.width(), part.height()), false, a -> false);
+    }
+
     /**
      * The overhang of the divider and of the selection, if the theme wants it in front ({@code overhangFront}): after the skill frames, before
-     * the cooldowns, the keys, the selection itself and the items.
+     * the cooldowns, the keys, the selection itself and the items. What moves on the divider comes with it.
      */
     private static void overhangsInFront(GuiGraphics g, Layout l, HudState s) {
         Theme theme = ThemeManager.active();
@@ -134,6 +159,7 @@ public final class BeltRenderer {
         blend();
         if (XpRenderer.inMedallion() && !s.vehicle().jumpShown() && theme.overhangInFront(XpRenderer.dividerPart(l))) {
             ThemeDraw.overhang(g, theme.part(XpRenderer.dividerPart(l)), l.dividerX(), l.dividerY(), ThemeDraw.Clip.NONE);
+            dividerAnimations(g, l);
         }
         if (theme.overhangInFront(ThemePart.HOTBAR_SELECTION)) {
             ThemeDraw.overhang(g, theme.part(ThemePart.HOTBAR_SELECTION), l.selectionX(Mth.clamp(s.selected(), 0, 8)), l.selectionY(), ThemeDraw.Clip.NONE);

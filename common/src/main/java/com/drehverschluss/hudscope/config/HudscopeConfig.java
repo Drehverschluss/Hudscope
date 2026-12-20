@@ -55,7 +55,8 @@ public final class HudscopeConfig {
             "true: the decorations of a theme around the belt and the orbs (battlements, lanterns) are drawn; the item name, the effects and the",
             "chat move up where a crown needs it. false: everything outside the belt (332 x 67) and the orb frames (81 x 81) is cut off.");
     public static final ConfigKey.Bool THEME_ANIMATIONS = new ConfigKey.Bool(THEME_SECTION, "animations", true,
-            "true: moving decorations of a theme move (steam, flickering lanterns), if it has any. false: they stand still.");
+            "true: moving decorations of a theme move (steam, gears, flickering lanterns), if it has any. false: they stand still; only gauges keep",
+            "showing their value.");
 
     public static final String LAYOUT_SECTION = "layout";
     public static final ConfigKey.PlacementKey LAYOUT_BELT = new ConfigKey.PlacementKey(LAYOUT_SECTION, HudPart.BELT.key(), false,

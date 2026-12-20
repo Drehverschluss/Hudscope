@@ -13,7 +13,6 @@ import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import java.util.List;
 import java.util.function.Predicate;
-import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.GameRenderer;
 import org.joml.Matrix4f;
@@ -134,26 +133,24 @@ public final class ThemeDraw {
     }
 
     /**
-     * What moves on a canvas ({@code theme.animations}; else it stands still), right after the canvas and cut like it. Blending must be on.
+     * What moves on a canvas or the divider ({@code theme.animations}; else it stands still), right after it and cut like it. Blending must be on.
      *
      * @param mirrored the canvas is drawn mirrored: places and pictures are too
-     * @param hidden   pictures that cannot be seen and are left out
+     * @param hidden   animations that cannot be seen and are left out
      */
     public static void animations(GuiGraphics g, List<ThemeAnimation> animations, int boxX, int boxY, int boxWidth, Clip clip, boolean mirrored,
-            Predicate<Graphic> hidden) {
+            Predicate<ThemeAnimation> hidden) {
         if (animations.isEmpty()) {
             return;
         }
         boolean running = HudscopeConfig.themeAnimations();
-        long now = Util.getMillis();
         for (ThemeAnimation a : animations) {
-            float alpha = a.alpha(now, running);
-            Graphic picture = a.picture(now, running);
-            if (alpha <= 0f || hidden.test(picture)) {
+            float alpha = a.alpha(AnimationClocks.time(a), running);
+            if (alpha <= 0f || hidden.test(a)) {
                 continue;
             }
             RenderSystem.setShaderColor(1f, 1f, 1f, alpha);
-            quad(g, picture, boxX, boxY, boxWidth, clip, mirrored, mirrored != a.mirror());
+            quad(g, AnimationClocks.picture(a, running), boxX, boxY, boxWidth, clip, mirrored, mirrored != a.mirror());
         }
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
     }

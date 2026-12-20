@@ -9,9 +9,12 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.platform.NativeImage;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.Reader;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.BitSet;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -71,8 +74,8 @@ import net.minecraft.server.packs.resources.ResourceManager;
  * the pictures of the theme and never comes from a fallback theme. {@code "overhangFront"} puts what the divider or the selection has beyond
  * its place in front of the skill frames ({@link #overhangFront}); it goes with the pictures of the theme that has it.
  * <p>
- * <b>Animations:</b> {@code "animations"} lists what moves on the belt and the orb frames ({@link ThemeAnimation}, {@link #animations}). Like
- * the overlays they come from the theme and the resource pack of the picture they lie on, else they are missing. An entry that fails a check
+ * <b>Animations:</b> {@code "animations"} lists what moves on the belt, the orb frames and the XP divider ({@link ThemeAnimation},
+ * {@link #animations}). Like the overlays they come from the theme and the resource pack of the picture they lie on, else they are missing. An entry that fails a check
  * is left out with a warning, the rest of the theme stays.
  * <p>
  * <b>Which:</b> {@code theme.default}, or with {@code theme.byDimension} the theme of the current dimension in {@code theme.dimensions}.
@@ -103,7 +106,7 @@ public final class ThemeManager {
 
     /** Until the first resource reload: no graphics, the colours of 0.2.0. */
     private static final Theme NONE = new Theme(FORGE, "Forge", "", Map.of(), Map.of(), null, Map.of(), Theme.FORGE_GROOVE_FROM, Theme.FORGE_GROOVE_TO,
-            ThemeColors.FORGE, Map.of(), Set.of(), Map.of(), List.of());
+            ThemeColors.FORGE, Map.of(), Set.of(), Map.of(), List.of(), null, null);
 
     /** Loaded themes, "Forge" first. */
     private static volatile Map<ResourceLocation, Theme> themes = Map.of();
@@ -360,11 +363,21 @@ public final class ThemeManager {
         final Set<String> front = new LinkedHashSet<>();
         /** {@code "animations"} of the theme.json as it stands there. */
         final List<Moving> moving = new ArrayList<>();
-        /** Those that passed the checks, by the picture they lie on. */
+        /** Those whose pictures passed the checks, in their order. */
+        final Map<Moving, ThemeAnimation> read = new LinkedHashMap<>();
+        /** The same with their clocks, by the picture they lie on. */
         final Map<ThemePart, List<ThemeAnimation>> animations = new EnumMap<>(ThemePart.class);
         final List<ThemeAnimation> rightAnimations = new ArrayList<>();
         /** The animations used, for the report. */
         final List<String> animated = new ArrayList<>();
+        /** Who says how fast the animations with the same {@code "link"} run. */
+        final Map<String, Moving> leaders = new LinkedHashMap<>();
+        /** The decoded pictures of animations while the theme is read: one strip often serves several entries. */
+        final Map<String, Pixels> strips = new LinkedHashMap<>();
+        /** The orb frames while the theme is read, left and right: what an animation may cover because the frame already does. */
+        final Pixels[] framePixels = new Pixels[2];
+        /** The opaque GUI pixels of the orb frames, left and right. */
+        final Cells[] frameCells = new Cells[2];
         /** {@code "grooveCovered"} of its orb frames: the left one, the right one. */
         final List<List<float[]>> grooveCovered = new ArrayList<>(List.of(List.of(), List.of()));
         /** Which GUI pixels of the belts and of the graphics on them are covered, for {@link #behindBelt}. */
@@ -421,11 +434,25 @@ public final class ThemeManager {
      * One entry of {@code "animations"}, see {@link #animations}.
      *
      * @param where  the entry, for the log
-     * @param on     the file name of the picture it lies on: belt, belt_flat, orb_frame or the right orb frame
+     * @param number its place in the list, from 1
+     * @param on     the file name of the picture it lies on: belt, belt_flat, orb_frame, the right orb frame or a divider
      * @param frames pictures of the strip; 1 for a pulse
+     * @param speed  null: none
+     * @param link   null: none
+     * @param value  null: the pictures follow the time
      */
-    private record Moving(String where, String file, String on, int x, int y, int frames, ThemeAnimation.Pulse pulse, float from, float to, int time, int start,
-            boolean mirror) {}
+    private record Moving(String where, int number, String file, String on, int x, int y, int frames, ThemeAnimation.Pulse pulse, float from, float to, int time,
+            int start, boolean mirror, boolean reverse, ThemeAnimation.Speed speed, String link, ThemeAnimation.Value value) {}
+
+    /** A picture in its own pixels (only the alpha is looked at), and where it starts in its place, in GUI pixels. */
+    private record Pixels(int[] argb, int w, int h, int scale, int x, int y) {
+        /** The pixel under the middle of a pixel of another picture, given in GUI pixels of the place, is fully opaque. */
+        boolean opaqueAt(double gx, double gy) {
+            int px = (int) Math.floor((gx - x) * scale);
+            int py = (int) Math.floor((gy - y) * scale);
+            return px >= 0 && py >= 0 && px < w && py < h && argb[py * w + px] >>> 24 == 255;
+        }
+    }
 
     /** Resources reloaded (F3+T, start): reads every theme again. Never throws. */
     public static void reload(ResourceManager manager) {
@@ -639,7 +666,7 @@ public final class ThemeManager {
             Integer layer = integer(e.getValue());
             if (part == null) {
                 problems.add("\"layers\" has \"" + e.getKey() + "\", which is no part of the HUD (known: "
-                        + String.join(", ", java.util.Arrays.stream(HudPart.values()).map(HudPart::key).toList()) + "); ignored");
+                        + String.join(", ", Arrays.stream(HudPart.values()).map(HudPart::key).toList()) + "); ignored");
             } else if (layer == null || Math.abs(layer) > HudLayers.LIMIT) {
                 problems.add("layers." + part.key() + " = " + e.getValue() + " is no whole number from -" + HudLayers.LIMIT + " to " + HudLayers.LIMIT + "; ignored");
             } else {
@@ -670,8 +697,12 @@ public final class ThemeManager {
         }
     }
 
-    private static final List<String> STRIP_KEYS = List.of("file", "on", "x", "y", "frames", "time", "start", "mirror");
-    private static final List<String> PULSE_KEYS = List.of("file", "on", "x", "y", "pulse", "from", "to", "time", "start", "mirror");
+    private static final List<String> STRIP_KEYS = List.of("file", "on", "x", "y", "frames", "time", "start", "mirror", "reverse", "speed", "link");
+    private static final List<String> PULSE_KEYS = List.of("file", "on", "x", "y", "pulse", "from", "to", "time", "start", "mirror", "speed", "link");
+    /** A strip that shows a value: no time, so nothing that needs one. */
+    private static final List<String> VALUE_KEYS = List.of("file", "on", "x", "y", "frames", "mirror", "value");
+    private static final List<String> SPEED_KEYS = List.of("by", "still", "sneak", "walk", "sprint", "wobble");
+    private static final ThemePart[] DIVIDERS = {ThemePart.XP_DIVIDER_ENGRAVED, ThemePart.XP_DIVIDER_BRONZE, ThemePart.XP_DIVIDER_PLAIN};
     /** How far from the place of its picture an animation may start, in GUI pixels. */
     private static final int MAX_ANIMATION_OFFSET = 512;
     /** Longest loop of an animation, and its latest start, in ms. */
@@ -682,7 +713,9 @@ public final class ThemeManager {
      * {@code { "file": "steam", "on": "orb_frame", "x": 20, "y": -44, "frames": 16, "time": 1600 }} (a strip of pictures, one below the other) or
      * {@code { "file": "glow", "on": "belt", "x": 4, "y": 30, "pulse": "flicker", "from": 0.6, "to": 1.0, "time": 3200 }} (one picture whose
      * opacity changes, "wave" or "flicker"). {@code x} and {@code y} count from the place of the picture it lies on, {@code start} delays it and
-     * {@code mirror} flips the picture. An entry that is wrong is left out with a warning; the pictures are checked in {@link #readAnimation}.
+     * {@code mirror} flips the picture, {@code reverse} lets a strip run backwards. {@code "speed"} ({@link #speed}) changes how fast it runs,
+     * {@code "link"} names entries that share one clock, {@code "value"} ({@link #value}) picks the picture of a strip by a value of the game
+     * instead of the time. An entry that is wrong is left out with a warning; the pictures are checked in {@link #readAnimation}.
      */
     private static void animations(JsonElement list, Raw raw, List<String> problems) {
         if (!list.isJsonArray()) {
@@ -704,21 +737,29 @@ public final class ThemeManager {
             if (!file.isEmpty()) {
                 where += " (" + file + ")";
             }
-            Moving moving = moving(e, where, file, raw, problems);
-            if (moving != null) {
-                raw.moving.add(moving);
+            Moving moving = moving(e, where, number, file, raw, problems);
+            if (moving == null) {
+                continue;
+            }
+            raw.moving.add(moving);
+            if (moving.link != null && moving.speed != null) {
+                Moving leader = raw.leaders.putIfAbsent(moving.link, moving);
+                if (leader != null && !leader.speed.equals(moving.speed)) {
+                    problems.add(where + ": \"link\" \"" + moving.link + "\" already has the \"speed\" of " + leader.where + "; this one is not used");
+                }
             }
         }
     }
 
     /** One entry; null: wrong, the reason is in the problems. */
-    private static Moving moving(JsonObject e, String where, String file, Raw raw, List<String> problems) {
+    private static Moving moving(JsonObject e, String where, int number, String file, Raw raw, List<String> problems) {
         boolean strip = e.has("frames");
+        boolean valued = strip && e.has("value");
         if (strip == e.has("pulse")) {
             problems.add(where + " needs either \"frames\" or \"pulse\"" + (strip ? ", not both" : "") + "; left out");
             return null;
         }
-        unknownKeys(where, e, strip ? STRIP_KEYS : PULSE_KEYS, problems);
+        unknownKeys(where, e, valued ? VALUE_KEYS : strip ? STRIP_KEYS : PULSE_KEYS, problems);
         if (file.isEmpty() || !ResourceLocation.isValidPath(file)) {
             problems.add(where + ": \"file\": " + e.get("file") + " is no file name of a picture in the theme folder; left out");
             return null;
@@ -726,6 +767,9 @@ public final class ThemeManager {
         List<String> canvases = new ArrayList<>(List.of(ThemePart.BELT.file(), ThemePart.BELT_FLAT.file(), ThemePart.ORB_FRAME.file()));
         if (raw.right != null) {
             canvases.add(raw.right);
+        }
+        for (ThemePart divider : DIVIDERS) {
+            canvases.add(divider.file());
         }
         String on = string(e, "on", "", problems);
         if (!canvases.contains(on)) {
@@ -767,6 +811,11 @@ public final class ThemeManager {
             from = low.floatValue();
             to = high.floatValue();
         }
+        ThemeAnimation.Value value = valued ? value(e.get("value"), where, problems) : null;
+        if (valued) {
+            return value == null ? null : new Moving(where, number, file, on, x, y, frames, null, from, to, 0, 0, flag(e, "mirror", where, "not mirrored", problems), false,
+                    null, null, value);
+        }
         Integer time = integer(e.get("time"));
         int shortest = strip ? frames * ThemeAnimation.MIN_FRAME_TIME : ThemeAnimation.MIN_PULSE_TIME;
         if (time == null || time < shortest || time > MAX_ANIMATION_TIME) {
@@ -779,16 +828,102 @@ public final class ThemeManager {
             problems.add(where + ": \"start\": " + e.get("start") + " must be whole ms from 0 to " + MAX_ANIMATION_TIME + "; starting at 0");
             start = 0;
         }
-        boolean mirror = false;
-        if (e.has("mirror")) {
-            JsonElement m = e.get("mirror");
-            if (m.isJsonPrimitive() && m.getAsJsonPrimitive().isBoolean()) {
-                mirror = m.getAsBoolean();
+        String link = null;
+        if (e.has("link")) {
+            JsonElement l = e.get("link");
+            if (l.isJsonPrimitive() && !l.getAsString().isBlank()) {
+                link = l.getAsString();
             } else {
-                problems.add(where + ": \"mirror\": " + m + " must be true or false; not mirrored");
+                problems.add(where + ": \"link\": " + l + " must be a name; it runs alone");
             }
         }
-        return new Moving(where, file, on, x, y, frames, pulse, from, to, time, start, mirror);
+        return new Moving(where, number, file, on, x, y, frames, pulse, from, to, time, start, flag(e, "mirror", where, "not mirrored", problems),
+                strip && flag(e, "reverse", where, "not reversed", problems), e.has("speed") ? speed(e.get("speed"), where, problems) : null, link, null);
+    }
+
+    /** true or false; anything else is false with a warning. */
+    private static boolean flag(JsonObject e, String key, String where, String instead, List<String> problems) {
+        JsonElement m = e.get(key);
+        if (m == null) {
+            return false;
+        }
+        if (m.isJsonPrimitive() && m.getAsJsonPrimitive().isBoolean()) {
+            return m.getAsBoolean();
+        }
+        problems.add(where + ": \"" + key + "\": " + m + " must be true or false; " + instead);
+        return false;
+    }
+
+    /**
+     * {@code "speed": { "by": "movement", "still": 0.6, "sneak": 0.8, "walk": 1.0, "sprint": 2.0, "wobble": 0.2 }}: factors on the speed that
+     * {@code time} gives, and how much it calmly changes by itself. Everything may be left out. What is wrong is not used, with a warning; the
+     * animation runs anyway.
+     */
+    private static ThemeAnimation.Speed speed(JsonElement element, String where, List<String> problems) {
+        if (!element.isJsonObject()) {
+            problems.add(where + ": \"speed\": " + element + " needs an object, e.g. { \"by\": \"movement\", \"still\": 0.6, \"sprint\": 2.0 }; it runs steadily");
+            return null;
+        }
+        JsonObject s = element.getAsJsonObject();
+        unknownKeys(where + " speed", s, SPEED_KEYS, problems);
+        boolean movement = false;
+        if (s.has("by")) {
+            movement = s.get("by").isJsonPrimitive() && s.get("by").getAsString().equals("movement");
+            if (!movement) {
+                problems.add(where + ": \"speed\" by " + s.get("by") + " is not known (known: movement); its speed does not change by it");
+            }
+        }
+        return new ThemeAnimation.Speed(movement, factor(s, "still", ThemeAnimation.Speed.STILL, ThemeAnimation.Speed.MAX, where, problems),
+                factor(s, "sneak", ThemeAnimation.Speed.SNEAK, ThemeAnimation.Speed.MAX, where, problems),
+                factor(s, "walk", ThemeAnimation.Speed.WALK, ThemeAnimation.Speed.MAX, where, problems),
+                factor(s, "sprint", ThemeAnimation.Speed.SPRINT, ThemeAnimation.Speed.MAX, where, problems),
+                factor(s, "wobble", 0f, ThemeAnimation.Speed.MAX_WOBBLE, where, problems));
+    }
+
+    private static float factor(JsonObject s, String key, float otherwise, float max, String where, List<String> problems) {
+        if (!s.has(key)) {
+            return otherwise;
+        }
+        Double number = number(s.get(key));
+        if (number == null || number < 0 || number > max) {
+            problems.add(where + ": \"speed\" " + key + " " + s.get(key) + " must be a number from 0 to " + ThemeAnimation.show(max) + "; using " + ThemeAnimation.show(otherwise));
+            return otherwise;
+        }
+        return number.floatValue();
+    }
+
+    /**
+     * {@code "value": { "by": "temperature", "from": -150, "to": 150, "shake": { "below": -100, "above": 100 } }}: the first picture at
+     * {@code from}, the last one at {@code to}; from {@code below} down and from {@code above} up the picture shakes. null: wrong, left out. A value
+     * this version does not know counts as missing (the picture in the middle), so a theme for a later version still looks right.
+     */
+    private static ThemeAnimation.Value value(JsonElement element, String where, List<String> problems) {
+        JsonObject v = element.isJsonObject() ? element.getAsJsonObject() : new JsonObject();
+        Double from = number(v.get("from"));
+        Double to = number(v.get("to"));
+        if (from == null || to == null || from.floatValue() == to.floatValue()) {
+            problems.add(where + ": \"value\": " + element + " needs \"by\" and two different numbers \"from\" (first picture) and \"to\" (last picture); left out");
+            return null;
+        }
+        unknownKeys(where + " value", v, List.of("by", "from", "to", "shake"), problems);
+        ThemeAnimation.Source source = v.has("by") && v.get("by").isJsonPrimitive() ? ThemeAnimation.Source.byName(v.get("by").getAsString()) : null;
+        if (source == null) {
+            problems.add(where + ": \"value\" by " + v.get("by") + " is not known (known: " + String.join(", ", Arrays.stream(ThemeAnimation.Source.values())
+                    .map(ThemeAnimation.Source::key).toList()) + "); it shows the picture in the middle");
+        }
+        Double below = null;
+        Double above = null;
+        if (v.has("shake")) {
+            JsonObject s = v.get("shake").isJsonObject() ? v.get("shake").getAsJsonObject() : new JsonObject();
+            unknownKeys(where + " shake", s, List.of("below", "above"), problems);
+            below = number(s.get("below"));
+            above = number(s.get("above"));
+            if (below == null && above == null || s.has("below") && below == null || s.has("above") && above == null) {
+                problems.add(where + ": \"shake\": " + v.get("shake") + " needs a number \"below\" or \"above\" or both; "
+                        + (below == null && above == null ? "it does not shake" : "the other one is not used"));
+            }
+        }
+        return new ThemeAnimation.Value(source, from.floatValue(), to.floatValue(), below != null ? below.floatValue() : null, above != null ? above.floatValue() : null);
     }
 
     /** Largest side of a sprite in GUI pixels. */
@@ -960,6 +1095,53 @@ public final class ThemeManager {
         for (Moving moving : raw.moving) {
             readAnimation(manager, raw, moving);
         }
+        clocks(raw);
+        raw.strips.clear();
+        Arrays.fill(raw.framePixels, null);
+    }
+
+    /**
+     * Gives the animations with a {@code "speed"} or a {@code "link"} their clocks. No picture may be shown for less than
+     * {@link ThemeAnimation#MIN_FRAME_TIME}: the entry of a link that reaches that first limits all of them.
+     */
+    private static void clocks(Raw raw) {
+        Map<String, Float> limits = new LinkedHashMap<>();
+        Map<String, Moving> first = new LinkedHashMap<>();
+        raw.read.forEach((moving, a) -> {
+            String key = clockKey(raw, moving);
+            if (key != null && (!limits.containsKey(key) || a.limit() < limits.get(key))) {
+                limits.put(key, a.limit());
+                first.put(key, moving);
+            }
+        });
+        Map<String, ThemeAnimation.Clock> clocks = new LinkedHashMap<>();
+        first.forEach((key, moving) -> {
+            ThemeAnimation.Speed speed = speedOf(raw, moving);
+            float limit = limits.get(key);
+            if (speed.fastest() > limit) {
+                warn(raw.id, "theme.json: " + moving.where + ": at speed " + ThemeAnimation.show(speed.fastest()) + " " + (moving.pulse != null ? "its loop would take less than "
+                        + ThemeAnimation.MIN_PULSE_TIME : "its pictures would change faster than every " + ThemeAnimation.MIN_FRAME_TIME) + " ms; it runs at most at "
+                        + ThemeAnimation.show(Math.round(limit * 100f) / 100f));
+            }
+            clocks.put(key, new ThemeAnimation.Clock(key, speed, limit));
+        });
+        raw.read.forEach((moving, a) -> {
+            ThemePart part = ThemePart.byFile(moving.on);
+            boolean right = part == null;
+            ThemeAnimation animation = clockKey(raw, moving) == null ? a : a.with(clocks.get(clockKey(raw, moving)));
+            (right ? raw.rightAnimations : raw.animations.computeIfAbsent(part, p -> new ArrayList<>())).add(animation);
+            raw.animated.add(animation.describe(moving.link, moving.link == null || raw.leaders.get(moving.link) == moving ? moving.speed : null) + " on " + moving.on);
+        });
+    }
+
+    /** null: it runs on the real time. */
+    private static String clockKey(Raw raw, Moving moving) {
+        return moving.value != null || moving.link == null && moving.speed == null ? null : raw.id + (moving.link != null ? " link " + moving.link : " animation " + moving.number);
+    }
+
+    private static ThemeAnimation.Speed speedOf(Raw raw, Moving moving) {
+        Moving leader = moving.link != null ? raw.leaders.get(moving.link) : moving;
+        return leader != null && leader.speed != null ? leader.speed : ThemeAnimation.Speed.STEADY;
     }
 
     /**
@@ -986,13 +1168,21 @@ public final class ThemeManager {
         if (resource == null) {
             return;
         }
-        try (InputStream in = resource.open(); NativeImage image = NativeImage.read(in)) {
+        try {
             String[] problem = new String[1];
-            int scale = scaleOf(raw, resource, moving.file, problem, null);
-            int pw = image.getWidth();
-            int ph = image.getHeight() / moving.frames;
-            if (problem[0] == null && image.getHeight() % moving.frames != 0) {
-                problem[0] = "is " + image.getHeight() + " pixels high, which cannot be divided into " + moving.frames + " frames of the same height";
+            String pack = resource.sourcePackId();
+            Pixels strip = raw.strips.get(moving.file + "|" + pack);
+            if (strip == null) {
+                strip = pixels(resource, scaleOf(raw, resource, moving.file, problem, null));
+                if (problem[0] == null) {
+                    raw.strips.put(moving.file + "|" + pack, strip);
+                }
+            }
+            int scale = strip.scale;
+            int pw = strip.w;
+            int ph = strip.h / moving.frames;
+            if (problem[0] == null && strip.h % moving.frames != 0) {
+                problem[0] = "is " + strip.h + " pixels high, which cannot be divided into " + moving.frames + " frames of the same height";
             }
             if (problem[0] == null && (pw % scale != 0 || ph % scale != 0)) {
                 problem[0] = (moving.frames > 1 ? "has frames of " : "is ") + pw + " x " + ph + ", which is no whole multiple of its scale " + scale;
@@ -1003,8 +1193,8 @@ public final class ThemeManager {
             }
             int w = pw / scale;
             int h = ph / scale;
-            String pack = resource.sourcePackId();
             boolean own = scale > 1 || !manager.getResource(location).get().sourcePackId().equals(pack);
+            Cells cells = new Cells(moving.x, moving.y, w, h, new BitSet());
             Graphic.Edges edges = Graphic.Edges.NONE;
             String covers = null;
             List<Graphic> pictures = new ArrayList<>();
@@ -1012,12 +1202,13 @@ public final class ThemeManager {
                 int[] pixels = new int[pw * ph];
                 for (int py = 0; py < ph; py++) {
                     for (int px = 0; px < pw; px++) {
-                        // only the alpha is looked at
-                        pixels[py * pw + (moving.mirror ? pw - 1 - px : px)] = image.getPixelRGBA(px, i * ph + py);
+                        pixels[py * pw + (moving.mirror ? pw - 1 - px : px)] = strip.argb[(i * ph + py) * pw + px];
                     }
                 }
                 edges = edges.max(edges(pixels, pw, ph, scale, moving.x, moving.y, part));
+                cells.addVisible(pixels, pw, ph, scale);
                 if (covers == null && part == ThemePart.ORB_FRAME) {
+                    clearOver(raw.framePixels[right ? 1 : 0], pixels, pw, ph, scale, moving.x, moving.y);
                     covers = liquidCovered(pixels, pw, ph, scale, moving.x, moving.y, right, raw.grooveFrom, raw.grooveTo, raw.grooveCovered.get(right ? 1 : 0));
                 }
                 Graphic.Slice slice = moving.frames > 1 ? new Graphic.Slice(i, moving.frames) : null;
@@ -1028,9 +1219,8 @@ public final class ThemeManager {
             if (covers != null) {
                 warn(raw.id, moving.where + ": " + moving.file + ".png " + covers + "; used anyway");
             }
-            ThemeAnimation animation = new ThemeAnimation(moving.file, pictures, moving.pulse, moving.from, moving.to, moving.time, moving.start, moving.mirror);
-            (right ? raw.rightAnimations : raw.animations.computeIfAbsent(part, p -> new ArrayList<>())).add(animation);
-            raw.animated.add(animation.describe() + " on " + moving.on);
+            raw.read.put(moving, new ThemeAnimation(moving.file, pictures, moving.pulse, moving.from, moving.to, moving.time, moving.start, moving.mirror, moving.reverse,
+                    null, moving.value, cells));
             // the edges of the left frame count for both orbs
             Graphic left = raw.own.get(part);
             raw.own.put(part, left.reaching(right ? edges.mirrored() : edges));
@@ -1040,6 +1230,32 @@ public final class ThemeManager {
             }
         } catch (Exception e) {
             warn(raw.id, moving.where + ": " + moving.file + ".png cannot be read (" + e + "); left out");
+        }
+    }
+
+    private static Pixels pixels(Resource resource, int scale) throws IOException {
+        try (InputStream in = resource.open(); NativeImage image = NativeImage.read(in)) {
+            int w = image.getWidth();
+            int h = image.getHeight();
+            int[] pixels = new int[w * h];
+            for (int py = 0; py < h; py++) {
+                for (int px = 0; px < w; px++) {
+                    // only the alpha is looked at
+                    pixels[py * w + px] = image.getPixelRGBA(px, py);
+                }
+            }
+            return new Pixels(pixels, w, h, scale, 0, 0);
+        }
+    }
+
+    /** An animation covers nothing where the frame below it is opaque anyway (a gear over its own disc, over the groove). */
+    private static void clearOver(Pixels frame, int[] pixels, int w, int h, int scale, int x, int y) {
+        for (int py = 0; frame != null && py < h; py++) {
+            for (int px = 0; px < w; px++) {
+                if (frame.opaqueAt(x + (px + 0.5) / scale, y + (py + 0.5) / scale)) {
+                    pixels[py * w + px] = 0;
+                }
+            }
         }
     }
 
@@ -1194,6 +1410,10 @@ public final class ThemeManager {
             String covers = covers(pixels, pw, ph, scale, x, y, part);
             if (covers != null) {
                 warn(raw.id, file + ".png " + covers + "; used anyway");
+            }
+            if (part == ThemePart.ORB_FRAME) {
+                raw.framePixels[right ? 1 : 0] = new Pixels(pixels, pw, ph, scale, x, y);
+                raw.frameCells[right ? 1 : 0] = Cells.opaque(pixels, pw, ph, scale, x, y);
             }
             if (!right && (part == ThemePart.BELT || part == ThemePart.BELT_FLAT || ON_BELT.containsValue(part))) {
                 raw.masks.put(part, Mask.of(pixels, pw, scale, w, h, x, y));
@@ -1687,7 +1907,7 @@ public final class ThemeManager {
             }
         }
         Map<ThemePart, List<ThemeAnimation>> animations = new EnumMap<>(ThemePart.class);
-        for (ThemePart part : new ThemePart[] {ThemePart.BELT, ThemePart.BELT_FLAT, ThemePart.ORB_FRAME}) {
+        for (ThemePart part : parts.keySet()) {
             Graphic canvas = parts.get(part);
             Raw owner = canvas != null ? raws.get(canvas.theme()) : null;
             if (owner != null && owner.animations.containsKey(part)) {
@@ -1713,7 +1933,8 @@ public final class ThemeManager {
         });
         behindBelt(raw, parts, raws);
         return new Theme(raw.id, raw.name, raw.author, parts, overlays, frameOwner.rightFrame, frameOwner.rightOverlays, frameOwner.grooveFrom,
-                frameOwner.grooveTo, ThemeColors.resolve(colors), raw.layers, front, animations, frameOwner.rightAnimations);
+                frameOwner.grooveTo, ThemeColors.resolve(colors), raw.layers, front, animations, frameOwner.rightAnimations, frameOwner.frameCells[0],
+                frameOwner.frameCells[1]);
     }
 
     /** The theme, its fallback, the fallback of that ..., "Forge" at the end (unknown fallbacks and circles go to "Forge", as in {@link #find}). */
