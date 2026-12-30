@@ -3,6 +3,7 @@ package com.drehverschluss.hudscope.compat.irons;
 import com.drehverschluss.hudscope.Constants;
 import com.drehverschluss.hudscope.compat.SkillSource;
 import com.drehverschluss.hudscope.hud.KeyLabels;
+import com.drehverschluss.hudscope.input.HeldSpell;
 import com.drehverschluss.hudscope.state.HudState;
 import com.drehverschluss.hudscope.state.HudState.Skills.Origin;
 import io.redspace.ironsspellbooks.api.magic.SpellSelectionManager;
@@ -18,6 +19,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
@@ -42,6 +44,7 @@ final class IronsSpells implements SkillSource {
     private ClientPacketListener connection;
     private boolean row;
 
+    private final IronsCasts casts = new IronsCasts();
     private String castName = "";
     private int castColor = WHITE;
 
@@ -108,6 +111,21 @@ final class IronsSpells implements SkillSource {
     private static String key(int number, boolean selected) {
         String quick = number < KeyMappings.QUICK_CAST_MAPPINGS.size() ? KeyLabels.of(KeyMappings.QUICK_CAST_MAPPINGS.get(number)) : "";
         return quick.isEmpty() && selected ? KeyLabels.of(KeyMappings.SPELLBOOK_CAST_ACTIVE_KEYMAP) : quick;
+    }
+
+    @Override
+    public HeldSpell press(ResourceLocation spell, KeyMapping key) {
+        return casts.press(spell);
+    }
+
+    @Override
+    public boolean casting() {
+        return casts.casting();
+    }
+
+    @Override
+    public void tickKeys() {
+        casts.tick();
     }
 
     private List<Entry> entries(SpellSelectionManager manager) {

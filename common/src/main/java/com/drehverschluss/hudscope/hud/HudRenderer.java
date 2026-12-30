@@ -2,6 +2,7 @@ package com.drehverschluss.hudscope.hud;
 
 import com.drehverschluss.hudscope.hud.belt.BeltRenderer;
 import com.drehverschluss.hudscope.hud.belt.RollRenderer;
+import com.drehverschluss.hudscope.hud.belt.SkillRenderer;
 import com.drehverschluss.hudscope.hud.effect.EffectRenderer;
 import com.drehverschluss.hudscope.hud.orb.OrbRenderer;
 import com.drehverschluss.hudscope.layout.HudLayers;
@@ -26,6 +27,7 @@ import org.lwjgl.opengl.GL11;
  * <ul>
  *     <li>belt with divider or XP fill, skills, selection frame, frost and soot on its ends, the items and the attack indicator in its
  *     right column ({@link BeltRenderer});</li>
+ *     <li>the skill bars 2 and 3 ({@link SkillRenderer});</li>
  *     <li>each orb with its groove, frame, steam and number ({@link OrbRenderer}; the frames cover the ends of the belt);</li>
  *     <li>armor shield with the toughness and its number, level medallion with the XP and the level;</li>
  *     <li>roll charges ({@link RollRenderer}), artifacts on cooldown with the attack indicator on their third place, temperature readout
@@ -117,6 +119,11 @@ public final class HudRenderer {
         switch (part) {
             case BELT -> {
                 return belt(g, font, l, s, camera, partialTick);
+            }
+            case SKILL_BAR_2, SKILL_BAR_3 -> {
+                if (l.skillBarShown(part)) {
+                    tinted(g, part, () -> SkillRenderer.bar(g, l, part, s.skills(), partialTick));
+                }
             }
             case LEFT_ORB, RIGHT_ORB -> {
                 if (!l.creative()) {

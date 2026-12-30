@@ -1,7 +1,9 @@
 package com.drehverschluss.hudscope.compat;
 
+import com.drehverschluss.hudscope.input.HeldSpell;
 import com.drehverschluss.hudscope.state.HudState;
 import java.util.List;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 
@@ -22,6 +24,34 @@ public interface SkillSource {
     default boolean alwaysRow() {
         return false;
     }
+
+    /**
+     * The player pressed a key of Hudscope for a spell; {@code key} is that key. The spell starts with the first {@link HeldSpell#tick()}, which
+     * comes right after this. Must not throw.
+     *
+     * @return null: the spell is not there
+     */
+    default HeldSpell press(ResourceLocation spell, KeyMapping key) {
+        return null;
+    }
+
+    /** A spell of this mod is being cast or channelled right now; must not throw. */
+    default boolean casting() {
+        return false;
+    }
+
+    /** The key with which the mod gives its keys back to the hotbar is held; must not throw. */
+    default boolean bypassed() {
+        return false;
+    }
+
+    /** The keys of this mod do nothing while a key of Hudscope on the same key casts something. */
+    default boolean givesWay() {
+        return false;
+    }
+
+    /** Start of every client tick with a player, before the keys are looked at; must not throw. */
+    default void tickKeys() {}
 
     /**
      * What a spell mod has to show at this tick.

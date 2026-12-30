@@ -16,6 +16,7 @@
   },
   "groove": { "from": 12.8, "to": 174 },
   "colors": {
-    "grooveEmpty": "#1F1429"
+    "grooveEmpty": "#1F1429",
+    "skillBarFill": "#170D13"
   }
 }

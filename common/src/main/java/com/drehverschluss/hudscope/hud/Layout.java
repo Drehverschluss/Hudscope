@@ -6,6 +6,7 @@ import com.drehverschluss.hudscope.layout.HudLayers;
 import com.drehverschluss.hudscope.layout.HudLayout;
 import com.drehverschluss.hudscope.layout.HudPart;
 import com.drehverschluss.hudscope.layout.HudSizes;
+import com.drehverschluss.hudscope.layout.SkillBars;
 import com.drehverschluss.hudscope.theme.Graphic;
 import com.drehverschluss.hudscope.theme.ThemeManager;
 import com.drehverschluss.hudscope.theme.ThemePart;
@@ -75,9 +76,14 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
     public static final int SKILL_UP = 59;
     /** Items and skill icons (16 x 16) in a slot. */
     public static final int ICON_X = -108;
-    public static final int SKILL_ICON_UP = SKILL_UP - SLOT_INNER_Y;
     /** Top of the cooldown number in a skill icon; the key is in the lower right corner, like the count of an item. */
     public static final int COOLDOWN_TEXT_Y = 4;
+
+    // ---- the skill bars 2 and 3 (layout.SkillBars): nine slots like those of the belt, every 25 px across or every 24 px upright. At their
+    // default place a bar takes a row of 24 px on the belt, its columns right above those of the skill row.
+    public static final int SKILL_BAR_PITCH = SLOT_HEIGHT + 1;
+    public static final int SKILL_BAR_LENGTH = (SKILLS - 1) * SLOT_PITCH + SLOT_WIDTH;
+    public static final int SKILL_BAR_UPRIGHT = (SKILLS - 1) * SKILL_BAR_PITCH + SLOT_HEIGHT;
 
     // ---- sockets of the hotbar and the offhand in the belt graphic: 24 x 24, inside 18 x 18 at +3/+3, the item in its middle at +4/+4
     public static final int SOCKET_SIZE = 24;
@@ -408,12 +414,9 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
         return h - SKILL_UP;
     }
 
-    public int skillIconX(int slot) {
-        return cx + ICON_X + slot * SLOT_PITCH;
-    }
-
-    public int skillIconY() {
-        return h - SKILL_ICON_UP;
+    /** The skill bar 2 or 3 is drawn: shown and with a skill row on the belt; in the layout editor always (a hidden one faded). */
+    public boolean skillBarShown(HudPart bar) {
+        return HudLayout.editor() ? SkillBars.available() : SkillBars.shown(bar, skillRow);
     }
 
     public int hotbarItemX(int slot) {
@@ -718,6 +721,7 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
      * <ul>
      *     <li>the cast bar: {@link #TEXT_ABOVE_CASTBAR} above it, and a crown of its frame {@link #CROWN_TEXT_GAP} below the name; what
      *     is attached to the cast bar (artifacts, class resources, temperature) is on its line and counts like it;</li>
+     *     <li>the skill bars at their default place on the belt; anywhere else they leave the texts where they are;</li>
      *     <li>the belt with its crown (and the shield and medallion at their places), the orbs, a moved shield or medallion, detached parts
      *     and the effect blocks: {@link #CROWN_TEXT_GAP} above their top with the crown;</li>
      *     <li>moved roll charges, only if the texts would lie on them: above their top like the others. Below the crosshair, for example, they
@@ -745,6 +749,11 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
                 || lineInBand(band, HudPart.TEMPERATURE)) {
             int up = height - bar.y();
             band.add(Math.max(scale.toGui(up) + TEXT_ABOVE_CASTBAR, scale.toGui(up + sized(castbar.up(), HudPart.CAST_BAR)) + CROWN_TEXT_GAP));
+        }
+        for (HudPart skills : SkillBars.BARS) {
+            if (SkillBars.onBelt(skills, skillRow)) {
+                band.top(parts.place(skills), sized(ThemeManager.edges(ThemePart.SKILL_FRAME).up(), skills));
+            }
         }
         for (HudPart part : new HudPart[] {HudPart.ARTIFACTS, HudPart.CLASS_RESOURCES, HudPart.TEMPERATURE}) {
             if (HudLayout.shown(part) && (!onCastbar(part) || aboveCastbar(part))) {
@@ -838,9 +847,12 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
         }
     }
 
-    /** Top of the item name of the default layout outside creative with everything in this size, in GUI pixels from the bottom edge of the belt. */
+    /**
+     * Top of the item name of the default layout outside creative with everything in this size, in GUI pixels from the bottom edge of the belt.
+     * With skill bars below the cast bar the crown of the belt reaches less far above them.
+     */
     private int itemNameUp(HudScale scale, double size) {
-        int crowns = Math.max(scale.toGui(sized(beltHeight() + crown, size)), scale.toGui(sized(castbarUp() + castbar.up(), size))) + CROWN_TEXT_GAP;
+        int crowns = Math.max(scale.toGui(sized(beltHeight() + Math.max(0, crown - SkillBars.castBarRaise(skillRow)), size)), scale.toGui(sized(castbarUp() + castbar.up(), size))) + CROWN_TEXT_GAP;
         return Math.max(scale.toGui(sized(castbarUp(), size)) + TEXT_ABOVE_CASTBAR, crowns);
     }
 

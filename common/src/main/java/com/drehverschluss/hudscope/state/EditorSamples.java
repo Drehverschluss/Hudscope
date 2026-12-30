@@ -61,12 +61,12 @@ public final class EditorSamples {
 
     /**
      * What a part needs that is missing, for the layout editor (it draws the part grey with this hint); null: nothing is missing. The cast
-     * bar needs Spell Engine or Iron's Spells, the roll charges Combat Roll, the artifacts the mod Artifacts, the temperature readout Cold Sweat, the class resources a mod with an effect
+     * bar and the skill bars need Spell Engine or Iron's Spells, the roll charges Combat Roll, the artifacts the mod Artifacts, the temperature readout Cold Sweat, the class resources a mod with an effect
      * of {@code class_resources.json}.
      */
     public static Component missing(HudPart part) {
         return switch (part) {
-            case CAST_BAR -> HudSources.skills().isEmpty() ? Component.translatable("hudscope.editor.needs_spell_mod") : null;
+            case CAST_BAR, SKILL_BAR_2, SKILL_BAR_3 -> HudSources.skills().isEmpty() ? Component.translatable("hudscope.editor.needs_spell_mod") : null;
             case ROLL_CHARGES -> HudSources.roll() == RollSource.NONE ? needs("Combat Roll") : null;
             case ARTIFACTS -> HudSources.artifacts() == ArtifactSource.NONE ? needs("Artifacts") : null;
             case TEMPERATURE -> HudSources.temperature() == TemperatureSource.NONE ? needs("Cold Sweat") : null;
@@ -85,7 +85,7 @@ public final class EditorSamples {
             return s;
         }
         HudState.Skills k = s.skills();
-        HudState.Skills skills = new HudState.Skills(k.rowVisible(), k.slots(), new HudState.Cast(SPELL, HALF, 0, SPELL_COLOR, false), k.message(),
+        HudState.Skills skills = new HudState.Skills(k.rowVisible(), k.bars(), new HudState.Cast(SPELL, HALF, 0, SPELL_COLOR, false), k.message(),
                 k.target());
         return new HudState(s.gameMode(), s.creativeLayout(),
                 s.health(), s.maxHealth(), s.absorption(), s.heart(), s.hardcore(),

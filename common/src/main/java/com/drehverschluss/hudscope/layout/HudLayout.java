@@ -27,7 +27,8 @@ import net.minecraft.util.Mth;
  * @param plains   the places without sizes
  * @param poses    from the places without sizes to the real ones; empty: no part has a size
  * @param scales   the sizes shown, with the ones of the parents; empty: no part has a size
- * @param homes    the default places of parts that make room for others there ({@link #keepsClear}), where they differ from {@code defaults}
+ * @param homes    the default places of parts that make room for others there ({@link #keepsClear}, {@link SkillBars}), where they differ from
+ *                 {@code defaults}
  */
 public record HudLayout(int width, int height, boolean skillRow, Map<HudPart, Rect> places, Map<HudPart, Rect> defaults, Map<HudPart, Rect> plains,
         Map<HudPart, PartPose> poses, Map<HudPart, Double> scales, Map<HudPart, Rect> homes) {
@@ -71,22 +72,33 @@ public record HudLayout(int width, int height, boolean skillRow, Map<HudPart, Re
         Map<HudPart, Rect> places = new EnumMap<>(HudPart.class);
         Map<HudPart, Rect> raw = new EnumMap<>(HudPart.class);
         Map<HudPart, Rect> defaults = new EnumMap<>(HudPart.class);
+        Map<HudPart, Rect> homes = new EnumMap<>(HudPart.class);
         for (HudPart part : HudPart.values()) {
             if (part.floating()) {
                 continue;
             }
             Placement p = placement(part);
-            int w = part.width(p.attached());
-            int h = part.height(skillRow);
+            int w = part.width(p);
+            int h = part.height(p, skillRow);
             Rect standard = standard(part, places, width, height, skillRow, creative, w, h, shiftLeft, shiftRight);
             Rect place = p.attached() ? standard.moved(p.x(), p.y())
                     : new Rect(p.anchor().resolveX(width, w, p.x()), p.anchor().resolveY(height, h, p.y()), w, h);
+            if (part.skillBar()) {
+                Rect home = home(part, places.get(part.parent()), width, height, skillRow);
+                homes.put(part, home);
+                place = SkillBars.atHome(part) ? home : place;
+            }
             defaults.put(part, standard);
             raw.put(part, place);
             places.put(part, onScreen(place, width, height));
         }
-        HudLayout plain = new HudLayout(width, height, skillRow, places, defaults, places, Map.of(), Map.of(), Map.of());
+        HudLayout plain = new HudLayout(width, height, skillRow, places, defaults, places, Map.of(), Map.of(), homes);
         return new HudSizes(plain, raw, defaults, hud);
+    }
+
+    /** The row of a skill bar on the belt; its default place is the lowest one, from which a moved bar counts, whatever the other bar does. */
+    private static Rect home(HudPart bar, Rect belt, int width, int height, boolean skillRow) {
+        return attached(bar, belt, width, height, Layout.SKILL_BAR_LENGTH, Layout.SLOT_HEIGHT, 0, -SkillBars.raise(bar, skillRow));
     }
 
     /**
@@ -104,7 +116,7 @@ public record HudLayout(int width, int height, boolean skillRow, Map<HudPart, Re
      * This layout with some parts moved.
      *
      * @param moves    how far (x, y), real HUD pixels
-     * @param newHomes where they would be without deviation
+     * @param newHomes where they would be without deviation (the skill bars keep theirs)
      * @param hud      screen pixels per HUD pixel
      */
     public HudLayout moved(Map<HudPart, double[]> moves, Map<HudPart, Rect> newHomes, double hud) {
@@ -118,7 +130,9 @@ public record HudLayout(int width, int height, boolean skillRow, Map<HudPart, Re
                 movedPlaces.put(part, pose.real(p.from()));
             }
         });
-        return new HudLayout(width, height, skillRow, movedPlaces, defaults, plains, movedPoses, scales, newHomes);
+        Map<HudPart, Rect> allHomes = new EnumMap<>(homes);
+        allHomes.putAll(newHomes);
+        return new HudLayout(width, height, skillRow, movedPlaces, defaults, plains, movedPoses, scales, allHomes);
     }
 
     /** The part whose place an attached part follows: its parent, for the temperature above the flat belt the belt; null: the screen. */
@@ -132,6 +146,8 @@ public record HudLayout(int width, int height, boolean skillRow, Map<HudPart, Re
      * <ul>
      *     <li>the artifacts and the class resources move outwards for the decorations of the frame of the cast bar;</li>
      *     <li>the temperature readout stands above the shield with the flat belt (the shield rises above it there), without that shift;</li>
+     *     <li>the cast bar stands above the skill bars at their default place ({@link SkillBars});</li>
+     *     <li>an upright skill bar stands on the middle of the belt;</li>
      *     <li>the roll charges stand above the flat belt while the medallion is in its right column (not in creative).</li>
      * </ul>
      */
@@ -145,6 +161,12 @@ public record HudLayout(int width, int height, boolean skillRow, Map<HudPart, Re
         Rect r = attached(part, places.get(part.parent()), width, height, w, h, 0, 0);
         if (part == HudPart.ARTIFACTS) {
             return r.moved(-shiftLeft, 0);
+        }
+        if (part == HudPart.CAST_BAR) {
+            return r.moved(0, -SkillBars.raise(part, skillRow));
+        }
+        if (part.skillBar()) {
+            return r.moved((part.width() - w) / 2, Layout.SLOT_HEIGHT - h);
         }
         if (part == HudPart.ROLL_CHARGES && !skillRow && !creative) {
             return r.moved(0, Layout.ROLLS_UP - Layout.ROLLS_UP_FLAT);
@@ -248,13 +270,21 @@ public record HudLayout(int width, int height, boolean skillRow, Map<HudPart, Re
 
     /** The part is at its default place on its parent (also after being moved onto the screen). */
     public boolean atDefault(HudPart part) {
+        if (part.skillBar()) {
+            return SkillBars.atHome(part);
+        }
         return homes.containsKey(part) && keepsClear(part) || part.floating() ? placement(part).attached() && placement(part).x() == 0 && placement(part).y() == 0
                 : places.get(part).equals(defaults.get(part));
     }
 
     /** Shown by the config (not hidden); creative mode and the like are the caller's business. */
     public static boolean shown(HudPart part) {
-        return !placement(part).hidden();
+        return !placement(part).hidden() && exists(part);
+    }
+
+    /** The skill bars 2 and 3 can be switched off altogether ({@link SkillBars#available}); then the layout editor has none either. */
+    public static boolean exists(HudPart part) {
+        return !part.skillBar() || SkillBars.available();
     }
 
     /** The layout editor is open: hidden parts are drawn faded ({@link #ghost}), so they can be shown again. */
@@ -271,7 +301,7 @@ public record HudLayout(int width, int height, boolean skillRow, Map<HudPart, Re
 
     /** Hidden in the layout, but drawn faded because the layout editor is open. Places and sizes count it as hidden all the same. */
     public static boolean ghost(HudPart part) {
-        return editor && placement(part).hidden();
+        return editor && placement(part).hidden() && exists(part);
     }
 
     /** Drawn in this frame: shown, or hidden and drawn faded by the layout editor ({@link #ghost}). For drawing only, not for places. */
@@ -316,9 +346,12 @@ public record HudLayout(int width, int height, boolean skillRow, Map<HudPart, Re
             }
             Placement p = placement(part);
             int x = parentLeft + part.dock().resolveX(part.parent().width(), 0, 0) + part.baseX() + p.x();
+            if (part.skillBar()) {
+                x += (part.width() - part.width(p)) / 2;
+            }
             lefts.put(part, x);
             left = Math.min(left, x);
-            right = Math.max(right, x + part.width());
+            right = Math.max(right, x + part.width(p));
         }
         Placement belt = placement(HudPart.BELT);
         if (belt.attached()) {
@@ -344,7 +377,8 @@ public record HudLayout(int width, int height, boolean skillRow, Map<HudPart, Re
      * the width of the detached place (wider for the class resources), so a part detached where it is stays there.
      */
     public Placement detachedAt(HudPart part, int x, int y) {
-        int w = sized() ? Mth.ceil(part.width(false) * scale(part) - 1e-6) : part.width(false);
+        int plain = part.width(placement(part).detached(HudAnchor.TOP_LEFT, 0, 0));
+        int w = sized() ? Mth.ceil(plain * scale(part) - 1e-6) : plain;
         int h = places.get(part).h();
         HudAnchor anchor = HudAnchor.nearest(x + w / 2, y + h / 2, width, height);
         return placement(part).detached(anchor, anchor.offsetX(x, width, w), anchor.offsetY(y, height, h));

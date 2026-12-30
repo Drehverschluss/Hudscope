@@ -27,6 +27,17 @@
 **Skill slots**
 
 - Without any settings the spells of Spell Engine come first, in the same order as before, then the ones of Iron's Spells.
+- Two more skill bars with nine slots each ("Skill Bar 2" and "Skill Bar 3" in the layout editor), hidden by default. Right-click a bar in the editor and choose "Show". It then stands right above the skill row, and the cast bar with everything beside it, the messages and the item name move up for it. Put it anywhere else, change its size, or turn it upright; everything else stays where it was then. A bar that is shown always has all nine slots, also empty ones, so nothing jumps when you change your weapon.
+- Spells fill bar 1, then 2, then 3, also while the bars are hidden.
+- 27 keys for the slots and a key "Next skill bar" in the controls of the game, all unbound by default. Combinations like Shift+1 and mouse buttons work. Without them everything works with the keys of the spell mods as before.
+- Two ways to use the keys (option "Keys of the Bars"): *Shared* (default), the nine keys of bar 1 cast from the bar in the belt, and "Next skill bar" brings the next bar with something in it into the belt. If the bar in the belt gets empty, for example because you put your weapon away, the next one comes by itself, and the first one comes back as soon as it has something in it again. If you changed the bar yourself in between, your choice stays. *One Set Each*, every bar has its own nine keys and stays where it is.
+- Continuous spells of Iron's Spells run while you hold a key of Hudscope. With an entry in `pressOnce` in `skills.json` one press starts them and the next one ends them.
+- If you select a spell of Iron's Spells with the mouse wheel and it is in another bar, that bar comes into the belt. If the selected spell is nowhere to be seen, the spell bar of Iron's Spells stays visible.
+- Everything in the controls of the game can be in a slot too, for example opening your backpack or the map, also if it has no key. For now you put it there in `skills.json`, with an item as its icon if you like. Functions of mods that look at the keyboard itself do not react.
+- New option "One Spell at a Time" (off by default): while a spell of one mod is being cast, the keys of Hudscope start none of another mod.
+- New option "Skill Book" (on by default). Off: the spells fill the belt by themselves, without extra bars, keys and places of your own. What you set is kept.
+- A key for a single spell, wherever it is: `keys` in `skills.json`.
+- For theme authors: the new color `skillBarFill` is the ground of the slots in the extra bars, and `layers` knows `skillBar2` and `skillBar3`.
 - New file `config/hudscope/skills.json`: give a spell a fixed slot or hide it. Two spells may have the same slot if you never have them at the same time, for example the spells of a staff and a bow. If you have both, the one further down in the list gets the slot and the other one moves to a free slot. All other spells fill the free slots by themselves.
 
 ## 0.5.0 – Layers, animated themes and roll charges in the layout editor (2026-12-20)

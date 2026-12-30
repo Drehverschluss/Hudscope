@@ -2,6 +2,7 @@ package com.drehverschluss.hudscope.config;
 
 import com.drehverschluss.hudscope.skill.Place;
 import com.drehverschluss.hudscope.skill.SkillAssignment;
+import com.drehverschluss.hudscope.skill.SpellBinding;
 import com.drehverschluss.hudscope.skill.SpellKey;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -458,11 +459,22 @@ public abstract class ConfigKey<T> {
      */
     public static final class PlacementKey extends ConfigKey<com.drehverschluss.hudscope.layout.Placement> {
         private static final List<String> KNOWN = List.of("anchor", "x", "y", "scale", "overflow", "hidden", "layer");
+        private static final String VERTICAL = "vertical";
         private final boolean hideable;
+        /** The part may stand upright. */
+        private final boolean turnable;
 
         public PlacementKey(String section, String name, boolean hideable, String... comment) {
             super(section, name, com.drehverschluss.hudscope.layout.Placement.DEFAULT, comment);
             this.hideable = hideable;
+            this.turnable = false;
+        }
+
+        /** A skill bar: hidden by default, across or upright. */
+        public PlacementKey(String section, com.drehverschluss.hudscope.layout.HudPart bar, String... comment) {
+            super(section, bar.key(), bar.standard(), comment);
+            this.hideable = true;
+            this.turnable = true;
         }
 
         @Override
@@ -472,6 +484,9 @@ public abstract class ConfigKey<T> {
 
         @Override
         public String defaultAndRange() {
+            if (turnable) {
+                return "Default {} (hidden); hidden (false: shown), vertical, anchor, x, y, scale (0.5 to 2), layer.";
+            }
             return hideable ? "Default {} (on its place); anchor, x, y, scale (0.5 to 2), layer, hidden."
                     : "Default {} (on its place); anchor, x, y, scale (0.5 to 2), layer.";
         }
@@ -495,8 +510,11 @@ public abstract class ConfigKey<T> {
             if (value.overflow()) {
                 object.addProperty("overflow", true);
             }
-            if (value.hidden()) {
-                object.addProperty("hidden", true);
+            if (value.hidden() != defaultValue().hidden()) {
+                object.addProperty("hidden", value.hidden());
+            }
+            if (value.vertical()) {
+                object.addProperty(VERTICAL, true);
             }
             if (value.layer() != null) {
                 object.addProperty("layer", value.layer());
@@ -512,8 +530,8 @@ public abstract class ConfigKey<T> {
             JsonObject object = element.getAsJsonObject();
             List<String> problems = new ArrayList<>();
             for (String key : object.keySet()) {
-                if (!KNOWN.contains(key) && !key.equals(ConfigSpec.COMMENT)) {
-                    problems.add("unknown entry \"" + key + "\" removed (known: " + String.join(", ", KNOWN) + ")");
+                if (!KNOWN.contains(key) && !(turnable && key.equals(VERTICAL)) && !key.equals(ConfigSpec.COMMENT)) {
+                    problems.add("unknown entry \"" + key + "\" removed (known: " + String.join(", ", KNOWN) + (turnable ? ", " + VERTICAL : "") + ")");
                 }
             }
             com.drehverschluss.hudscope.layout.HudAnchor anchor = null;
@@ -536,11 +554,11 @@ public abstract class ConfigKey<T> {
                 x = 0;
                 y = 0;
             }
-            boolean hidden = false;
+            boolean hidden = defaultValue().hidden();
             if (object.has("hidden")) {
                 JsonPrimitive p = primitive(object.get("hidden"));
                 if (p == null || !p.isBoolean()) {
-                    problems.add("hidden = " + object.get("hidden") + " is not true or false, using false");
+                    problems.add("hidden = " + object.get("hidden") + " is not true or false, using " + hidden);
                 } else if (p.getAsBoolean() && !hideable) {
                     problems.add("this part cannot be hidden, hidden removed");
                 } else {
@@ -548,7 +566,7 @@ public abstract class ConfigKey<T> {
                 }
             }
             com.drehverschluss.hudscope.layout.Placement value = new com.drehverschluss.hudscope.layout.Placement(anchor, x, y, hidden,
-                    layer(object, problems), scale(object, problems), overflow(object, problems));
+                    layer(object, problems), scale(object, problems), flag(object, "overflow", problems), turnable && flag(object, VERTICAL, problems));
             return problems.isEmpty() ? Checked.ok(value) : Checked.warn(value, dotted() + ": " + String.join("; ", problems));
         }
 
@@ -574,13 +592,13 @@ public abstract class ConfigKey<T> {
         }
 
         /** Only {@code true} counts; anything but true or false is removed with a problem. */
-        private static boolean overflow(JsonObject object, List<String> problems) {
-            if (!object.has("overflow")) {
+        private static boolean flag(JsonObject object, String key, List<String> problems) {
+            if (!object.has(key)) {
                 return false;
             }
-            JsonPrimitive p = primitive(object.get("overflow"));
+            JsonPrimitive p = primitive(object.get(key));
             if (p == null || !p.isBoolean()) {
-                problems.add("overflow = " + object.get("overflow") + " is not true or false, using false");
+                problems.add(key + " = " + object.get(key) + " is not true or false, using false");
                 return false;
             }
             return p.getAsBoolean();
@@ -730,6 +748,8 @@ public abstract class ConfigKey<T> {
         private static final String BAR = "bar";
         private static final String SLOT = "slot";
         private static final String HIDDEN = "hidden";
+        private static final String CONTROL = "control";
+        private static final String ITEM = "item";
 
         public SpellPlaces(String section, String name, String... comment) {
             super(section, name, Map.of(), comment);
@@ -737,7 +757,8 @@ public abstract class ConfigKey<T> {
 
         @Override
         public String defaultAndRange() {
-            return "Default: no entries. Example: [{\"mod\": \"spell_engine\", \"spell\": \"wizards:fireball\", \"bar\": 1, \"slot\": 3}].";
+            return "Default: no entries. Example: [{\"mod\": \"spell_engine\", \"spell\": \"wizards:fireball\", \"bar\": 1, \"slot\": 3}, "
+                    + "{\"control\": \"key.inventory\", \"bar\": 2, \"slot\": 1, \"item\": \"minecraft:chest\"}].";
         }
 
         @Override
@@ -745,13 +766,19 @@ public abstract class ConfigKey<T> {
             JsonArray array = new JsonArray();
             value.forEach((key, place) -> {
                 JsonObject object = new JsonObject();
-                object.addProperty(MOD, key.mod());
-                object.addProperty(SPELL, key.spell().toString());
+                if (key.isControl()) {
+                    object.addProperty(CONTROL, key.controlName());
+                } else {
+                    writeSpell(object, key);
+                }
                 if (place.hidden()) {
                     object.addProperty(HIDDEN, true);
                 } else {
                     object.addProperty(BAR, place.bar());
                     object.addProperty(SLOT, place.slot());
+                    if (!place.item().isEmpty()) {
+                        object.addProperty(ITEM, place.item());
+                    }
                 }
                 array.add(object);
             });
@@ -767,16 +794,13 @@ public abstract class ConfigKey<T> {
             List<String> problems = new ArrayList<>();
             for (JsonElement entry : element.getAsJsonArray()) {
                 JsonObject object = entry.isJsonObject() ? entry.getAsJsonObject() : new JsonObject();
-                JsonPrimitive mod = primitive(object.get(MOD));
-                JsonPrimitive id = primitive(object.get(SPELL));
-                ResourceLocation spell = id != null && id.isString() ? ResourceLocation.tryParse(id.getAsString().trim()) : null;
-                Place place = place(object);
-                if (mod == null || !mod.isString() || mod.getAsString().isBlank() || spell == null) {
-                    problems.add("removed " + entry + " (needs mod and spell)");
+                SpellKey key = object.has(CONTROL) ? control(object) : spell(object);
+                Place place = place(object, key != null && key.isControl(), problems);
+                if (key == null) {
+                    problems.add("removed " + entry + " (needs mod and spell, or control)");
                 } else if (place == null) {
                     problems.add("removed " + entry + " (needs bar 1 to " + SkillAssignment.BARS + " and slot 1 to " + SkillAssignment.SLOTS + ", or hidden: true)");
                 } else {
-                    SpellKey key = new SpellKey(mod.getAsString().trim(), spell);
                     if (entries.remove(key) != null) {
                         problems.add("removed the first entry for " + key);
                     }
@@ -787,15 +811,44 @@ public abstract class ConfigKey<T> {
             return problems.isEmpty() ? Checked.ok(value) : Checked.warn(value, dotted() + ": " + String.join(", ", problems));
         }
 
+        private static SpellKey control(JsonObject object) {
+            JsonPrimitive name = primitive(object.get(CONTROL));
+            return name != null && name.isString() && !name.getAsString().isBlank() ? SpellKey.control(name.getAsString().trim()) : null;
+        }
+
+        /** The spell of an entry; null: none, or not a valid one. */
+        static SpellKey spell(JsonObject object) {
+            JsonPrimitive mod = primitive(object.get(MOD));
+            JsonPrimitive id = primitive(object.get(SPELL));
+            ResourceLocation spell = id != null && id.isString() ? ResourceLocation.tryParse(id.getAsString().trim()) : null;
+            boolean valid = mod != null && mod.isString() && !mod.getAsString().isBlank() && !mod.getAsString().trim().equals(SpellKey.CONTROLS) && spell != null;
+            return valid ? new SpellKey(mod.getAsString().trim(), spell) : null;
+        }
+
+        static void writeSpell(JsonObject object, SpellKey key) {
+            object.addProperty(MOD, key.mod());
+            object.addProperty(SPELL, key.spell().toString());
+        }
+
         /** Null: neither hidden nor a place that exists. */
-        private static Place place(JsonObject object) {
+        private static Place place(JsonObject object, boolean control, List<String> problems) {
             JsonPrimitive hidden = primitive(object.get(HIDDEN));
-            if (hidden != null && hidden.isBoolean() && hidden.getAsBoolean()) {
+            if (!control && hidden != null && hidden.isBoolean() && hidden.getAsBoolean()) {
                 return Place.HIDDEN;
+            }
+            String item = "";
+            if (control && object.has(ITEM)) {
+                JsonPrimitive p = primitive(object.get(ITEM));
+                ResourceLocation id = p != null && p.isString() ? ResourceLocation.tryParse(p.getAsString().trim()) : null;
+                if (id == null) {
+                    problems.add("item = " + object.get(ITEM) + " is not a valid id (namespace:path), removed");
+                } else {
+                    item = id.toString();
+                }
             }
             int bar = number(object.get(BAR), SkillAssignment.BARS);
             int slot = number(object.get(SLOT), SkillAssignment.SLOTS);
-            return bar > 0 && slot > 0 ? new Place(bar, slot) : null;
+            return bar > 0 && slot > 0 ? new Place(bar, slot, item) : null;
         }
 
         /** A whole number from 1 to {@code max}, else 0. */
@@ -809,6 +862,115 @@ public abstract class ConfigKey<T> {
         public String show(Map<SpellKey, Place> value) {
             return value.isEmpty() ? "no places" : String.join(", ", value.entrySet().stream()
                     .map(e -> e.getKey() + (e.getValue().hidden() ? " hidden" : " bar " + e.getValue().bar() + " slot " + e.getValue().slot())).toList());
+        }
+    }
+
+    /** The keys of single spells ({@code skills.keys}); a wrong entry is removed with a warning, spells and keys that do not exist are kept. */
+    public static final class SpellBindings extends ConfigKey<Map<SpellKey, SpellBinding>> {
+        private static final String KEY = "key";
+        private static final String MODIFIER = "modifier";
+        private static final List<String> MODIFIERS = List.of("SHIFT", "CONTROL", "ALT");
+
+        public SpellBindings(String section, String name, String... comment) {
+            super(section, name, Map.of(), comment);
+        }
+
+        @Override
+        public String defaultAndRange() {
+            return "Default: no entries. Example: [{\"mod\": \"irons_spellbooks\", \"spell\": \"irons_spellbooks:heal\", \"key\": \"key.keyboard.h\", \"modifier\": \"SHIFT\"}].";
+        }
+
+        @Override
+        public JsonElement toJson(Map<SpellKey, SpellBinding> value) {
+            JsonArray array = new JsonArray();
+            value.forEach((spell, binding) -> {
+                JsonObject object = new JsonObject();
+                SpellPlaces.writeSpell(object, spell);
+                object.addProperty(KEY, binding.key());
+                if (!binding.modifier().isEmpty()) {
+                    object.addProperty(MODIFIER, binding.modifier());
+                }
+                array.add(object);
+            });
+            return array;
+        }
+
+        @Override
+        public Checked<Map<SpellKey, SpellBinding>> read(JsonElement element) {
+            if (element == null || !element.isJsonArray()) {
+                return wrongType(element, "a list of entries ([{ \"mod\": ..., \"spell\": ..., \"key\": ... }, ...])");
+            }
+            Map<SpellKey, SpellBinding> entries = new LinkedHashMap<>();
+            List<String> problems = new ArrayList<>();
+            for (JsonElement entry : element.getAsJsonArray()) {
+                JsonObject object = entry.isJsonObject() ? entry.getAsJsonObject() : new JsonObject();
+                SpellKey spell = SpellPlaces.spell(object);
+                JsonPrimitive key = primitive(object.get(KEY));
+                String name = key != null && key.isString() ? key.getAsString().trim() : "";
+                JsonPrimitive m = primitive(object.get(MODIFIER));
+                String modifier = m != null && m.isString() ? m.getAsString().trim().toUpperCase(java.util.Locale.ROOT) : "";
+                if (spell == null || !name.startsWith("key.keyboard.") && !name.startsWith("key.mouse.")) {
+                    problems.add("removed " + entry + " (needs mod, spell and a key like \"key.keyboard.r\" or \"key.mouse.4\")");
+                } else if (object.has(MODIFIER) && !modifier.isEmpty() && !MODIFIERS.contains(modifier)) {
+                    problems.add("removed " + entry + " (modifier is none of " + MODIFIERS + ")");
+                } else {
+                    entries.put(spell, new SpellBinding(name, modifier));
+                }
+            }
+            Map<SpellKey, SpellBinding> value = Collections.unmodifiableMap(entries);
+            return problems.isEmpty() ? Checked.ok(value) : Checked.warn(value, dotted() + ": " + String.join(", ", problems));
+        }
+
+        @Override
+        public String show(Map<SpellKey, SpellBinding> value) {
+            return value.isEmpty() ? "no keys" : String.join(", ", value.entrySet().stream().map(e -> e.getKey() + " = " + e.getValue()).toList());
+        }
+    }
+
+    /** A list of spells; a wrong entry is removed with a warning. */
+    public static final class SpellList extends ConfigKey<Set<SpellKey>> {
+        public SpellList(String section, String name, String... comment) {
+            super(section, name, Set.of(), comment);
+        }
+
+        @Override
+        public String defaultAndRange() {
+            return "Default: no entries. Example: [{\"mod\": \"irons_spellbooks\", \"spell\": \"irons_spellbooks:fire_breath\"}].";
+        }
+
+        @Override
+        public JsonElement toJson(Set<SpellKey> value) {
+            JsonArray array = new JsonArray();
+            for (SpellKey spell : value) {
+                JsonObject object = new JsonObject();
+                SpellPlaces.writeSpell(object, spell);
+                array.add(object);
+            }
+            return array;
+        }
+
+        @Override
+        public Checked<Set<SpellKey>> read(JsonElement element) {
+            if (element == null || !element.isJsonArray()) {
+                return wrongType(element, "a list of entries ([{ \"mod\": ..., \"spell\": ... }, ...])");
+            }
+            Set<SpellKey> spells = new LinkedHashSet<>();
+            List<String> problems = new ArrayList<>();
+            for (JsonElement entry : element.getAsJsonArray()) {
+                SpellKey spell = entry.isJsonObject() ? SpellPlaces.spell(entry.getAsJsonObject()) : null;
+                if (spell == null) {
+                    problems.add("removed " + entry + " (needs mod and spell)");
+                } else {
+                    spells.add(spell);
+                }
+            }
+            Set<SpellKey> value = Collections.unmodifiableSet(spells);
+            return problems.isEmpty() ? Checked.ok(value) : Checked.warn(value, dotted() + ": " + String.join(", ", problems));
+        }
+
+        @Override
+        public String show(Set<SpellKey> value) {
+            return value.isEmpty() ? "none" : String.join(", ", value.stream().map(SpellKey::toString).toList());
         }
     }
 }

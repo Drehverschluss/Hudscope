@@ -6,6 +6,7 @@ import com.drehverschluss.hudscope.config.HudscopeConfigs;
 import com.drehverschluss.hudscope.config.JsonConfigFile;
 import com.drehverschluss.hudscope.hud.Hud;
 import com.drehverschluss.hudscope.hud.belt.XpRenderer;
+import com.drehverschluss.hudscope.input.SkillKeys;
 import com.drehverschluss.hudscope.screen.ConfigScreen;
 import com.drehverschluss.hudscope.screen.LayoutEditorScreen;
 import com.drehverschluss.hudscope.state.StateCollector;
@@ -45,6 +46,11 @@ public final class HudscopeClient {
     public static List<HudscopeConfigs.Loaded> reload() {
         Hud.clearFailure();
         return HudscopeConfigs.load();
+    }
+
+    /** Start of a client tick, before the game reads its keys. */
+    public static void startTick() {
+        SkillKeys.tick();
     }
 
     /** End of a client tick. */

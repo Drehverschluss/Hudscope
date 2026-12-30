@@ -28,6 +28,12 @@ public final class BeltStyle {
     /** How often a spell can be cast again before its cooldown starts. */
     public static final int CHARGES_TEXT = 0xFFFFD84A;
 
+    // ---- sign of a function of the controls screen without an item: a plain key cap with letters
+    public static final int KEY_CAP_EDGE = 0xFF0E0A0E;
+    public static final int KEY_CAP = 0xFF77727E;
+    public static final int KEY_CAP_SIDE = 0xFF4C4853;
+    public static final int KEY_CAP_TEXT = 0xFFFFFFFF;
+
     // ---- cast bar: colour of the spell school, first row lighter by this share of white
     public static final float CASTBAR_LIGHT = 0.35f;
 

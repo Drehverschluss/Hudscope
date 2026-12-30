@@ -2,7 +2,9 @@ package com.drehverschluss.hudscope.compat.irons;
 
 import com.drehverschluss.hudscope.compat.ModLink;
 import com.drehverschluss.hudscope.compat.SkillSource;
+import com.drehverschluss.hudscope.input.HeldSpell;
 import com.drehverschluss.hudscope.state.HudState;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 
@@ -36,6 +38,21 @@ public final class IronsSource implements SkillSource {
     @Override
     public Spells read(Player player) {
         return spellLink.get(() -> spells.read(player), Spells.NONE);
+    }
+
+    @Override
+    public HeldSpell press(ResourceLocation spell, KeyMapping key) {
+        return spellLink.get(() -> HeldSpell.guarded(spellLink, spells.press(spell, key)), null);
+    }
+
+    @Override
+    public boolean casting() {
+        return spellLink.get(spells::casting, false);
+    }
+
+    @Override
+    public void tickKeys() {
+        spellLink.run(spells::tickKeys);
     }
 
     @Override

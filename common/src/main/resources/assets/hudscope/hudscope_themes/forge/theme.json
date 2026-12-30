@@ -18,6 +18,7 @@
     "smallText": "#FFFFFF",
     "effectLevelText": "#FFE08A",
     "cooldownVeil": "#98080410",
-    "effectBarEmpty": "#0E080E"
+    "effectBarEmpty": "#0E080E",
+    "skillBarFill": "#20131D"
   }
 }

@@ -71,6 +71,11 @@ public final class HudscopeConfig {
             "The level medallion. Attached to the upper left corner of the belt.");
     public static final ConfigKey.PlacementKey LAYOUT_ROLL_CHARGES = new ConfigKey.PlacementKey(LAYOUT_SECTION, HudPart.ROLL_CHARGES.key(), true,
             "The roll charges of Combat Roll with the key for rolling. Attached to the lower right corner of the belt (above the flat belt).");
+    public static final ConfigKey.PlacementKey LAYOUT_SKILL_BAR_2 = new ConfigKey.PlacementKey(LAYOUT_SECTION, HudPart.SKILL_BAR_2,
+            "The second skill bar with the spells 10 to 18. Attached to the middle of the upper edge of the belt, right above its skill row; the cast",
+            "bar with everything beside it and the item name move up for it there. {\"hidden\": false} shows it, \"vertical\": true stands it upright.");
+    public static final ConfigKey.PlacementKey LAYOUT_SKILL_BAR_3 = new ConfigKey.PlacementKey(LAYOUT_SECTION, HudPart.SKILL_BAR_3,
+            "The third skill bar with the spells 19 to 27, the same. Above the second one if both are at their places.");
     public static final ConfigKey.PlacementKey LAYOUT_CAST_BAR = new ConfigKey.PlacementKey(LAYOUT_SECTION, HudPart.CAST_BAR.key(), false,
             "The cast bar of Spell Engine and Iron's Spells, with the messages of Spell Engine above it. Attached to the middle of the upper edge of the belt.");
     public static final ConfigKey.PlacementKey LAYOUT_ARTIFACTS = new ConfigKey.PlacementKey(LAYOUT_SECTION, HudPart.ARTIFACTS.key(), true,
@@ -87,6 +92,7 @@ public final class HudscopeConfig {
             java.util.Map.entry(HudPart.LEFT_ORB, LAYOUT_LEFT_ORB), java.util.Map.entry(HudPart.RIGHT_ORB, LAYOUT_RIGHT_ORB),
             java.util.Map.entry(HudPart.SHIELD, LAYOUT_SHIELD), java.util.Map.entry(HudPart.MEDALLION, LAYOUT_MEDALLION),
             java.util.Map.entry(HudPart.ROLL_CHARGES, LAYOUT_ROLL_CHARGES),
+            java.util.Map.entry(HudPart.SKILL_BAR_2, LAYOUT_SKILL_BAR_2), java.util.Map.entry(HudPart.SKILL_BAR_3, LAYOUT_SKILL_BAR_3),
             java.util.Map.entry(HudPart.CAST_BAR, LAYOUT_CAST_BAR), java.util.Map.entry(HudPart.ARTIFACTS, LAYOUT_ARTIFACTS),
             java.util.Map.entry(HudPart.CLASS_RESOURCES, LAYOUT_CLASS_RESOURCES), java.util.Map.entry(HudPart.TEMPERATURE, LAYOUT_TEMPERATURE),
             java.util.Map.entry(HudPart.GOOD_EFFECTS, LAYOUT_GOOD_EFFECTS), java.util.Map.entry(HudPart.BAD_EFFECTS, LAYOUT_BAD_EFFECTS));
@@ -108,6 +114,14 @@ public final class HudscopeConfig {
     public static final ConfigKey.Bool SHOW_COOLDOWN_NUMBERS = new ConfigKey.Bool(SKILLS_SECTION, "showCooldownNumbers", true,
             "true: the remaining cooldown in seconds on the slot (from 60 seconds on in minutes, 2M = up to 2 minutes).",
             "false: only the dark veil.");
+    public static final ConfigKey.Bool SKILL_BOOK = new ConfigKey.Bool(SKILLS_SECTION, "skillBook", true,
+            "true: places and keys of your own for the spells (skills.json), the skill bars 2 and 3, the keys of Hudscope and changing the bar.",
+            "false: the spells fill the skill row by themselves and only the keys of their mods work. Everything you set is kept and works again with true.");
+    public static final ConfigKey.Choice<KeyMode> KEY_MODE = new ConfigKey.Choice<>(SKILLS_SECTION, "keyMode", KeyMode.SHARED,
+            "SHARED: the nine keys of bar 1 belong to the bar in the belt, and the key \"next skill bar\" brings the next bar with something in it into the belt.",
+            "PER_BAR: every bar has nine keys of its own, and the bars never change places. The keys are in the controls of the game.");
+    public static final ConfigKey.Bool ONE_SPELL = new ConfigKey.Bool(SKILLS_SECTION, "oneSpellAtATime", false,
+            "true: while a spell of one mod is being cast, the keys of Hudscope start none of another mod. The keys of the mods themselves are not affected.");
 
     public static final String EFFECTS_SECTION = "effects";
     public static final ConfigKey.Int MAX_EFFECT_ROWS = new ConfigKey.Int(EFFECTS_SECTION, "maxRows", 3, 1, 8,
@@ -179,7 +193,7 @@ public final class HudscopeConfig {
                             "or detached with \"anchor\" (TOP_LEFT, TOP_CENTER, TOP_RIGHT, CENTER_LEFT, CENTER, CENTER_RIGHT, BOTTOM_LEFT,",
                             "BOTTOM_CENTER, BOTTOM_RIGHT) and \"x\", \"y\" from that edge of the screen, e.g. {\"anchor\": \"BOTTOM_LEFT\", \"x\": 4, \"y\": 0}.",
                             "GUI pixels; positive x moves right, positive y down. \"hidden\": true hides a part that may be hidden.",
-                            "\"layer\" says what lies in front: a whole number from -1000 to 1000, a higher one is further in front. Without it: belt 0,",
+                            "\"layer\" says what lies in front: a whole number from -1000 to 1000, a higher one is further in front. Without it: belt 0, skillBar2 5, skillBar3 6,",
                             "leftOrb 10, rightOrb 11, shield 20, medallion 30, rollCharges 40, artifacts 50, temperature 60, castBar 70, classResources 80,",
                             "goodEffects 90, badEffects 100, unless the theme says otherwise. {\"y\": -24, \"layer\": -1}: higher up and behind the belt.",
                             "\"scale\" is the size: 0.5 to 2, without it 1. An attached part also grows with its parent, so the scale of the belt is the one of",
@@ -187,15 +201,15 @@ public final class HudscopeConfig {
                             "there is room. \"overflow\": true shows it in the wanted size anyway, then it may stick out. {\"scale\": 1.5}: one and a half times.",
                             "Otherwise a part is always kept on the screen. The layout editor (/hudscope layout) writes this section for you."),
                     new ConfigSpec.Section(XP_SECTION, "The experience: progress to the next level."),
-                    new ConfigSpec.Section(SKILLS_SECTION, "The skill slots in the belt (only with Spell Engine or Iron's Spells). Which spell is where: skills.json."),
+                    new ConfigSpec.Section(SKILLS_SECTION, "The skill slots in the belt (only with Spell Engine or Iron's Spells). Which spell is where, and keys of single spells: skills.json."),
                     new ConfigSpec.Section(EFFECTS_SECTION, "The status effects: good ones left, harmful ones right."),
                     new ConfigSpec.Section(TEMPERATURE_SECTION, "Body temperature (only with Cold Sweat)."),
                     new ConfigSpec.Section(CHAT_SECTION, "The chat."),
                     new ConfigSpec.Section(LAYERS_SECTION, "HUD layers of other mods.")),
             List.of(ENABLED, SHOW_NUMBERS, LOW_HEALTH_PULSE, DAMAGE_TRAIL, SLOSH, TOUGHNESS_FULL, THEME_DEFAULT, THEME_BY_DIMENSION, THEME_DIMENSIONS,
                     THEME_DECORATIONS, THEME_ANIMATIONS, LAYOUT_BELT, LAYOUT_LEFT_ORB, LAYOUT_RIGHT_ORB, LAYOUT_SHIELD, LAYOUT_MEDALLION,
-                    LAYOUT_ROLL_CHARGES, LAYOUT_CAST_BAR, LAYOUT_ARTIFACTS, LAYOUT_CLASS_RESOURCES, LAYOUT_TEMPERATURE, LAYOUT_GOOD_EFFECTS, LAYOUT_BAD_EFFECTS, XP_STYLE, XP_MEDALLION, XP_DIVIDER,
-                    SHOW_KEYS, SHOW_COOLDOWN_NUMBERS,
+                    LAYOUT_ROLL_CHARGES, LAYOUT_SKILL_BAR_2, LAYOUT_SKILL_BAR_3, LAYOUT_CAST_BAR, LAYOUT_ARTIFACTS, LAYOUT_CLASS_RESOURCES, LAYOUT_TEMPERATURE, LAYOUT_GOOD_EFFECTS, LAYOUT_BAD_EFFECTS, XP_STYLE, XP_MEDALLION, XP_DIVIDER,
+                    SKILL_BOOK, KEY_MODE, ONE_SPELL, SHOW_KEYS, SHOW_COOLDOWN_NUMBERS,
                     GOOD_EFFECTS_POSITION, BAD_EFFECTS_POSITION, EFFECT_FRAME, EFFECT_TIME, MAX_EFFECT_ROWS, NEUTRAL_EFFECTS_SIDE, SHOW_HIDDEN_EFFECTS,
                     HIDDEN_EFFECTS, TEMPERATURE_ENABLED, TEMPERATURE_ORB_EFFECTS, TEMPERATURE_BELT_EFFECTS, TEMPERATURE_INDICATOR, CHAT_LIFT, HIDDEN_LAYERS));
 
@@ -268,6 +282,20 @@ public final class HudscopeConfig {
 
     public static boolean showKeys() {
         return values.get(SHOW_KEYS);
+    }
+
+    /** Own places and keys for the spells, the skill bars 2 and 3. */
+    public static boolean skillBook() {
+        return values.get(SKILL_BOOK);
+    }
+
+    /** The keys of bar 1 belong to the bar in the belt, and the bars can change places. */
+    public static boolean sharedKeys() {
+        return values.get(KEY_MODE) == KeyMode.SHARED;
+    }
+
+    public static boolean oneSpellAtATime() {
+        return values.get(ONE_SPELL);
     }
 
     public static boolean showCooldownNumbers() {

@@ -4,7 +4,8 @@
   "package": "com.drehverschluss.hudscope.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "ChatComponentMixin"
+    "ChatComponentMixin",
+    "KeyMappingAccessor"
   ],
   "injectors": {
     "defaultRequire": 0

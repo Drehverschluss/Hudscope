@@ -8,6 +8,7 @@
   "orbFrame": { "x": -15, "y": -4, "right": "mirror" },
   "groove": { "from": 14.9, "to": 166.3 },
   "colors": {
-    "grooveEmpty": "#1B0D12"
+    "grooveEmpty": "#1B0D12",
+    "skillBarFill": "#1D1016"
   }
 }

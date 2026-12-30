@@ -4,8 +4,10 @@ import com.drehverschluss.hudscope.Constants;
 import com.drehverschluss.hudscope.client.LayerControl;
 import com.drehverschluss.hudscope.client.RunelessEvents;
 import com.drehverschluss.hudscope.platform.services.IHudPlatform;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import java.util.Set;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.ShaderInstance;
@@ -13,6 +15,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.RegisterShadersEvent;
+import net.neoforged.neoforge.client.settings.KeyModifier;
 import net.neoforged.neoforge.client.extensions.common.IClientMobEffectExtensions;
 import net.neoforged.neoforge.common.NeoForge;
 
@@ -77,6 +80,11 @@ public class NeoForgeHudPlatform implements IHudPlatform {
     @Override
     public Set<ResourceLocation> hudLayers() {
         return LayerControl.knownLayers();
+    }
+
+    @Override
+    public void bind(KeyMapping mapping, InputConstants.Key key, String modifier) {
+        mapping.setKeyModifierAndCode(modifier.isEmpty() ? KeyModifier.NONE : KeyModifier.valueOf(modifier), key);
     }
 
     @Override

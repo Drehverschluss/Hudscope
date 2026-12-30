@@ -2,10 +2,12 @@ package com.drehverschluss.hudscope.compat.spellengine;
 
 import com.drehverschluss.hudscope.compat.SkillSource;
 import com.drehverschluss.hudscope.hud.KeyLabels;
+import com.drehverschluss.hudscope.input.HeldSpell;
 import com.drehverschluss.hudscope.state.HudState;
 import com.drehverschluss.hudscope.state.HudState.Skills.Origin;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
@@ -32,7 +34,7 @@ import net.spell_engine.internals.cost.SpellCooldownManager;
 
 /**
  * Reads the spell hotbar, the cast, the messages and the target of Spell Engine (tested with 1.10.9) from the local player.
- * The only class with Spell Engine types; used through {@link SpellEngineSource}, which catches everything it throws.
+ * This class and {@link SpellEngineHold} are the only ones with Spell Engine types; used through {@link SpellEngineSource}, which catches everything it throws.
  */
 final class SpellEngineSkills implements SkillSource {
     private static final TagKey<Item> SPELL_BOOKS = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("spell_engine", "spell_books"));
@@ -67,8 +69,24 @@ final class SpellEngineSkills implements SkillSource {
         return new Spells(true, slots, cast(player), message(), target(player));
     }
 
+    @Override
+    public HeldSpell press(ResourceLocation spell, KeyMapping key) {
+        return new SpellEngineHold(spell, key);
+    }
+
+    @Override
+    public boolean casting() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        return player != null && ((SpellCaster.Client) player).getCastController().predictedProcess() != null;
+    }
+
+    @Override
+    public boolean bypassed() {
+        return bypassed(Minecraft.getInstance());
+    }
+
     /** Same condition as in {@code SpellHotbar.handleSlotsInternal}. */
-    private static boolean bypassed(Minecraft mc) {
+    static boolean bypassed(Minecraft mc) {
         return Keybindings.bypass_spell_hotbar.isDown() || SpellEngineClient.config.sneakingByPassSpellHotbar && mc.options.keyShift.isDown();
     }
 

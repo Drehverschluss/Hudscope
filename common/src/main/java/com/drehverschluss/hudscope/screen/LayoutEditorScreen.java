@@ -15,6 +15,7 @@ import com.drehverschluss.hudscope.layout.HudLayout;
 import com.drehverschluss.hudscope.layout.HudPart;
 import com.drehverschluss.hudscope.layout.HudSizes;
 import com.drehverschluss.hudscope.layout.Placement;
+import com.drehverschluss.hudscope.layout.SkillBars;
 import com.drehverschluss.hudscope.state.EditorSamples;
 import com.drehverschluss.hudscope.state.HudState;
 import com.drehverschluss.hudscope.state.StateCollector;
@@ -61,6 +62,7 @@ import org.lwjgl.glfw.GLFW;
  *     and detaching keep the size that is seen.</li>
  *     <li>Forward and backward ({@link #layerStep}): past the next part that lies on this one; the frames and what a click finds stay the
  *     same, so a part hidden by another one can still be taken.</li>
+ *     <li>The skill bars 2 and 3 ({@link SkillBars}) also turn upright and back ({@link #toggleUpright}, in the menu).</li>
  *     <li>Hidden parts are drawn faded, parts of a missing mod grey with a hint ({@code PartTint}).</li>
  * </ul>
  * Every change is in effect at once and is written when the screen closes, however that happens (Done, Esc); "Cancel" puts the layout back
@@ -100,7 +102,7 @@ public final class LayoutEditorScreen extends Screen {
     /** Which names get their place first: the large parts, the belt last (its name may go inside it). */
     private static final List<HudPart> LABEL_ORDER = List.of(HudPart.LEFT_ORB, HudPart.RIGHT_ORB, HudPart.GOOD_EFFECTS, HudPart.BAD_EFFECTS,
             HudPart.CAST_BAR, HudPart.CLASS_RESOURCES, HudPart.ARTIFACTS, HudPart.TEMPERATURE, HudPart.SHIELD, HudPart.MEDALLION,
-            HudPart.ROLL_CHARGES, HudPart.BELT);
+            HudPart.ROLL_CHARGES, HudPart.SKILL_BAR_2, HudPart.SKILL_BAR_3, HudPart.BELT);
     /** Not drawn in creative (the editor shows their frames, so they can be placed all the same). */
     private static final List<HudPart> NOT_IN_CREATIVE = List.of(HudPart.LEFT_ORB, HudPart.RIGHT_ORB, HudPart.SHIELD, HudPart.MEDALLION);
     /** Half the size of the marks at the ends of a line: a diamond on the dock point, a square on the part. */
@@ -118,6 +120,8 @@ public final class LayoutEditorScreen extends Screen {
     private static final double SAME_SIZE = 1e-4;
     private static final int MENU_ROW = 12;
     private static final int MENU_PAD = 4;
+    /** Where a skill bar goes when it is turned upright on the belt: to the right edge of the screen, the third one beside the second one. */
+    private static final int UPRIGHT_MARGIN = 4;
 
     /** The examples and the grid stay as the player chose them until the game is closed. */
     private static boolean samples = true;
@@ -735,6 +739,42 @@ public final class LayoutEditorScreen extends Screen {
         }
     }
 
+    /**
+     * Turns a skill bar upright or back. On the belt an upright bar would stand in the middle of the view, so from there it goes to the right
+     * edge of the screen; anywhere else it turns around its middle and, attached, stays on its parent.
+     */
+    void toggleUpright(HudPart part) {
+        View v = view();
+        if (v == null || !part.skillBar()) {
+            return;
+        }
+        Placement p = HudscopeConfig.placement(part);
+        Placement next = p.upright(!p.vertical());
+        double scale = v.layout.parts().scale(part);
+        if (SkillBars.atHome(part)) {
+            int columns = SkillBars.number(part) - SkillBars.number(HudPart.SKILL_BAR_2);
+            int x = UPRIGHT_MARGIN + columns * (Mth.ceil(Layout.SLOT_WIDTH * scale) + UPRIGHT_MARGIN);
+            Placement alone = alone(v, part);
+            next = alone.upright(true).detached(HudAnchor.CENTER_RIGHT, -x, 0);
+        } else {
+            HudLayout.Rect r = v.place(part);
+            int w = Mth.ceil(part.width(next) * scale - SAME_SIZE);
+            int h = Mth.ceil(part.height(next, v.layout.skillRow()) * scale - SAME_SIZE);
+            int x = Mth.clamp(r.x() + (r.w() - w) / 2, 0, Math.max(0, v.width() - w));
+            int y = Mth.clamp(r.y() + (r.h() - h) / 2, 0, Math.max(0, v.height() - h));
+            if (p.attached()) {
+                // a bar counts from the lower middle of its place, so turned it is moved by half of what it is now higher or lower
+                double pixel = v.layout.parts().scale(HudPart.BELT);
+                next = next.attached(p.x() + (int) Math.round((x + w / 2.0 - r.x() - r.w() / 2.0) / pixel),
+                        p.y() + (int) Math.round((y + h - r.bottom()) / pixel));
+            } else {
+                HudAnchor anchor = HudAnchor.nearest(x + w / 2, y + h / 2, v.width(), v.height());
+                next = next.detached(anchor, anchor.offsetX(x, v.width(), w), anchor.offsetY(y, v.height(), h));
+            }
+        }
+        change(HudscopeConfig.values().with(HudscopeConfig.placementKey(part), next), true);
+    }
+
     /** Brings the part forward (or sends it backward) past the next part that lies on it; nothing if there is none. */
     void moveLayer(HudPart part, boolean front) {
         View v = view();
@@ -771,9 +811,12 @@ public final class LayoutEditorScreen extends Screen {
         return null;
     }
 
-    /** Back to the default layout: attached at its home, shown and on its usual layer; an effect block also gets its default position again. */
+    /**
+     * Back to the default layout: attached at its home, shown and on its usual layer; an effect block also gets its default position again. A
+     * skill bar stays shown or hidden as it is: being hidden is its default.
+     */
     void resetPart(HudPart part) {
-        ConfigValues next = reset(HudscopeConfig.values(), HudscopeConfig.placementKey(part));
+        ConfigValues next = HudscopeConfig.values().with(HudscopeConfig.placementKey(part), standard(part));
         if (part.floating()) {
             next = reset(next, HudscopeConfig.effectsPositionKey(part));
         }
@@ -831,8 +874,13 @@ public final class LayoutEditorScreen extends Screen {
         return !key.defaultValue().equals(HudscopeConfig.values().get(key));
     }
 
+    /** What {@link #resetPart} gives the part. */
+    private static Placement standard(HudPart part) {
+        return part.skillBar() ? part.standard().hidden(HudscopeConfig.placement(part).hidden()) : part.standard();
+    }
+
     private static boolean atDefault(HudPart part) {
-        return !changed(HudscopeConfig.placementKey(part)) && (!part.floating() || !changed(HudscopeConfig.effectsPositionKey(part)));
+        return standard(part).equals(HudscopeConfig.placement(part)) && (!part.floating() || !changed(HudscopeConfig.effectsPositionKey(part)));
     }
 
     // ------------------------------------------------------------------------------------------------ what is shown
@@ -866,7 +914,7 @@ public final class LayoutEditorScreen extends Screen {
                     if (block != null) {
                         places.put(part, block.reserved());
                     }
-                } else {
+                } else if (HudLayout.exists(part)) {
                     places.put(part, layout.parts().place(part));
                 }
             }
@@ -1285,6 +1333,8 @@ public final class LayoutEditorScreen extends Screen {
             case SHIELD -> 0xD0D0D0;
             case MEDALLION -> 0x70E070;
             case ROLL_CHARGES -> 0x5488E3;
+            case SKILL_BAR_2 -> 0xF0A8E0;
+            case SKILL_BAR_3 -> 0xB8D878;
             case CAST_BAR -> 0xC080FF;
             case ARTIFACTS -> 0xFFA040;
             case CLASS_RESOURCES -> 0xFF80C0;
@@ -1297,8 +1347,8 @@ public final class LayoutEditorScreen extends Screen {
     // ------------------------------------------------------------------------------------------------ right click menu
 
     /**
-     * The menu of a part at the mouse (GUI pixels): its name, its size with minus and plus, then detach or attach, forward, backward, reset,
-     * hide or show.
+     * The menu of a part at the mouse (GUI pixels): its name, its size with minus and plus, then detach or attach, for a skill bar upright or
+     * across, forward, backward, reset, hide or show.
      */
     private final class Menu {
         private record Entry(Component text, Runnable action, boolean active) {}
@@ -1320,6 +1370,10 @@ public final class LayoutEditorScreen extends Screen {
             entries.add(new Entry(Component.translatable("hudscope.editor.menu.size", percent(p.scale())), null, true));
             entries.add(new Entry(Component.translatable(p.attached() ? "hudscope.editor.menu.detach" : "hudscope.editor.menu.attach"),
                     () -> toggleAttached(part), true));
+            if (part.skillBar()) {
+                entries.add(new Entry(Component.translatable(p.vertical() ? "hudscope.editor.menu.across" : "hudscope.editor.menu.upright"),
+                        () -> toggleUpright(part), true));
+            }
             View v = view();
             entries.add(new Entry(Component.translatable("hudscope.editor.menu.forward"), () -> moveLayer(part, true), v != null && layerStep(v, part, true) != null));
             entries.add(new Entry(Component.translatable("hudscope.editor.menu.backward"), () -> moveLayer(part, false),

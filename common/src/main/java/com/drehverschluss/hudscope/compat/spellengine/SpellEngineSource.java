@@ -2,6 +2,8 @@ package com.drehverschluss.hudscope.compat.spellengine;
 
 import com.drehverschluss.hudscope.compat.ModLink;
 import com.drehverschluss.hudscope.compat.SkillSource;
+import com.drehverschluss.hudscope.input.HeldSpell;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 
@@ -35,9 +37,30 @@ public final class SpellEngineSource implements SkillSource {
         return true;
     }
 
+    /** They are let go then ({@link SpellEngineHold}), and the ones of the hotbar by {@code SkillKeys}. */
+    @Override
+    public boolean givesWay() {
+        return true;
+    }
+
     @Override
     public Spells read(Player player) {
         return link.get(() -> skills.read(player), Spells.EMPTY_ROW);
+    }
+
+    @Override
+    public HeldSpell press(ResourceLocation spell, KeyMapping key) {
+        return link.get(() -> HeldSpell.guarded(link, skills.press(spell, key)), null);
+    }
+
+    @Override
+    public boolean casting() {
+        return link.get(skills::casting, false);
+    }
+
+    @Override
+    public boolean bypassed() {
+        return link.get(skills::bypassed, false);
     }
 
     @Override

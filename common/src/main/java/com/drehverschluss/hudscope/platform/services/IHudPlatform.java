@@ -1,6 +1,8 @@
 package com.drehverschluss.hudscope.platform.services;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.Set;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
@@ -39,6 +41,9 @@ public interface IHudPlatform {
 
     /** Ids of all HUD layers of the game and the mods; empty until a world was shown. */
     Set<ResourceLocation> hudLayers();
+
+    /** Puts a key mapping on this key. @param modifier {@code SHIFT}, {@code CONTROL}, {@code ALT}, or empty; ignored by a loader without combinations */
+    void bind(KeyMapping mapping, InputConstants.Key key, String modifier);
 
     /** Registers a class with static event listeners of another mod on the game event bus, or unregisters it. */
     void setEventListener(Class<?> listeners, boolean registered);

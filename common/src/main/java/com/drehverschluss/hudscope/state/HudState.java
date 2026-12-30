@@ -188,24 +188,29 @@ public record HudState(
 
     /**
      * @param rowVisible the belt has the skill row (Spell Engine installed, or there were spells of another mod)
-     * @param slots      the slots of the belt from the left, at most 9; free ones between filled ones are {@link Slot#FREE}, the ones after
-     *                   the last filled one may be missing
+     * @param bars       the slots of the bars, the one in the belt first, then the bars 2 and 3; at most 9 each, free ones between filled
+     *                   ones are {@link Slot#FREE}, the ones after the last filled one may be missing (and so may whole bars)
      * @param cast       the spell being cast or channelled that started last, null if none
      * @param message    Spell Engine's current message (cooldown, missing mana ...), null if none
      * @param target     name of the target of the spell being cast, empty if it is not to be shown
      */
-    public record Skills(boolean rowVisible, List<Slot> slots, Cast cast, Message message, String target) {
+    public record Skills(boolean rowVisible, List<List<Slot>> bars, Cast cast, Message message, String target) {
         public static final Skills ABSENT = new Skills(false, List.of(), null, null, "");
 
-        /** There is a spell in this slot. */
-        public boolean filled(int slot) {
-            return slot < slots.size() && !slots.get(slot).free();
+        /** The slots of the belt. */
+        public List<Slot> slots() {
+            return bar(1);
         }
 
-        /** A spell of this mod is in the belt. */
-        public boolean shows(String mod) {
-            for (Slot slot : slots) {
-                if (slot.mod().equals(mod)) {
+        /** The slots of bar 1 (the one in the belt), 2 or 3. */
+        public List<Slot> bar(int number) {
+            return number <= bars.size() ? bars.get(number - 1) : List.of();
+        }
+
+        /** This spell of this mod is in this bar. @param spell null: any of the mod */
+        public boolean shows(String mod, ResourceLocation spell, int number) {
+            for (Slot slot : bar(number)) {
+                if (slot.mod().equals(mod) && (spell == null || spell.equals(slot.spell()))) {
                     return true;
                 }
             }
@@ -227,9 +232,27 @@ public record HudState(
          * @param selected      the spell the mod casts with its key for the selected spell (Iron's Spells)
          * @param casting       the spell is being cast or channelled
          * @param bypassed      its key goes to the hotbar right now instead of the spell (sneaking or the bypass key of Spell Engine)
+         * @param item          instead of an icon: the item for a function of the controls screen
+         * @param sign          instead of an icon and an item: up to three letters on a plain key cap; empty: none
          */
         public record Slot(String mod, ResourceLocation spell, ResourceLocation icon, String key, Origin origin, float cooldown, int cooldownTicks,
-                           int charges, boolean selected, boolean casting, boolean bypassed) {
+                           int charges, boolean selected, boolean casting, boolean bypassed, ItemStack item, String sign) {
+            /** A spell. */
+            public Slot(String mod, ResourceLocation spell, ResourceLocation icon, String key, Origin origin, float cooldown, int cooldownTicks,
+                        int charges, boolean selected, boolean casting, boolean bypassed) {
+                this(mod, spell, icon, key, origin, cooldown, cooldownTicks, charges, selected, casting, bypassed, ItemStack.EMPTY, "");
+            }
+
+            /** The same while the spell is being cast. */
+            public Slot cast() {
+                return new Slot(mod, spell, icon, key, origin, cooldown, cooldownTicks, charges, selected, true, bypassed, item, sign);
+            }
+
+            /** The same with another key. */
+            public Slot withKey(String label, boolean toHotbar) {
+                return new Slot(mod, spell, icon, label, origin, cooldown, cooldownTicks, charges, selected, casting, toHotbar, item, sign);
+            }
+
             public static final Slot FREE = new Slot("", null, null, "", Origin.UNKNOWN, 0f, 0, 0, false, false, false);
 
             public boolean free() {

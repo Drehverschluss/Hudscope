@@ -99,8 +99,11 @@ final class ConfigTexts {
         if ((divider || key == HudscopeConfig.XP_MEDALLION) && values.get(HudscopeConfig.XP_STYLE) != XpStyle.MEDALLION) {
             return text("inactive.medallion", name(HudscopeConfig.XP_STYLE), choice(XpStyle.MEDALLION));
         }
-        if ((divider || key.section().equals(HudscopeConfig.SKILLS_SECTION)) && !Hud.skillRow()) {
+        if ((divider || key.section().equals(HudscopeConfig.SKILLS_SECTION) && key != HudscopeConfig.SKILL_BOOK) && !Hud.skillRow()) {
             return text("inactive.skills");
+        }
+        if ((key == HudscopeConfig.KEY_MODE || key == HudscopeConfig.ONE_SPELL) && !values.get(HudscopeConfig.SKILL_BOOK)) {
+            return text("inactive.skillBook", name(HudscopeConfig.SKILL_BOOK));
         }
         if (key == HudscopeConfig.THEME_DIMENSIONS && !values.get(HudscopeConfig.THEME_BY_DIMENSION)) {
             return text("inactive.byDimension", name(HudscopeConfig.THEME_BY_DIMENSION));

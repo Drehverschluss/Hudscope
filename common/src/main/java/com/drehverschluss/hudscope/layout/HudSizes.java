@@ -1,5 +1,6 @@
 package com.drehverschluss.hudscope.layout;
 
+import com.drehverschluss.hudscope.hud.Layout;
 import com.drehverschluss.hudscope.layout.HudLayout.Rect;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -17,6 +18,8 @@ import java.util.Map;
  *     the player went beyond that limit with one of them ({@link Placement#overflow()}), they stay as large as they are and may stick
  *     out.</li>
  * </ul>
+ * What stands on the skill bars above the belt ({@link SkillBars}) goes up or down with their sizes.
+ * <p>
  * Places are on whole screen pixels, and a size that gives whole screen pixels per HUD pixel is taken exactly, so it is sharp.
  */
 public final class HudSizes {
@@ -153,6 +156,7 @@ public final class HudSizes {
         Map<HudPart, PartPose> poses = new EnumMap<>(HudPart.class);
         Map<HudPart, Rect> places = new EnumMap<>(HudPart.class);
         Map<HudPart, Rect> defaults = new EnumMap<>(HudPart.class);
+        Map<HudPart, Rect> homes = new EnumMap<>(HudPart.class);
         Map<HudPart, Box> boxes = new EnumMap<>(HudPart.class);
         for (HudPart part : HudPart.values()) {
             if (part.floating()) {
@@ -160,15 +164,38 @@ public final class HudSizes {
             }
             // what makes room for others at its standard place comes onto the screen with that
             boolean mayOverflow = free.get(root(part)) || HudLayout.keepsClear(part);
-            Box box = kept(part, box(part, raw.get(part), scales.get(part), boxes, HudLayout.placement(part)), mayOverflow);
+            double lift = lift(part, scales);
+            Box box = kept(part, box(part, raw.get(part), scales.get(part), boxes, HudLayout.placement(part), standsOnBars(part) ? lift : 0), mayOverflow);
             boxes.put(part, box);
             PartPose pose = new PartPose(box.x, box.y, box.scale, plain.place(part));
             poses.put(part, pose);
             places.put(part, pose.real(plain.place(part)));
-            Box standard = snapped(box(part, standards.get(part), scales.get(part), boxes, Placement.DEFAULT));
+            if (part.skillBar()) {
+                Rect row = plain.home(part);
+                Box home = snapped(box(part, row, scales.get(part), boxes, Placement.DEFAULT, lift));
+                homes.put(part, new PartPose(home.x, home.y, home.scale, row).real(row));
+            }
+            Box standard = snapped(box(part, standards.get(part), scales.get(part), boxes, Placement.DEFAULT, part.skillBar() ? 0 : lift));
             defaults.put(part, new PartPose(standard.x, standard.y, standard.scale, standards.get(part)).real(standards.get(part)));
         }
-        return new HudLayout(plain.width(), plain.height(), plain.skillRow(), places, defaults, plain.places(), poses, scales, Map.of());
+        return new HudLayout(plain.width(), plain.height(), plain.skillRow(), places, defaults, plain.places(), poses, scales, homes);
+    }
+
+    /** The cast bar while it is attached, and a skill bar at its default place. */
+    private static boolean standsOnBars(HudPart part) {
+        return part.skillBar() ? SkillBars.atHome(part) : HudLayout.placement(part).attached();
+    }
+
+    /** How much more room the sizes of the skill bars below the part need than the rows without sizes, in pixels of the belt (the gap of a row stays). */
+    private double lift(HudPart part, Map<HudPart, Double> sizes) {
+        if (!part.skillBar() && part != HudPart.CAST_BAR) {
+            return 0;
+        }
+        double lift = 0;
+        for (HudPart bar : SkillBars.below(part, plain.skillRow())) {
+            lift += Layout.SLOT_HEIGHT * (sizes.get(bar) / sizes.get(HudPart.BELT) - 1);
+        }
+        return lift;
     }
 
     /** The part the others hang on: the belt, or a detached part. */
@@ -243,11 +270,12 @@ public final class HudSizes {
         double right = -Double.MAX_VALUE;
         double bottom = -Double.MAX_VALUE;
         for (HudPart part : HudPart.values()) {
-            if (part.floating() || root(part) != root) {
-                continue;
+            if (!part.floating() && root(part) == root) {
+                sizes.put(part, scale(part, share, sizes));
             }
-            sizes.put(part, scale(part, share, sizes));
-            Box box = box(part, raw.get(part), sizes.get(part), boxes, HudLayout.placement(part));
+        }
+        for (HudPart part : sizes.keySet()) {
+            Box box = box(part, raw.get(part), sizes.get(part), boxes, HudLayout.placement(part), standsOnBars(part) ? lift(part, sizes) : 0);
             boxes.put(part, box);
             if (HudLayout.shown(part) && !HudLayout.keepsClear(part)) {
                 left = Math.min(left, box.x);
@@ -264,8 +292,8 @@ public final class HudSizes {
         return right - left <= plain.width() + EPSILON && bottom - top <= plain.height() + EPSILON;
     }
 
-    /** The real place of a part; {@code place} is the one without sizes, {@code boxes} has the parts before it. */
-    private Box box(HudPart part, Rect place, double s, Map<HudPart, Box> boxes, Placement p) {
+    /** The real place of a part; {@code place} is the one without sizes, {@code boxes} has the parts before it; attached it is {@link #lift lifted}. */
+    private Box box(HudPart part, Rect place, double s, Map<HudPart, Box> boxes, Placement p, double lift) {
         double w = place.w() * s;
         double h = place.h() * s;
         if (!p.attached()) {
@@ -281,7 +309,7 @@ public final class HudSizes {
         }
         Rect from = plain.place(on);
         return new Box(parent.x + parent.scale * (place.x() - from.x() + pivotX) - s * pivotX,
-                parent.y + parent.scale * (place.y() - from.y() + pivotY) - s * pivotY, w, h, s);
+                parent.y + parent.scale * (place.y() - from.y() + pivotY - lift) - s * pivotY, w, h, s);
     }
 
     /** On the screen, as {@link HudLayout#onScreen}, and on whole screen pixels. What may stick out stays where its size puts it. */

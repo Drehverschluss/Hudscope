@@ -22,19 +22,20 @@ import java.util.Locale;
  * @param effectLevelText    level of an effect
  * @param cooldownVeil       veil over a skill or an artifact on cooldown (with alpha)
  * @param effectBarEmpty     empty part of the time bar of an effect
+ * @param skillBarFill       inside of the slots of the skill bars 2 and 3, which have no graphic behind them
  */
 public record ThemeColors(int grooveEmpty, int armorText, int levelText, int levelTextFilled, int levelOutlineFilled, int textOutline, int keyText,
-        int smallText, int effectLevelText, int cooldownVeil, int effectBarEmpty) {
-    /** The colours of Hudscope 0.2.0. */
+        int smallText, int effectLevelText, int cooldownVeil, int effectBarEmpty, int skillBarFill) {
+    /** The colours of "Forge". */
     public static final ThemeColors FORGE = new ThemeColors(0xFF221915, 0xFFFFFFFF, 0xFF80FF20, 0xFFFFFFFF, 0xFF0C080A, 0xFF0E080E, 0xFFE6DCC8,
-            0xFFFFFFFF, 0xFFFFE08A, 0x98080410, 0xFF0E080E);
+            0xFFFFFFFF, 0xFFFFE08A, 0x98080410, 0xFF0E080E, 0xFF20131D);
 
     private static final List<String> KEYS = List.of("grooveEmpty", "armorText", "levelText", "levelTextFilled", "levelOutlineFilled", "textOutline",
-            "keyText", "smallText", "effectLevelText", "cooldownVeil", "effectBarEmpty");
+            "keyText", "smallText", "effectLevelText", "cooldownVeil", "effectBarEmpty", "skillBarFill");
 
     int[] values() {
         return new int[] {grooveEmpty, armorText, levelText, levelTextFilled, levelOutlineFilled, textOutline, keyText, smallText, effectLevelText,
-                cooldownVeil, effectBarEmpty};
+                cooldownVeil, effectBarEmpty, skillBarFill};
     }
 
     /**
@@ -86,7 +87,7 @@ public record ThemeColors(int grooveEmpty, int armorText, int levelText, int lev
                 }
             }
         }
-        return new ThemeColors(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10]);
+        return new ThemeColors(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11]);
     }
 
     /** {@code "#RRGGBB"} (opaque) or {@code "#AARRGGBB"}; null: no colour. */

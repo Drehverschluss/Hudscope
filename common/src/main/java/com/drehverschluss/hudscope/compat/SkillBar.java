@@ -1,32 +1,54 @@
 package com.drehverschluss.hudscope.compat;
 
+import com.drehverschluss.hudscope.compat.controls.ControlSource;
+import com.drehverschluss.hudscope.config.HudscopeConfig;
 import com.drehverschluss.hudscope.config.SkillsConfig;
-import com.drehverschluss.hudscope.hud.Layout;
+import com.drehverschluss.hudscope.hud.KeyLabels;
+import com.drehverschluss.hudscope.input.HeldSpell;
+import com.drehverschluss.hudscope.input.SkillKeys;
+import com.drehverschluss.hudscope.skill.BarOrder;
 import com.drehverschluss.hudscope.skill.Place;
 import com.drehverschluss.hudscope.skill.SkillAssignment;
 import com.drehverschluss.hudscope.skill.SpellKey;
 import com.drehverschluss.hudscope.state.HudState;
 import com.drehverschluss.hudscope.state.HudState.Skills.Slot;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * The skill row of the belt: the spells of all {@link SkillSource}s in their slots ({@link SkillAssignment}, the places are in
- * {@link SkillsConfig}). Without places the sources follow each other in their order. The slots of the bars 2 and 3 are not shown yet.
+ * The skill row of the belt and the skill bars 2 and 3: the spells of all {@link SkillSource}s and the functions of the controls screen
+ * ({@link ControlSource}) in their slots ({@link SkillAssignment}, the places are in {@link SkillsConfig}). Without places the sources follow
+ * each other in their order and fill one bar after the other, also the ones that are not shown.
+ * <p>
+ * While the keys are shared the bars can change places ({@link BarOrder}). "Place" is where a bar is shown: 0 is the belt, 1 and 2 are the
+ * skill bars 2 and 3; without that every bar is at its own place.
  */
 public final class SkillBar {
     /** No spell mod: no skill row, flat belt. */
     public static final SkillBar NONE = new SkillBar(List.of());
 
     private final List<SkillSource> sources;
+    private final ControlSource controls = new ControlSource();
     private final Begun[] casts;
     private int begun;
 
     private List<SpellKey> seenSpells = List.of();
     private Map<SpellKey, Place> seenPlaces;
-    private int[] assigned = {};
+    /** For every slot of every bar the number of its spell in {@link #seenSpells}, or {@link SkillAssignment#FREE}. */
+    private int[] assigned = noSlots();
+
+    private final BarOrder order = new BarOrder();
+    private int arrangement;
+    private ClientPacketListener connection;
+    private SpellKey selected;
 
     /** The cast of a source at the last tick and the number of its start; the highest number started last. */
     private record Begun(HudState.Cast cast, int number) {}
@@ -36,6 +58,13 @@ public final class SkillBar {
         casts = new Begun[sources.size()];
     }
 
+    private static int[] noSlots() {
+        int[] slots = new int[SkillAssignment.BARS * SkillAssignment.SLOTS];
+        Arrays.fill(slots, SkillAssignment.FREE);
+        return slots;
+    }
+
+    /** There is no spell mod. */
     public boolean isEmpty() {
         return sources.isEmpty();
     }
@@ -47,10 +76,12 @@ public final class SkillBar {
 
     /** Values for this tick. */
     public HudState.Skills read(Player player) {
-        if (sources.isEmpty()) {
+        boolean book = HudscopeConfig.skillBook();
+        List<Slot> functions = book ? controls.read() : List.of();
+        if (sources.isEmpty() && functions.isEmpty()) {
             return HudState.Skills.ABSENT;
         }
-        boolean row = false;
+        boolean row = !functions.isEmpty();
         List<Slot> spells = new ArrayList<>();
         HudState.Message message = null;
         Begun shown = null;
@@ -59,7 +90,7 @@ public final class SkillBar {
             SkillSource.Spells read = sources.get(i).read(player);
             row |= read.row();
             for (Slot slot : read.slots()) {
-                spells.add(read.cast() != null && read.cast().spell().equals(slot.spell()) ? casting(slot) : slot);
+                spells.add(read.cast() != null && read.cast().spell().equals(slot.spell()) ? slot.cast() : slot);
             }
             if (message == null) {
                 message = read.message();
@@ -72,7 +103,9 @@ public final class SkillBar {
                 target = read.target();
             }
         }
-        return new HudState.Skills(row, belt(spells), shown != null ? shown.cast : null, message, target);
+        spells.addAll(functions);
+        arrange(spells, book);
+        return new HudState.Skills(row, bars(spells, book), shown != null ? shown.cast : null, message, target);
     }
 
     /** A cast that was not there at the last tick, is of another spell or starts again gets a new number. */
@@ -84,40 +117,177 @@ public final class SkillBar {
         return new Begun(cast, same ? before.number : ++begun);
     }
 
-    private static Slot casting(Slot s) {
-        return new Slot(s.mod(), s.spell(), s.icon(), s.key(), s.origin(), s.cooldown(), s.cooldownTicks(), s.charges(), s.selected(), true, s.bypassed());
-    }
+    // ------------------------------------------------------------------------------------------------ which spell is where
 
-    /** The slots of bar 1 up to the last filled one. */
-    private List<Slot> belt(List<Slot> spells) {
+    /** Puts the spells into their slots and the bars to their places. */
+    private void arrange(List<Slot> spells, boolean book) {
         List<SpellKey> keys = new ArrayList<>(spells.size());
+        SpellKey nowSelected = null;
         for (Slot slot : spells) {
-            keys.add(new SpellKey(slot.mod(), slot.spell()));
+            SpellKey key = new SpellKey(slot.mod(), slot.spell());
+            keys.add(key);
+            if (slot.selected()) {
+                nowSelected = key;
+            }
         }
-        Map<SpellKey, Place> places = SkillsConfig.places();
-        if (places != seenPlaces || !keys.equals(seenSpells)) {
+        Map<SpellKey, Place> places = book ? SkillsConfig.places() : Map.of();
+        boolean sameSpells = keys.equals(seenSpells);
+        if (places != seenPlaces || !sameSpells) {
             seenPlaces = places;
             seenSpells = keys;
-            assigned = SkillAssignment.assign(keys, places);
+            assigned = SkillAssignment.assign(keys, places, SpellKey::isControl);
         }
-        int size = Layout.SKILLS;
-        while (size > 0 && assigned[size - 1] == SkillAssignment.FREE) {
-            size--;
+        ClientPacketListener now = Minecraft.getInstance().getConnection();
+        if (now != connection || !book || !HudscopeConfig.sharedKeys()) {
+            connection = now;
+            if (order.at(0) != 0 || order.at(1) != 1) {
+                order.reset();
+                arrangement++;
+            }
+        } else {
+            boolean moved = order.settle(filled());
+            // the player selected another spell with the wheel of the spell mod; a change of the equipment also changes the selection
+            if (sameSpells && nowSelected != null && selected != null && !nowSelected.equals(selected)) {
+                int bar = barOf(nowSelected);
+                moved |= bar >= 0 && order.bring(bar);
+            }
+            if (moved) {
+                arrangement++;
+            }
         }
-        List<Slot> belt = new ArrayList<>(size);
-        for (int i = 0; i < size; i++) {
-            belt.add(assigned[i] == SkillAssignment.FREE ? Slot.FREE : spells.get(assigned[i]));
+        selected = nowSelected;
+    }
+
+    /** The bars that have something in them. */
+    private boolean[] filled() {
+        boolean[] filled = new boolean[SkillAssignment.BARS];
+        for (int i = 0; i < assigned.length; i++) {
+            filled[i / SkillAssignment.SLOTS] |= assigned[i] != SkillAssignment.FREE;
         }
-        return List.copyOf(belt);
+        return filled;
+    }
+
+    /** The bar a spell is in, from 0; -1: in none. */
+    private int barOf(SpellKey spell) {
+        for (int i = 0; i < assigned.length; i++) {
+            if (assigned[i] != SkillAssignment.FREE && seenSpells.get(assigned[i]).equals(spell)) {
+                return i / SkillAssignment.SLOTS;
+            }
+        }
+        return -1;
+    }
+
+    /** The slots at every place up to the last filled one, the belt first. */
+    private List<List<Slot>> bars(List<Slot> spells, boolean book) {
+        boolean toHotbar = book && bypassed();
+        Set<String> taken = book ? takenKeys() : Set.of();
+        List<List<Slot>> bars = new ArrayList<>(SkillAssignment.BARS);
+        for (int place = 0; place < SkillAssignment.BARS; place++) {
+            int first = order.at(place) * SkillAssignment.SLOTS;
+            int size = SkillAssignment.SLOTS;
+            while (size > 0 && assigned[first + size - 1] == SkillAssignment.FREE) {
+                size--;
+            }
+            List<Slot> bar = new ArrayList<>(size);
+            for (int i = 0; i < size; i++) {
+                int number = assigned[first + i];
+                bar.add(number == SkillAssignment.FREE ? Slot.FREE : book ? keyed(spells.get(number), place, i, seenSpells.get(number), toHotbar, taken) : spells.get(number));
+            }
+            bars.add(List.copyOf(bar));
+        }
+        return List.copyOf(bars);
+    }
+
+    /** The labels of the keys of Hudscope that cast something right now. */
+    private Set<String> takenKeys() {
+        Set<String> taken = new HashSet<>();
+        for (int place = 0; place < SkillAssignment.BARS; place++) {
+            for (int i = 0; i < SkillAssignment.SLOTS; i++) {
+                SpellKey spell = spellAt(place, i);
+                KeyMapping key = spell != null ? SkillKeys.keyAt(place, i, spell) : null;
+                if (key != null) {
+                    taken.add(KeyLabels.of(key));
+                }
+            }
+        }
+        return taken;
+    }
+
+    /** With the key of Hudscope if there is one, else with the one its mod shows, unless that one belongs to another slot now. */
+    private Slot keyed(Slot slot, int place, int i, SpellKey spell, boolean toHotbar, Set<String> taken) {
+        KeyMapping key = SkillKeys.keyAt(place, i, spell);
+        if (key == null) {
+            SkillSource source = taken.contains(slot.key()) ? source(slot.mod()) : null;
+            return source != null && source.givesWay() ? slot.withKey("", slot.bypassed()) : slot;
+        }
+        return slot.withKey(KeyLabels.of(key), toHotbar && SkillKeys.hotbarKey(key) != null);
     }
 
     /** Remaining cooldown of a slot of the current tick for this frame, 0-1. */
     public float cooldown(Slot slot, float partialTick) {
+        SkillSource source = source(slot.mod());
+        return source != null ? source.cooldown(slot.spell(), partialTick) : slot.cooldown();
+    }
+
+    private SkillSource source(String mod) {
         for (SkillSource source : sources) {
-            if (source.mod().equals(slot.mod())) {
-                return source.cooldown(slot.spell(), partialTick);
+            if (source.mod().equals(mod)) {
+                return source;
             }
         }
-        return slot.cooldown();
+        return null;
+    }
+
+    // ------------------------------------------------------------------------------------------------ keys
+
+    /** The key for the next bar: the next one with something in it comes into the belt. */
+    public void nextBar() {
+        if (order.next(filled())) {
+            arrangement++;
+        }
+    }
+
+    /** Another number whenever bars changed places. */
+    public int arrangement() {
+        return arrangement;
+    }
+
+    /** What is in a slot of a place, both from 0; null: nothing. */
+    public SpellKey spellAt(int place, int slot) {
+        int number = assigned[order.at(place) * SkillAssignment.SLOTS + slot];
+        return number == SkillAssignment.FREE ? null : seenSpells.get(number);
+    }
+
+    /** The player has this spell right now, with or without a slot. */
+    public boolean has(SpellKey spell) {
+        return seenSpells.contains(spell);
+    }
+
+    /** The spell the player selected in the spell mod (Iron's Spells); null: none. */
+    public SpellKey selected() {
+        return selected;
+    }
+
+    /** Starts a spell or a function with a key of Hudscope; null: it is not there. */
+    public HeldSpell press(SpellKey spell, KeyMapping key) {
+        if (spell.isControl()) {
+            return controls.press(spell);
+        }
+        SkillSource source = source(spell.mod());
+        return source != null ? source.press(spell.spell(), key) : null;
+    }
+
+    /** A spell of another spell mod is being cast. */
+    public boolean otherModCasts(String mod) {
+        return sources.stream().anyMatch(source -> !source.mod().equals(mod) && source.casting());
+    }
+
+    /** The keys that are also the ones of the hotbar go to the hotbar right now. */
+    public boolean bypassed() {
+        return sources.stream().anyMatch(SkillSource::bypassed);
+    }
+
+    public void tickKeys() {
+        sources.forEach(SkillSource::tickKeys);
     }
 }

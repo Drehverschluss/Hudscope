@@ -16,7 +16,9 @@ import com.drehverschluss.hudscope.compat.spellengine.SpellEngineSource;
 import com.drehverschluss.hudscope.hud.Hud;
 import com.drehverschluss.hudscope.layout.HudLayout;
 import com.drehverschluss.hudscope.layout.HudPart;
+import com.drehverschluss.hudscope.layout.SkillBars;
 import com.drehverschluss.hudscope.platform.Services;
+import com.drehverschluss.hudscope.skill.SpellKey;
 import com.drehverschluss.hudscope.state.HudState;
 import com.drehverschluss.hudscope.state.StateCollector;
 import java.util.ArrayList;
@@ -82,7 +84,7 @@ public final class HudSources {
         if (loaded(IronsSource.MOD_ID, found)) {
             irons(new IronsSource(), spells, loaded(ManaBridge.MOD_ID, found) ? new ManaBridge() : null);
         }
-        skills = spells.isEmpty() ? SkillBar.NONE : new SkillBar(spells);
+        skills = new SkillBar(spells);
         if (loaded(PARAGLIDER, found)) {
             ParagliderSource source = new ParagliderSource();
             stamina = source;
@@ -138,11 +140,11 @@ public final class HudSources {
 
     /**
      * Iron's Spells behind Spell Engine and RunelessRPG. Its bars are only hidden while Hudscope shows the same: the spell bar while a spell of
-     * it is in the belt, the mana bar while its mana (or the one it shares with RunelessRPG) is in the right orb.
+     * it is in the belt or in a skill bar that is shown, the mana bar while its mana (or the one it shares with RunelessRPG) is in the right orb.
      */
     private static void irons(IronsSource source, List<SkillSource> spells, ManaBridge bridge) {
         spells.add(source);
-        replace(IronsSource.MOD_ID, () -> source.spellsWork() && HudLayout.shown(HudPart.BELT) && skillsNow().shows(IronsSource.MOD_ID), "spell_bar");
+        replace(IronsSource.MOD_ID, () -> source.spellsWork() && spellShown(IronsSource.MOD_ID), "spell_bar");
         replace(IronsSource.MOD_ID, () -> source.spellsWork() && HudLayout.shown(HudPart.CAST_BAR), "cast_bar");
 
         ManaSource before = mana;
@@ -158,6 +160,25 @@ public final class HudSources {
     private static HudState.Skills skillsNow() {
         HudState state = StateCollector.latest();
         return state != null ? state.skills() : HudState.Skills.ABSENT;
+    }
+
+    /**
+     * A spell of this mod is in the belt or in a skill bar the player shows, and if the player selected one in the mod, that one is. Else the
+     * mod has to show itself what is selected.
+     */
+    private static boolean spellShown(String mod) {
+        HudState.Skills now = skillsNow();
+        SpellKey selected = skills.selected();
+        ResourceLocation wanted = selected != null && selected.mod().equals(mod) ? selected.spell() : null;
+        if (HudLayout.shown(HudPart.BELT) && now.shows(mod, wanted, 1)) {
+            return true;
+        }
+        for (HudPart bar : SkillBars.BARS) {
+            if (SkillBars.shown(bar, now.rowVisible()) && now.shows(mod, wanted, SkillBars.number(bar))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The right orb is there (not in creative mode) and shows mana. */

@@ -3,6 +3,7 @@ package com.drehverschluss.hudscope.hud;
 import com.drehverschluss.hudscope.hud.effect.EffectBlock;
 import com.drehverschluss.hudscope.layout.HudLayout;
 import com.drehverschluss.hudscope.layout.HudPart;
+import com.drehverschluss.hudscope.layout.SkillBars;
 import com.drehverschluss.hudscope.state.HudState;
 import com.drehverschluss.hudscope.theme.ThemeManager;
 import com.drehverschluss.hudscope.theme.ThemePart;
@@ -20,7 +21,8 @@ final class PartBoxes {
      * @param unit     the part the box belongs to for the chat: an effect block attached to its orb is one unit with it
      * @param standard the part is where the standard layout has it ({@link #standard}); the displays count such parts as before the
      *                 layout could be changed (the chat only the left orb with its effects, the food effects only the right orb and the
-     *                 effects drawn beside it), so they stay where they were in the standard layout
+     *                 effects drawn beside it), so they stay where they were in the standard layout. The skill bars and what they lift
+     *                 (the cast bar with everything beside it) always count
      */
     record Box(int x0, int y0, int x1, int y1, HudPart unit, boolean standard) {}
 
@@ -36,6 +38,11 @@ final class PartBoxes {
         List<Box> boxes = new ArrayList<>();
         HudLayout parts = l.parts();
         place(boxes, parts, HudPart.BELT, l.crown());
+        for (HudPart bar : SkillBars.BARS) {
+            if (SkillBars.shown(bar, l.skillRow())) {
+                place(boxes, parts, bar, ThemeManager.edges(ThemePart.SKILL_FRAME).up());
+            }
+        }
         place(boxes, parts, HudPart.CAST_BAR, l.castbar().up());
         if (l.artifactsShown()) {
             place(boxes, parts, HudPart.ARTIFACTS, 0);
@@ -103,6 +110,19 @@ final class PartBoxes {
 
     private static void place(List<Box> boxes, HudLayout parts, HudPart part, int crown) {
         HudLayout.Rect r = parts.place(part);
-        boxes.add(new Box(r.x(), r.y() - (parts.sized() ? Mth.ceil(crown * parts.scale(part)) : crown), r.right(), r.bottom(), part, standard(parts, part)));
+        boxes.add(new Box(r.x(), r.y() - (parts.sized() ? Mth.ceil(crown * parts.scale(part)) : crown), r.right(), r.bottom(), part, !lifted(parts, part) && standard(parts, part)));
+    }
+
+    /** A skill bar, or a part of the cast bar line above one. */
+    private static boolean lifted(HudLayout parts, HudPart part) {
+        if (part.skillBar()) {
+            return true;
+        }
+        for (HudPart p = part; p != null; p = p.parent()) {
+            if (p == HudPart.CAST_BAR) {
+                return SkillBars.castBarRaise(parts.skillRow()) > 0;
+            }
+        }
+        return false;
     }
 }

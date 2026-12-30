@@ -17,13 +17,14 @@ package com.drehverschluss.hudscope.layout;
  * @param scale  the size the player wants, 1: the usual one; on top of the size of the parent while attached. {@link HudLayout} may show it
  *               smaller where it does not fit on the screen
  * @param overflow the player made the part larger than what fits on the screen, so it is shown in that size and may stick out
+ * @param vertical a skill bar stands upright (only {@link HudPart#skillBar()})
  */
-public record Placement(HudAnchor anchor, int x, int y, boolean hidden, Integer layer, double scale, boolean overflow) {
+public record Placement(HudAnchor anchor, int x, int y, boolean hidden, Integer layer, double scale, boolean overflow, boolean vertical) {
     public static final double MIN_SCALE = 0.5;
     public static final double MAX_SCALE = 2;
 
     /** The default layout: attached, at the default place, shown, on the usual layer, in the usual size. */
-    public static final Placement DEFAULT = new Placement(null, 0, 0, false, null, 1, false);
+    public static final Placement DEFAULT = new Placement(null, 0, 0, false, null, 1, false, false);
 
     public boolean attached() {
         return anchor == null;
@@ -33,32 +34,37 @@ public record Placement(HudAnchor anchor, int x, int y, boolean hidden, Integer 
         return equals(DEFAULT);
     }
 
-    /** Attached again, at its default place; hidden, the layer and the size stay. */
+    /** Attached again, at its default place; hidden, the layer, the size and upright stay. */
     public Placement attach() {
-        return new Placement(null, 0, 0, hidden, layer, scale, overflow);
+        return new Placement(null, 0, 0, hidden, layer, scale, overflow, vertical);
     }
 
     /** Attached, this far from its default place. */
     public Placement attached(int dx, int dy) {
-        return new Placement(null, dx, dy, hidden, layer, scale, overflow);
+        return new Placement(null, dx, dy, hidden, layer, scale, overflow, vertical);
     }
 
     /** Detached, on this screen anchor with this offset. */
     public Placement detached(HudAnchor screenAnchor, int offsetX, int offsetY) {
-        return new Placement(screenAnchor, offsetX, offsetY, hidden, layer, scale, overflow);
+        return new Placement(screenAnchor, offsetX, offsetY, hidden, layer, scale, overflow, vertical);
     }
 
     public Placement hidden(boolean hide) {
-        return new Placement(anchor, x, y, hide, layer, scale, overflow);
+        return new Placement(anchor, x, y, hide, layer, scale, overflow, vertical);
     }
 
     /** On this layer; null: the one of the theme, else the default one. */
     public Placement onLayer(Integer newLayer) {
-        return new Placement(anchor, x, y, hidden, newLayer, scale, overflow);
+        return new Placement(anchor, x, y, hidden, newLayer, scale, overflow, vertical);
+    }
+
+    /** Upright or across. */
+    public Placement upright(boolean stand) {
+        return new Placement(anchor, x, y, hidden, layer, scale, overflow, stand);
     }
 
     /** In this size (kept between {@link #MIN_SCALE} and {@link #MAX_SCALE}); @param beyond it may stick out of the screen */
     public Placement sized(double newScale, boolean beyond) {
-        return new Placement(anchor, x, y, hidden, layer, Math.max(MIN_SCALE, Math.min(MAX_SCALE, newScale)), beyond);
+        return new Placement(anchor, x, y, hidden, layer, Math.max(MIN_SCALE, Math.min(MAX_SCALE, newScale)), beyond, vertical);
     }
 }
