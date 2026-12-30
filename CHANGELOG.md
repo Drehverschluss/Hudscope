@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.0 (unreleased)
+
+**Layout editor**
+
+- Every part of the HUD can have its own size now, from 50 to 200%. In the layout editor, drag a corner of the selected part, turn the mouse wheel over it, press + and -, or use the new line "Size" in its right-click menu. The size stands behind the name of the part. Undo, Reset Part, Reset All and Cancel take it back like a move. Without sizes the HUD looks the same as before.
+- Attached parts grow with the part they are attached to: a larger belt also makes the orbs, the shield and the cast bar larger. Detach a part to keep its size.
+- The editor goes in steps of 5% and also snaps to the sizes at which the pixel art stays sharp on your screen, for example 133% at GUI scale 3. Hold Shift while you drag a corner or turn the wheel for steps of 1% without snapping.
+- The editor shows the largest size that fits on the screen and snaps there. You can go beyond it, then the part says that it sticks out of the screen.
+- If the screen gets too small for your sizes, for example in a smaller window, only what is larger than 100% shrinks until the HUD fits. Your sizes are kept and come back with the larger window.
+- Temperature and artifacts on the left and class resources on the right make room next to a larger cast bar: they move outward up to the orb and stand above the cast bar if there is not enough room. If you moved them yourself, they stay where you put them.
+- Effects next to an orb stand above it if a larger HUD leaves no room beside it.
+- In `client.json` the size is the new entry `scale` of a part in the section `layout` (0.5 to 2). `overflow` is set if you went beyond the largest size that fits.
+
 ## 0.5.0 – Layers, animated themes and roll charges in the layout editor (2026-12-20)
 
 **Layout editor**

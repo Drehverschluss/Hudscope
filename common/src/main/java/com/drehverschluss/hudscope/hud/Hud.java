@@ -76,6 +76,6 @@ public final class Hud {
     static Layout layout(HudScale scale) {
         Minecraft mc = Minecraft.getInstance();
         boolean creative = mc.gameMode != null && !mc.gameMode.canHurtPlayer();
-        return Layout.of(scale.width(), scale.height(), skillRow(), creative);
+        return Layout.of(scale, skillRow(), creative);
     }
 }

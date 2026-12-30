@@ -132,6 +132,23 @@ public enum HudPart {
         };
     }
 
+    /** Of its width: the point that stays where it is while an attached part grows ({@link Placement#scale()}): the edge or middle it hangs on. */
+    public double pivotX() {
+        return switch (this) {
+            case LEFT_ORB, ARTIFACTS, TEMPERATURE -> 1;
+            case RIGHT_ORB, CLASS_RESOURCES -> 0;
+            default -> 0.5;
+        };
+    }
+
+    /** The same for its height: what is in the belt grows from its middle, everything else upwards. */
+    public double pivotY() {
+        return switch (this) {
+            case SHIELD, MEDALLION, ROLL_CHARGES -> 0.5;
+            default -> 1;
+        };
+    }
+
     /** The effect blocks: their place comes from {@code EffectBlock} (size and place depend on the effect settings), not from the tree. */
     public boolean floating() {
         return this == GOOD_EFFECTS || this == BAD_EFFECTS;

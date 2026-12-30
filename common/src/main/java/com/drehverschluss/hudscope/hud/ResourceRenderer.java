@@ -61,6 +61,31 @@ public final class ResourceRenderer {
         return fitting;
     }
 
+    /** What they take of their place, also the ones that fade out; at least one, so its place does not depend on whether there is one. */
+    static int drawnWidth(Layout l, HudState s) {
+        int least = Layout.EFFECT_ICON + 1;
+        if (s == null) {
+            return least;
+        }
+        List<HudState.Resource> all = new ArrayList<>(s.resources());
+        for (Shown shown : SHOWN) {
+            if (all.stream().noneMatch(resource -> resource.effect().equals(shown.resource.effect()))) {
+                all.add(shown.resource);
+            }
+        }
+        int room = end(l, s) - l.resourceX();
+        int taken = 0;
+        int count = 0;
+        for (HudState.Resource resource : all) {
+            int width = (count > 0 ? Layout.RESOURCE_GAP : 0) + width(resource, EffectRenderer.iconSize(icon(resource)));
+            if (taken + width <= room && count < l.maxResources()) {
+                taken += width;
+                count++;
+            }
+        }
+        return Math.max(taken, least);
+    }
+
     /** There are resources next to the cast bar in this frame. */
     static boolean visible() {
         return !SHOWN.isEmpty();

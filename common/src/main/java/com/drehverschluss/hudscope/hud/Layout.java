@@ -5,6 +5,7 @@ import com.drehverschluss.hudscope.compat.RollSource;
 import com.drehverschluss.hudscope.layout.HudLayers;
 import com.drehverschluss.hudscope.layout.HudLayout;
 import com.drehverschluss.hudscope.layout.HudPart;
+import com.drehverschluss.hudscope.layout.HudSizes;
 import com.drehverschluss.hudscope.theme.Graphic;
 import com.drehverschluss.hudscope.theme.ThemeManager;
 import com.drehverschluss.hudscope.theme.ThemePart;
@@ -20,8 +21,12 @@ import net.minecraft.util.Mth;
  * <p>
  * The HUD is 470 wide (cx - 235 to cx + 234). Everything below the skill row is in the same place with and without it.
  *
- * @param cx       middle of the belt
- * @param h        bottom edge of the belt
+ * Parts can have sizes ({@link HudLayout#sized()}). What is drawn is still placed as if there were none, here and in the renderers, and
+ * {@link HudLayout#in} brings it to its real place. Everything that makes room for the HUD (item name, action bar, messages, chat) needs the
+ * real places instead; those methods say so.
+ *
+ * @param cx       middle of the belt (without sizes)
+ * @param h        bottom edge of the belt (without sizes)
  * @param skillRow the belt has the skill row (Spell Engine); false: flat belt without it
  * @param creative creative layout: belt only (no orbs, no XP, no armor, no level)
  * @param belt     how far the decorations of the belt of the theme reach beyond its box (none with {@code theme.decorations = false})
@@ -246,13 +251,24 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
     private static final int TEXT_HEIGHT = 8;
     private static final int TEXT_SHADOW = 1;
 
-    /** @param width screen width in HUD pixels; @param height its height */
-    public static Layout of(int width, int height, boolean skillRow, boolean creative) {
+    /** @param scale the screen in HUD pixels */
+    public static Layout of(HudScale scale, boolean skillRow, boolean creative) {
         Graphic.Edges castbar = ThemeManager.edges(ThemePart.CASTBAR);
-        HudLayout parts = HudLayout.of(width, height, skillRow, creative, sideShift(castbar.left()), sideShift(castbar.right()));
-        HudLayout.Rect belt = parts.place(HudPart.BELT);
-        return new Layout(belt.x() + BELT_WIDTH / 2, belt.bottom(), skillRow, creative, ThemeManager.beltEdges(skillRow), ThemeManager.orbEdges(),
+        HudLayout parts = HudLayout.of(scale.width(), scale.height(), scale.hud(), skillRow, creative, sideShift(castbar.left()),
+                sideShift(castbar.right()));
+        HudLayout.Rect belt = parts.plain(HudPart.BELT);
+        Layout l = new Layout(belt.x() + BELT_WIDTH / 2, belt.bottom(), skillRow, creative, ThemeManager.beltEdges(skillRow), ThemeManager.orbEdges(),
                 crown(parts, skillRow, creative), castbar, parts);
+        return parts.sized() ? l.with(CastLine.clear(l, scale)) : l;
+    }
+
+    private Layout with(HudLayout newParts) {
+        return new Layout(cx, h, skillRow, creative, belt, orb, crown, castbar, newParts);
+    }
+
+    /** The sizes of the parts with what fits on the screen, starting from what is shown now: for the layout editor. */
+    public HudSizes sizes(HudScale scale) {
+        return HudLayout.sizes(scale.width(), scale.height(), scale.hud(), skillRow, creative, artifactShift(), resourceShift()).from(parts);
     }
 
     /**
@@ -274,25 +290,26 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
         crown = Math.max(crown, above(ThemePart.HOTBAR_SELECTION, SELECTION_UP, belt));
         crown = Math.max(crown, above(ThemePart.HOTBAR_SOCKET_CORNERS, HOTBAR_UP, belt));
         if (!creative) {
-            HudLayout.Rect bottom = parts.place(HudPart.BELT);
+            HudLayout.Rect bottom = parts.plain(HudPart.BELT);
             if (counts(parts, HudPart.SHIELD)) {
-                int up = bottom.bottom() - parts.place(HudPart.SHIELD).y();
+                int up = bottom.bottom() - parts.plain(HudPart.SHIELD).y();
                 crown = Math.max(crown, above(ThemePart.ARMOR_SHIELD, up, belt));
                 crown = Math.max(crown, above(ThemePart.ARMOR_SHIELD_TOUGH, up, belt));
             }
             if (counts(parts, HudPart.MEDALLION)) {
-                crown = Math.max(crown, above(ThemePart.LEVEL_MEDALLION, bottom.bottom() - parts.place(HudPart.MEDALLION).y(), belt));
+                crown = Math.max(crown, above(ThemePart.LEVEL_MEDALLION, bottom.bottom() - parts.plain(HudPart.MEDALLION).y(), belt));
             }
         }
         return crown;
     }
 
     /**
-     * A part counts for the crown of the belt while it is shown and at its default place on it. Moved, it counts for the texts on its own,
-     * if it is where vanilla draws them ({@link #textHeight}).
+     * A part counts for the crown of the belt while it is shown and at its default place on it, in the size of the belt. Moved or with a
+     * size of its own, it counts for the texts on its own, if it is where vanilla draws them ({@link #textHeight}).
      */
     private static boolean counts(HudLayout parts, HudPart part) {
-        return HudLayout.shown(part) && HudLayout.inBeltGroup(part) && parts.atDefault(part);
+        return HudLayout.shown(part) && HudLayout.inBeltGroup(part) && parts.atDefault(part)
+                && parts.scale(part) == parts.scale(HudPart.BELT);
     }
 
     /** How far a graphic whose place begins {@code up} pixels above the bottom edge reaches above a belt this high. */
@@ -347,31 +364,39 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
 
     /** Left edge of the middle pixel of the left orb. */
     public int leftOrbX() {
-        return parts.place(HudPart.LEFT_ORB).x() + ORB_CENTER;
+        return parts.plain(HudPart.LEFT_ORB).x() + ORB_CENTER;
     }
 
     /** Top edge of the middle pixel row of the left orb. */
     public int leftOrbY() {
-        return parts.place(HudPart.LEFT_ORB).y() + ORB_CENTER;
+        return parts.plain(HudPart.LEFT_ORB).y() + ORB_CENTER;
     }
 
     /** Left edge of the middle pixel of the right orb. */
     public int rightOrbX() {
-        return parts.place(HudPart.RIGHT_ORB).x() + ORB_CENTER;
+        return parts.plain(HudPart.RIGHT_ORB).x() + ORB_CENTER;
     }
 
     /** Top edge of the middle pixel row of the right orb. */
     public int rightOrbY() {
-        return parts.place(HudPart.RIGHT_ORB).y() + ORB_CENTER;
+        return parts.plain(HudPart.RIGHT_ORB).y() + ORB_CENTER;
     }
 
     /** The orbs with their decorations lie on each other (moved by the player). */
     public boolean orbsOverlap() {
+        return withDecorations(HudPart.LEFT_ORB).overlaps(withDecorations(HudPart.RIGHT_ORB));
+    }
+
+    /** The real place of an orb with what its frame has beyond it (the wider side on both, the right frame is mirrored). */
+    private HudLayout.Rect withDecorations(HudPart part) {
         int side = Math.max(orb.left(), orb.right());
-        HudLayout.Rect a = parts.place(HudPart.LEFT_ORB);
-        HudLayout.Rect b = parts.place(HudPart.RIGHT_ORB);
-        return a.x() - side < b.right() + side && b.x() - side < a.right() + side
-                && a.y() - orb.up() < b.bottom() + orb.down() && b.y() - orb.up() < a.bottom() + orb.down();
+        HudLayout.Rect r = parts.plain(part);
+        return parts.real(part, new HudLayout.Rect(r.x() - side, r.y() - orb.up(), r.w() + 2 * side, r.h() + orb.up() + orb.down()));
+    }
+
+    /** Both orbs can be drawn in one go: they do not lie on each other, and have the same size. */
+    public boolean orbsTogether() {
+        return !orbsOverlap() && parts.samePose(HudPart.LEFT_ORB, HudPart.RIGHT_ORB);
     }
 
     /** Slot frame of skill {@code slot} (only with the skill row). */
@@ -432,11 +457,11 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
     }
 
     public int shieldX() {
-        return parts.place(HudPart.SHIELD).x();
+        return parts.plain(HudPart.SHIELD).x();
     }
 
     public int shieldY() {
-        return parts.place(HudPart.SHIELD).y();
+        return parts.plain(HudPart.SHIELD).y();
     }
 
     /** The shield is drawn (not in creative, not hidden; hidden ones faded in the layout editor). */
@@ -450,11 +475,11 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
     }
 
     public int medallionX() {
-        return parts.place(HudPart.MEDALLION).x();
+        return parts.plain(HudPart.MEDALLION).x();
     }
 
     public int medallionY() {
-        return parts.place(HudPart.MEDALLION).y();
+        return parts.plain(HudPart.MEDALLION).y();
     }
 
     /** The medallion is drawn (not in creative, not hidden; hidden ones faded in the layout editor). */
@@ -517,7 +542,8 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
      */
     public boolean attackAbove(boolean rolls) {
         return medallionBelow() || rolls && HudLayout.shown(HudPart.ROLL_CHARGES)
-                && rolls().overlaps(new HudLayout.Rect(cx + ATTACK_X, h - ATTACK_UP, ATTACK_SIZE, ATTACK_SIZE));
+                && parts.place(HudPart.ROLL_CHARGES).overlaps(parts.real(HudPart.BELT,
+                        new HudLayout.Rect(cx + ATTACK_X, h - ATTACK_UP, ATTACK_SIZE, ATTACK_SIZE)));
     }
 
     /** In the right column of the belt; if it has to leave it, on the third place of the artifacts, wherever they are. */
@@ -569,9 +595,17 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
             return r.right();
         }
         int origin = r.x() - resourceShift() - RESOURCE_X;
-        boolean key = rolls && medallionBelow() && HudLayout.inBeltGroup(HudPart.CLASS_RESOURCES)
-                && HudLayout.shown(HudPart.ROLL_CHARGES) && parts.atDefault(HudPart.ROLL_CHARGES);
+        boolean key = rollsOnCastbarLine(rolls) && HudLayout.inBeltGroup(HudPart.CLASS_RESOURCES);
+        if (key && parts.sized() && !HudLayout.keepsClear(HudPart.CLASS_RESOURCES)) {
+            // the key has the size of the roll charges; at their standard place the resources make room for it ({@link CastLine})
+            return parts.drawnX(HudPart.CLASS_RESOURCES, parts.realX(HudPart.ROLL_CHARGES, rollX(0) - keyWidth - 2));
+        }
         return origin + (key ? ROLLS_X + ROLL_ARROWS_X - keyWidth - 2 : RIGHT_COLUMN_END);
+    }
+
+    /** The roll charges stand above the flat belt at their default place. @param rolls there are any */
+    boolean rollsOnCastbarLine(boolean rolls) {
+        return rolls && medallionBelow() && HudLayout.shown(HudPart.ROLL_CHARGES) && parts.atDefault(HudPart.ROLL_CHARGES);
     }
 
     /** How many class resources may stand in their place; the others are shown with the effects. */
@@ -597,7 +631,7 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
         return HudLayout.drawn(HudPart.TEMPERATURE);
     }
 
-    /** Top of the cast bar line, counted from the bottom edge of the belt (its default place). */
+    /** Top of the cast bar line, counted from the bottom edge of the belt (its default place), without sizes. */
     public int castbarUp() {
         return skillRow ? CASTBAR_UP : CASTBAR_UP - FLAT_SHIFT;
     }
@@ -621,11 +655,11 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
     }
 
     public int castbarX() {
-        return castbarPlace().x();
+        return parts.plain(HudPart.CAST_BAR).x();
     }
 
     public int castbarY() {
-        return castbarPlace().y();
+        return parts.plain(HudPart.CAST_BAR).y();
     }
 
     /** The overhang of its frame lies behind everything on the belt; detached or with a layer of its own it is drawn in one piece. */
@@ -633,9 +667,9 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
         return HudLayers.overhangOnBelt(HudPart.CAST_BAR);
     }
 
-    /** Middle of the cast bar, HUD pixels. */
+    /** Real middle of the cast bar, HUD pixels. */
     public int castbarMiddle() {
-        return castbarPlace().x() + CASTBAR_WIDTH / 2;
+        return parts.realX(HudPart.CAST_BAR, parts.plain(HudPart.CAST_BAR).x() + CASTBAR_WIDTH / 2);
     }
 
     /** The middle of the messages in GUI pixels: over the cast bar (the middle of the screen in the default layout). */
@@ -651,7 +685,12 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
     public boolean onCastbarLine(HudPart part) {
         HudLayout.Rect bar = castbarPlace();
         HudLayout.Rect r = parts.place(part);
-        return HudLayout.shown(part) && r.bottom() > bar.y() - TEMPERATURE_SIZE && r.y() < bar.bottom() + TEMPERATURE_SIZE;
+        return HudLayout.shown(part) && !aboveCastbar(part) && r.bottom() > bar.y() - TEMPERATURE_SIZE && r.y() < bar.bottom() + TEMPERATURE_SIZE;
+    }
+
+    /** Something with sizes stands above the cast bar because it has no room beside it ({@link CastLine}). */
+    private boolean aboveCastbar(HudPart part) {
+        return parts.sized() && parts.place(part).bottom() <= castbarPlace().y();
     }
 
     /**
@@ -659,8 +698,9 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
      * and the item name of the default layout, counted from the cast bar wherever it is.
      */
     public int messageUp(HudScale scale) {
-        int line = scale.toGui(parts.height() - castbarPlace().bottom() - CASTBAR_GAP);
-        return line + (itemNameUp(scale) - scale.toGui(beltHeight())) / 2;
+        double size = parts.scale(HudPart.CAST_BAR);
+        int line = scale.toGui(parts.height() - castbarPlace().bottom() - sized(CASTBAR_GAP, size));
+        return line + (itemNameUp(scale, size) - scale.toGui(sized(beltHeight(), size))) / 2;
     }
 
     /** Free pixels between the cast bar and the upper edge of the belt. */
@@ -699,26 +739,27 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
         int middle = parts.width() / 2;
         int half = (int) Math.ceil(BAND * scale.gui() / scale.hud());
         Band band = new Band(scale, height, middle - half, middle + half);
-        band.top(parts.place(HudPart.BELT), crown);
+        band.top(parts.place(HudPart.BELT), sized(crown, HudPart.BELT));
         HudLayout.Rect bar = castbarPlace();
         if (band.covers(bar) || lineInBand(band, HudPart.ARTIFACTS) || lineInBand(band, HudPart.CLASS_RESOURCES)
                 || lineInBand(band, HudPart.TEMPERATURE)) {
             int up = height - bar.y();
-            band.add(Math.max(scale.toGui(up) + TEXT_ABOVE_CASTBAR, scale.toGui(up + castbar.up()) + CROWN_TEXT_GAP));
+            band.add(Math.max(scale.toGui(up) + TEXT_ABOVE_CASTBAR, scale.toGui(up + sized(castbar.up(), HudPart.CAST_BAR)) + CROWN_TEXT_GAP));
         }
         for (HudPart part : new HudPart[] {HudPart.ARTIFACTS, HudPart.CLASS_RESOURCES, HudPart.TEMPERATURE}) {
-            if (HudLayout.shown(part) && !onCastbar(part)) {
+            if (HudLayout.shown(part) && (!onCastbar(part) || aboveCastbar(part))) {
                 band.top(parts.place(part), 0);
             }
         }
         if (!creative) {
-            band.top(parts.place(HudPart.LEFT_ORB), orb.up());
-            band.top(parts.place(HudPart.RIGHT_ORB), orb.up());
+            band.top(parts.place(HudPart.LEFT_ORB), sized(orb.up(), HudPart.LEFT_ORB));
+            band.top(parts.place(HudPart.RIGHT_ORB), sized(orb.up(), HudPart.RIGHT_ORB));
             if (shieldShown() && !counts(parts, HudPart.SHIELD)) {
-                band.top(parts.place(HudPart.SHIELD), Math.max(ThemeManager.edges(ThemePart.ARMOR_SHIELD).up(), ThemeManager.edges(ThemePart.ARMOR_SHIELD_TOUGH).up()));
+                band.top(parts.place(HudPart.SHIELD), sized(Math.max(ThemeManager.edges(ThemePart.ARMOR_SHIELD).up(),
+                        ThemeManager.edges(ThemePart.ARMOR_SHIELD_TOUGH).up()), HudPart.SHIELD));
             }
             if (medallionShown() && !counts(parts, HudPart.MEDALLION)) {
-                band.top(parts.place(HudPart.MEDALLION), ThemeManager.edges(ThemePart.LEVEL_MEDALLION).up());
+                band.top(parts.place(HudPart.MEDALLION), sized(ThemeManager.edges(ThemePart.LEVEL_MEDALLION).up(), HudPart.MEDALLION));
             }
         }
         for (boolean left : new boolean[] {true, false}) {
@@ -729,7 +770,7 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
         }
         // last: it depends on where the texts are because of all the others
         if (rollsReserved() && !counts(parts, HudPart.ROLL_CHARGES)) {
-            band.avoid(rolls(), creative ? CREATIVE_ITEM_NAME_SHIFT : 0);
+            band.avoid(parts.place(HudPart.ROLL_CHARGES), creative ? CREATIVE_ITEM_NAME_SHIFT : 0);
         }
         return band.up;
     }
@@ -797,20 +838,29 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
         }
     }
 
-    /** Top of the item name of the default layout outside creative, in GUI pixels from the bottom edge of the belt. */
-    private int itemNameUp(HudScale scale) {
-        int crowns = Math.max(scale.toGui(beltHeight() + crown), scale.toGui(castbarUp() + castbar.up())) + CROWN_TEXT_GAP;
-        return Math.max(scale.toGui(castbarUp()) + TEXT_ABOVE_CASTBAR, crowns);
+    /** Top of the item name of the default layout outside creative with everything in this size, in GUI pixels from the bottom edge of the belt. */
+    private int itemNameUp(HudScale scale, double size) {
+        int crowns = Math.max(scale.toGui(sized(beltHeight() + crown, size)), scale.toGui(sized(castbarUp() + castbar.up(), size))) + CROWN_TEXT_GAP;
+        return Math.max(scale.toGui(sized(castbarUp(), size)) + TEXT_ABOVE_CASTBAR, crowns);
     }
 
-    // ---- the places of the parts
+    /** A length in the drawing of the part in real HUD pixels, rounded up. */
+    int sized(int length, HudPart part) {
+        return sized(length, parts.scale(part));
+    }
+
+    private static int sized(int length, double size) {
+        return size == 1 ? length : Mth.ceil(length * size - 1e-6);
+    }
+
+    // ---- the places of the parts: the real one of the cast bar, the others where they are drawn
 
     public HudLayout.Rect castbarPlace() {
         return parts.place(HudPart.CAST_BAR);
     }
 
     private HudLayout.Rect rolls() {
-        return parts.place(HudPart.ROLL_CHARGES);
+        return parts.plain(HudPart.ROLL_CHARGES);
     }
 
     /**
@@ -822,14 +872,14 @@ public record Layout(int cx, int h, boolean skillRow, boolean creative, Graphic.
     }
 
     private HudLayout.Rect artifacts() {
-        return parts.place(HudPart.ARTIFACTS);
+        return parts.plain(HudPart.ARTIFACTS);
     }
 
     private HudLayout.Rect resources() {
-        return parts.place(HudPart.CLASS_RESOURCES);
+        return parts.plain(HudPart.CLASS_RESOURCES);
     }
 
     private HudLayout.Rect temperature() {
-        return parts.place(HudPart.TEMPERATURE);
+        return parts.plain(HudPart.TEMPERATURE);
     }
 }

@@ -4,6 +4,7 @@ import com.drehverschluss.hudscope.hud.Layout;
 import com.drehverschluss.hudscope.hud.ThemeDraw;
 import com.drehverschluss.hudscope.hud.orb.OrbRenderer;
 import com.drehverschluss.hudscope.layout.HudLayers;
+import com.drehverschluss.hudscope.layout.HudLayout;
 import com.drehverschluss.hudscope.layout.HudPart;
 import com.drehverschluss.hudscope.theme.Cells;
 import com.drehverschluss.hudscope.theme.Graphic;
@@ -31,12 +32,20 @@ final class HiddenAnimations {
     static void update(Layout l, Theme theme) {
         // the middle pixels of the orbs, from the place of the belt
         Where here = new Where(theme, !l.skillRow(), l.leftOrbX() - l.beltLeft(), l.leftOrbY() - l.beltTop(), l.rightOrbX() - l.beltLeft(),
-                l.rightOrbY() - l.beltTop(), !l.creative() && HudLayers.inFront(HudPart.LEFT_ORB, HudPart.BELT),
-                !l.creative() && HudLayers.inFront(HudPart.RIGHT_ORB, HudPart.BELT), Layout.orbClip());
+                l.rightOrbY() - l.beltTop(), inFront(l, HudPart.LEFT_ORB), inFront(l, HudPart.RIGHT_ORB), Layout.orbClip());
         if (!here.equals(where)) {
             where = here;
             KNOWN.clear();
         }
+    }
+
+    /** With a size of its own an orb covers other pixels than the ones compared here, so then nothing counts as covered. */
+    private static boolean inFront(Layout l, HudPart orb) {
+        return !l.creative() && HudLayers.inFront(orb, HudPart.BELT) && sameSize(l, orb);
+    }
+
+    private static boolean sameSize(Layout l, HudPart orb) {
+        return !l.parts().sized() || HudLayout.inBeltGroup(orb) && l.parts().scale(orb) == l.parts().scale(HudPart.BELT);
     }
 
     static boolean hidden(ThemeAnimation animation) {

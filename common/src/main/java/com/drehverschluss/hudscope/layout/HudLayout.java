@@ -4,6 +4,7 @@ import com.drehverschluss.hudscope.config.HudscopeConfig;
 import com.drehverschluss.hudscope.hud.Layout;
 import java.util.EnumMap;
 import java.util.Map;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.util.Mth;
 
 /**
@@ -13,12 +14,23 @@ import net.minecraft.util.Mth;
  * hangs on the place of its parent after that move, so it stays with what is seen.
  * <p>
  * The default layout (every placement {@link Placement#DEFAULT}) gives exactly the places of layout variant A.
+ * <p>
+ * Parts may have a size ({@link Placement#scale()}, {@link HudSizes}). Then there are two places of a part: {@link #place} is the real one,
+ * for everything that makes room for the HUD, and {@link #plain} the one without sizes, which the HUD is drawn at; {@link #in} draws a part
+ * with the pose from there to its real place. Without sizes both are the same and there are no poses.
  *
  * @param width    screen width in HUD pixels
  * @param height   screen height in HUD pixels
  * @param skillRow the belt has the skill row
+ * @param places   the real places
+ * @param defaults where the parts would really be without deviation, at their parents as they are now
+ * @param plains   the places without sizes
+ * @param poses    from the places without sizes to the real ones; empty: no part has a size
+ * @param scales   the sizes shown, with the ones of the parents; empty: no part has a size
+ * @param homes    the default places of parts that make room for others there ({@link #keepsClear}), where they differ from {@code defaults}
  */
-public record HudLayout(int width, int height, boolean skillRow, Map<HudPart, Rect> places, Map<HudPart, Rect> defaults) {
+public record HudLayout(int width, int height, boolean skillRow, Map<HudPart, Rect> places, Map<HudPart, Rect> defaults, Map<HudPart, Rect> plains,
+        Map<HudPart, PartPose> poses, Map<HudPart, Double> scales, Map<HudPart, Rect> homes) {
     /** A place: left, top, width, height. */
     public record Rect(int x, int y, int w, int h) {
         /** Both have at least one pixel in common. */
@@ -42,19 +54,22 @@ public record HudLayout(int width, int height, boolean skillRow, Map<HudPart, Re
     /** Free GUI pixels at both sides of the belt group before the HUD is drawn a step smaller ({@code HudScale}). */
     public static final int SIDE_MARGIN = 2;
 
-    /** The default layout without the shifts for the decorations of the cast bar (tests, the editor's first look). */
-    public static HudLayout of(int width, int height, boolean skillRow) {
-        return of(width, height, skillRow, false, 0, 0);
-    }
-
     /**
+     * @param hud        screen pixels per HUD pixel ({@code HudScale.hud})
      * @param creative   creative layout: no medallion, so the roll charges stay in the flat belt
      * @param shiftLeft  how far the artifacts (and with them the temperature readout) move left for the frame of the cast bar, while they
      *                   are attached to it ({@code Layout.artifactShift})
      * @param shiftRight the same for the class resources, to the right
      */
-    public static HudLayout of(int width, int height, boolean skillRow, boolean creative, int shiftLeft, int shiftRight) {
+    public static HudLayout of(int width, int height, double hud, boolean skillRow, boolean creative, int shiftLeft, int shiftRight) {
+        HudSizes sizes = sizes(width, height, hud, skillRow, creative, shiftLeft, shiftRight);
+        return HudSizes.any() ? sizes.layout() : sizes.plain();
+    }
+
+    /** The places without sizes, and what the sizes make of them. */
+    public static HudSizes sizes(int width, int height, double hud, boolean skillRow, boolean creative, int shiftLeft, int shiftRight) {
         Map<HudPart, Rect> places = new EnumMap<>(HudPart.class);
+        Map<HudPart, Rect> raw = new EnumMap<>(HudPart.class);
         Map<HudPart, Rect> defaults = new EnumMap<>(HudPart.class);
         for (HudPart part : HudPart.values()) {
             if (part.floating()) {
@@ -67,9 +82,48 @@ public record HudLayout(int width, int height, boolean skillRow, Map<HudPart, Re
             Rect place = p.attached() ? standard.moved(p.x(), p.y())
                     : new Rect(p.anchor().resolveX(width, w, p.x()), p.anchor().resolveY(height, h, p.y()), w, h);
             defaults.put(part, standard);
+            raw.put(part, place);
             places.put(part, onScreen(place, width, height));
         }
-        return new HudLayout(width, height, skillRow, places, defaults);
+        HudLayout plain = new HudLayout(width, height, skillRow, places, defaults, places, Map.of(), Map.of(), Map.of());
+        return new HudSizes(plain, raw, defaults, hud);
+    }
+
+    /**
+     * The artifacts, the temperature readout and the class resources at their standard places make room for the orbs and the effects
+     * ({@code hud.CastLine}); one the player moved stays where it is, and so does the readout that hangs on moved artifacts.
+     */
+    public static boolean keepsClear(HudPart part) {
+        Placement p = placement(part);
+        boolean standard = (part == HudPart.ARTIFACTS || part == HudPart.TEMPERATURE || part == HudPart.CLASS_RESOURCES) && p.attached()
+                && p.x() == 0 && p.y() == 0;
+        return standard && (part != HudPart.TEMPERATURE || keepsClear(HudPart.ARTIFACTS));
+    }
+
+    /**
+     * This layout with some parts moved.
+     *
+     * @param moves    how far (x, y), real HUD pixels
+     * @param newHomes where they would be without deviation
+     * @param hud      screen pixels per HUD pixel
+     */
+    public HudLayout moved(Map<HudPart, double[]> moves, Map<HudPart, Rect> newHomes, double hud) {
+        Map<HudPart, PartPose> movedPoses = new EnumMap<>(poses);
+        Map<HudPart, Rect> movedPlaces = new EnumMap<>(places);
+        moves.forEach((part, by) -> {
+            if (by[0] != 0 || by[1] != 0) {
+                PartPose p = poses.get(part);
+                PartPose pose = new PartPose(Math.rint((p.x() + by[0]) * hud) / hud, Math.rint((p.y() + by[1]) * hud) / hud, p.scale(), p.from());
+                movedPoses.put(part, pose);
+                movedPlaces.put(part, pose.real(p.from()));
+            }
+        });
+        return new HudLayout(width, height, skillRow, movedPlaces, defaults, plains, movedPoses, scales, newHomes);
+    }
+
+    /** The part whose place an attached part follows: its parent, for the temperature above the flat belt the belt; null: the screen. */
+    static HudPart hangsOn(HudPart part, boolean skillRow) {
+        return part == HudPart.TEMPERATURE && !skillRow && inBeltGroup(part) ? HudPart.BELT : part.parent();
     }
 
     /**
@@ -83,7 +137,7 @@ public record HudLayout(int width, int height, boolean skillRow, Map<HudPart, Re
      */
     private static Rect standard(HudPart part, Map<HudPart, Rect> places, int width, int height, boolean skillRow, boolean creative, int w, int h,
             int shiftLeft, int shiftRight) {
-        if (part == HudPart.TEMPERATURE && !skillRow && inBeltGroup(part)) {
+        if (part == HudPart.TEMPERATURE && hangsOn(part, skillRow) == HudPart.BELT) {
             Rect belt = places.get(HudPart.BELT);
             return new Rect(belt.x() + Layout.BELT_WIDTH / 2 + Layout.TEMPERATURE_RIGHT - w, belt.bottom() - Layout.TEMPERATURE_BOTTOM_UP_FLAT - h,
                     w, h);
@@ -123,14 +177,78 @@ public record HudLayout(int width, int height, boolean skillRow, Map<HudPart, Re
         return places.get(part);
     }
 
+    /** The place without sizes: where the part is drawn ({@link #in} brings it to its real place). */
+    public Rect plain(HudPart part) {
+        return plains.get(part);
+    }
+
+    /** A part has a size other than 1. */
+    public boolean sized() {
+        return !poses.isEmpty();
+    }
+
+    /** The size the part is shown in, with the ones of its parents. */
+    public double scale(HudPart part) {
+        return sized() ? scales.get(part) : 1;
+    }
+
+    /** Real HUD pixels of something drawn with a part at {@code drawn}. */
+    public Rect real(HudPart part, Rect drawn) {
+        return sized() ? poses.get(part).real(drawn) : drawn;
+    }
+
+    /** The real column of something drawn with a part, rounded. */
+    public int realX(HudPart part, int drawnX) {
+        return sized() ? (int) Math.round(poses.get(part).realX(drawnX)) : drawnX;
+    }
+
+    /** The column of the drawing of a part at a real one, rounded. */
+    public int drawnX(HudPart part, int realX) {
+        return sized() ? (int) Math.round(poses.get(part).drawnX(realX)) : realX;
+    }
+
+    /** Both parts can be drawn in one go: no sizes, or the same pose. */
+    public boolean samePose(HudPart a, HudPart b) {
+        return !sized() || poses.get(a).same(poses.get(b));
+    }
+
+    /** Draws something of a part at its real place. */
+    public void in(GuiGraphics g, HudPart part, Runnable drawing) {
+        within(g, null, part, drawing);
+    }
+
+    /** The same from within the drawing of {@code outer} (null: of none). */
+    public void within(GuiGraphics g, HudPart outer, HudPart part, Runnable drawing) {
+        if (!sized()) {
+            drawing.run();
+            return;
+        }
+        g.pose().pushPose();
+        try {
+            if (outer == null) {
+                poses.get(part).apply(g.pose());
+            } else {
+                poses.get(part).applyWithin(g.pose(), poses.get(outer));
+            }
+            drawing.run();
+        } finally {
+            g.pose().popPose();
+        }
+    }
+
     /** Where the part would be attached without deviation, at its parent as it is now. */
     public Rect defaultPlace(HudPart part) {
         return defaults.get(part);
     }
 
+    /** Where the part goes when it is attached without deviation: its default place, or beside it if it makes room there. */
+    public Rect home(HudPart part) {
+        return homes.getOrDefault(part, defaults.get(part));
+    }
+
     /** The part is at its default place on its parent (also after being moved onto the screen). */
     public boolean atDefault(HudPart part) {
-        return part.floating() ? placement(part).attached() && placement(part).x() == 0 && placement(part).y() == 0
+        return homes.containsKey(part) && keepsClear(part) || part.floating() ? placement(part).attached() && placement(part).x() == 0 && placement(part).y() == 0
                 : places.get(part).equals(defaults.get(part));
     }
 
@@ -216,7 +334,9 @@ public record HudLayout(int width, int height, boolean skillRow, Map<HudPart, Re
     /** The placement that attaches the part to its parent with its place at {@code x, y} (screen, HUD pixels). */
     public Placement attachedAt(HudPart part, int x, int y) {
         Rect standard = defaults.get(part);
-        return placement(part).attached(x - standard.x(), y - standard.y());
+        HudPart on = hangsOn(part, skillRow);
+        double pixel = on != null ? scale(on) : 1;
+        return placement(part).attached((int) Math.round((x - standard.x()) / pixel), (int) Math.round((y - standard.y()) / pixel));
     }
 
     /**
@@ -224,7 +344,7 @@ public record HudLayout(int width, int height, boolean skillRow, Map<HudPart, Re
      * the width of the detached place (wider for the class resources), so a part detached where it is stays there.
      */
     public Placement detachedAt(HudPart part, int x, int y) {
-        int w = part.width(false);
+        int w = sized() ? Mth.ceil(part.width(false) * scale(part) - 1e-6) : part.width(false);
         int h = places.get(part).h();
         HudAnchor anchor = HudAnchor.nearest(x + w / 2, y + h / 2, width, height);
         return placement(part).detached(anchor, anchor.offsetX(x, width, w), anchor.offsetY(y, height, h));

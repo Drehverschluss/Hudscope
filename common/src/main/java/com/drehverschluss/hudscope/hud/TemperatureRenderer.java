@@ -72,6 +72,11 @@ public final class TemperatureRenderer {
         return shown(s) ? l.temperatureRight() - (s.creativeLayout() ? worldWidth(s.temperature()) : width(s.temperature())) : Integer.MAX_VALUE;
     }
 
+    /** How wide the readout is in this frame, 0: not shown. */
+    static int drawnWidth(HudState s) {
+        return !shown(s) ? 0 : s.creativeLayout() ? worldWidth(s.temperature()) : width(s.temperature());
+    }
+
     private static int width(HudState.Temperature t) {
         if (!t.thermometer()) {
             return FRAME;
@@ -200,7 +205,7 @@ public final class TemperatureRenderer {
             return 0;
         }
         HudScale scale = HudScale.current();
-        Layout l = Layout.of(scale.width(), scale.height(), s.skills().rowVisible(), s.creativeLayout());
+        Layout l = Layout.of(scale, s.skills().rowVisible(), s.creativeLayout());
         double toGui = scale.hud() / scale.gui();
         int left = guiWidth - FOOD_MARGIN - FOOD_WIDTH;
         int right = guiWidth - FOOD_MARGIN;
@@ -208,8 +213,9 @@ public final class TemperatureRenderer {
         List<double[]> below = new ArrayList<>();
         // of the parts at their standard places only the right orb and the effects drawn beside it count, as before the layout could be
         // changed, so the food effects stay where they were in the standard layout
+        boolean all = l.parts().scale(HudPart.RIGHT_ORB) < l.parts().scale(HudPart.BELT);
         for (PartBoxes.Box b : PartBoxes.of(l, scale, s, !l.creative(), false, false)) {
-            if (b.y1() > scale.height() / 2 && (!b.standard() || b.unit() == HudPart.RIGHT_ORB)) {
+            if (b.y1() > scale.height() / 2 && (all || !b.standard() || b.unit() == HudPart.RIGHT_ORB)) {
                 below.add(new double[] {Math.floor(b.x0() * toGui), guiHeight - scale.toGui(scale.height() - b.y0()), Math.ceil(b.x1() * toGui),
                         guiHeight - scale.toGui(scale.height() - b.y1())});
             }

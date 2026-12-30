@@ -453,7 +453,7 @@ public abstract class ConfigKey<T> {
      * {@code "hidden": true} for parts that may be hidden. Written only when it differs from the default ({@link #sparse}).
      */
     public static final class PlacementKey extends ConfigKey<com.drehverschluss.hudscope.layout.Placement> {
-        private static final List<String> KNOWN = List.of("anchor", "x", "y", "hidden", "layer");
+        private static final List<String> KNOWN = List.of("anchor", "x", "y", "scale", "overflow", "hidden", "layer");
         private final boolean hideable;
 
         public PlacementKey(String section, String name, boolean hideable, String... comment) {
@@ -468,7 +468,8 @@ public abstract class ConfigKey<T> {
 
         @Override
         public String defaultAndRange() {
-            return hideable ? "Default {} (on its place); anchor, x, y, layer, hidden." : "Default {} (on its place); anchor, x, y, layer.";
+            return hideable ? "Default {} (on its place); anchor, x, y, scale (0.5 to 2), layer, hidden."
+                    : "Default {} (on its place); anchor, x, y, scale (0.5 to 2), layer.";
         }
 
         @Override
@@ -482,6 +483,13 @@ public abstract class ConfigKey<T> {
             }
             if (value.y() != 0 || value.anchor() != null) {
                 object.addProperty("y", value.y());
+            }
+            if (value.scale() != 1) {
+                // six digits: enough for thirds, which are sharp at GUI scale 3
+                object.addProperty("scale", Math.round(value.scale() * 1e6) / 1e6);
+            }
+            if (value.overflow()) {
+                object.addProperty("overflow", true);
             }
             if (value.hidden()) {
                 object.addProperty("hidden", true);
@@ -536,8 +544,42 @@ public abstract class ConfigKey<T> {
                 }
             }
             com.drehverschluss.hudscope.layout.Placement value = new com.drehverschluss.hudscope.layout.Placement(anchor, x, y, hidden,
-                    layer(object, problems));
+                    layer(object, problems), scale(object, problems), overflow(object, problems));
             return problems.isEmpty() ? Checked.ok(value) : Checked.warn(value, dotted() + ": " + String.join("; ", problems));
+        }
+
+        /** A size from 0.5 to 2; one beyond that the nearest of them, anything else 1, both with a problem. */
+        private static double scale(JsonObject object, List<String> problems) {
+            if (!object.has("scale")) {
+                return 1;
+            }
+            double min = com.drehverschluss.hudscope.layout.Placement.MIN_SCALE;
+            double max = com.drehverschluss.hudscope.layout.Placement.MAX_SCALE;
+            JsonPrimitive p = primitive(object.get("scale"));
+            double v = p != null && p.isNumber() ? p.getAsDouble() : Double.NaN;
+            if (!Double.isFinite(v)) {
+                problems.add("scale = " + object.get("scale") + " is not a number, using 1");
+                return 1;
+            }
+            if (v < min || v > max) {
+                double nearest = v < min ? min : max;
+                problems.add("scale = " + object.get("scale") + " is not between " + min + " and " + max + ", using " + nearest);
+                return nearest;
+            }
+            return v;
+        }
+
+        /** Only {@code true} counts; anything but true or false is removed with a problem. */
+        private static boolean overflow(JsonObject object, List<String> problems) {
+            if (!object.has("overflow")) {
+                return false;
+            }
+            JsonPrimitive p = primitive(object.get("overflow"));
+            if (p == null || !p.isBoolean()) {
+                problems.add("overflow = " + object.get("overflow") + " is not true or false, using false");
+                return false;
+            }
+            return p.getAsBoolean();
         }
 
         /** A whole number from -1000 to 1000; one beyond that the nearest of them, anything else none (null), both with a problem. */

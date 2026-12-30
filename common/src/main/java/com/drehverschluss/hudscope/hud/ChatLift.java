@@ -59,8 +59,10 @@ public final class ChatLift {
         Options options = mc.options;
         double chatScale = options.chatScale().get();
         double chatRight = (ChatComponent.getWidth(options.chatWidth().get()) + BACKGROUND_EXTRA * chatScale) * scale.gui() / scale.hud();
+        // (a left orb smaller than the belt no longer reaches above it, so then the others count too)
+        boolean all = l.parts().scale(HudPart.LEFT_ORB) < l.parts().scale(HudPart.BELT);
         List<PartBoxes.Box> boxes = PartBoxes.of(l, scale, StateCollector.latest(), true, true, true).stream()
-                .filter(b -> b.y1() > scale.height() / 2 && (!b.standard() || b.unit() == HudPart.LEFT_ORB)).toList();
+                .filter(b -> b.y1() > scale.height() / 2 && (all || !b.standard() || b.unit() == HudPart.LEFT_ORB)).toList();
         Set<HudPart> covered = EnumSet.noneOf(HudPart.class);
         boxes.stream().filter(b -> b.x0() < chatRight).forEach(b -> covered.add(b.unit()));
         if (mode == ChatLiftMode.ALWAYS) {

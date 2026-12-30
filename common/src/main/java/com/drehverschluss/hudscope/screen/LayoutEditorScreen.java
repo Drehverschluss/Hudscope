@@ -13,6 +13,7 @@ import com.drehverschluss.hudscope.layout.HudAnchor;
 import com.drehverschluss.hudscope.layout.HudLayers;
 import com.drehverschluss.hudscope.layout.HudLayout;
 import com.drehverschluss.hudscope.layout.HudPart;
+import com.drehverschluss.hudscope.layout.HudSizes;
 import com.drehverschluss.hudscope.layout.Placement;
 import com.drehverschluss.hudscope.state.EditorSamples;
 import com.drehverschluss.hudscope.state.HudState;
@@ -34,6 +35,7 @@ import net.minecraft.client.gui.components.toasts.SystemToast;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
@@ -53,6 +55,10 @@ import org.lwjgl.glfw.GLFW;
  *     show it. Arrow keys move the selected part by 1 px, with Shift by 10 px; Page Up and Page Down bring it forward and send it backward.
  *     Ctrl+Z undoes the last change, again and again. A right click in the place of the selected part opens its menu, also where a smaller
  *     part lies on it.</li>
+ *     <li>Sizes ({@link Placement#scale()}, 50 to 200 %): drag a handle at a free corner of the selected part, turn the wheel over it, press
+ *     plus or minus, or use the menu. Steps of 5 %, and it snaps to sizes with whole screen pixels per HUD pixel and to the largest one that
+ *     fits on the screen; Shift: steps of 1 % without snapping. Going further is allowed, the name then says that it sticks out. Attaching
+ *     and detaching keep the size that is seen.</li>
  *     <li>Forward and backward ({@link #layerStep}): past the next part that lies on this one; the frames and what a click finds stay the
  *     same, so a part hidden by another one can still be taken.</li>
  *     <li>Hidden parts are drawn faded, parts of a missing mod grey with a hint ({@code PartTint}).</li>
@@ -99,6 +105,17 @@ public final class LayoutEditorScreen extends Screen {
     private static final List<HudPart> NOT_IN_CREATIVE = List.of(HudPart.LEFT_ORB, HudPart.RIGHT_ORB, HudPart.SHIELD, HudPart.MEDALLION);
     /** Half the size of the marks at the ends of a line: a diamond on the dock point, a square on the part. */
     private static final int MARK = 2;
+    /** The handles at the free corners of the selected part: half their size, and how close (HUD pixels) the mouse has to be. */
+    private static final int HANDLE = 2;
+    private static final int HANDLE_REACH = 4;
+    /** Sizes go in steps of 5 %, with Shift of 1 %. */
+    private static final double SIZE_STEP = 0.05;
+    private static final double SIZE_FINE = 0.01;
+    /** So close to a sharp size or to the largest one that fits, dragging takes that one. */
+    private static final double SIZE_SNAP = 0.03;
+    /** A step this close to such a size is left out, so there are no two nearly the same. */
+    private static final double SIZE_NEAR = 0.012;
+    private static final double SAME_SIZE = 1e-4;
     private static final int MENU_ROW = 12;
     private static final int MENU_PAD = 4;
 
@@ -120,6 +137,10 @@ public final class LayoutEditorScreen extends Screen {
     private boolean dragChanged;
     /** The part the arrow keys moved last (one undo step for a row of presses). */
     private HudPart nudged;
+    /** The part the wheel or the keys sized last (one undo step for a row of them). */
+    private HudPart stepped;
+    /** The handle being dragged; null: none. */
+    private Resize resize;
     /** Guide lines of the last snap, HUD pixels; -1: none. */
     private int guideX = -1;
     private int guideY = -1;
@@ -235,6 +256,7 @@ public final class LayoutEditorScreen extends Screen {
         HudRenderer.dimWorld(false);
         EditorSamples.set(false);
         dragged = null;
+        resize = null;
         if (!HudscopeConfig.save()) {
             Minecraft mc = Minecraft.getInstance();
             mc.getToasts().addToast(SystemToast.multiline(mc, TOAST, title,
@@ -292,7 +314,10 @@ public final class LayoutEditorScreen extends Screen {
         if (menu != null) {
             Menu open = menu;
             menu = null;
-            open.click(mouseX, mouseY);
+            if (open.click(mouseX, mouseY)) {
+                // the size can be changed again and again
+                menu = new Menu(open.part, open.x, open.y);
+            }
             return true;
         }
         if (super.mouseClicked(mouseX, mouseY, button)) {
@@ -300,10 +325,20 @@ public final class LayoutEditorScreen extends Screen {
         }
         resetArmed = false;
         View v = view();
+        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && v != null && selected != null) {
+            double[] corner = v.handleAt(selected, mouseX, mouseY);
+            if (corner != null) {
+                resize = new Resize(v, selected, corner, v.hudX(mouseX), v.hudY(mouseY));
+                nudged = null;
+                stepped = null;
+                return true;
+            }
+        }
         boolean onSelected = button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && v != null && selected != null && v.contains(selected, mouseX, mouseY);
         HudPart part = onSelected ? selected : v != null ? v.partAt(mouseX, mouseY) : null;
         selected = part;
         nudged = null;
+        stepped = null;
         if (part == null) {
             return false;
         }
@@ -324,6 +359,13 @@ public final class LayoutEditorScreen extends Screen {
 
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (resize != null && button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+            View v = view();
+            if (v != null) {
+                resize.to(v, v.hudX(mouseX), v.hudY(mouseY), !hasShiftDown());
+            }
+            return true;
+        }
         if (dragged == null || button != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
             return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
         }
@@ -338,6 +380,7 @@ public final class LayoutEditorScreen extends Screen {
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
             dragged = null;
+            resize = null;
             dragChanged = false;
             guideX = -1;
             guideY = -1;
@@ -345,6 +388,29 @@ public final class LayoutEditorScreen extends Screen {
             atHome = false;
         }
         return super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    /** The wheel over the selected part: larger or smaller. */
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        // some systems turn the wheel sideways while Shift is held
+        double scroll = scrollY != 0 ? scrollY : scrollX;
+        View v = view();
+        if (menu == null && dragged == null && resize == null && scroll != 0 && v != null && selected != null && v.contains(selected, mouseX, mouseY)) {
+            stepSize(selected, scroll > 0, hasShiftDown());
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    /** Plus and minus wherever they are on the keyboard. */
+    @Override
+    public boolean charTyped(char typed, int modifiers) {
+        if ((typed == '+' || typed == '-') && menu == null && selected != null && dragged == null && resize == null) {
+            stepSize(selected, typed == '+', false);
+            return true;
+        }
+        return super.charTyped(typed, modifiers);
     }
 
     @Override
@@ -359,7 +425,7 @@ public final class LayoutEditorScreen extends Screen {
             undo();
             return true;
         }
-        if (selected != null && dragged == null) {
+        if (selected != null && dragged == null && resize == null) {
             int step = shift ? 10 : 1;
             int dx = keyCode == GLFW.GLFW_KEY_LEFT ? -step : keyCode == GLFW.GLFW_KEY_RIGHT ? step : 0;
             int dy = keyCode == GLFW.GLFW_KEY_UP ? -step : keyCode == GLFW.GLFW_KEY_DOWN ? step : 0;
@@ -386,14 +452,14 @@ public final class LayoutEditorScreen extends Screen {
         if (r == null) {
             return;
         }
-        HudLayout.Rect size = part.floating() ? EffectBlock.freeSize(v.scale) : r;
+        HudLayout.Rect size = part.floating() ? EffectBlock.freeSize(v.scale, v.layout.parts().scale(part)) : r;
         home = v.home(part);
         atHome = false;
         guideX = -1;
         guideY = -1;
         if (snapping && home != null && Math.abs(x - home.x()) <= SNAP && Math.abs(y - home.y()) <= SNAP) {
             atHome = true;
-            change(attachedHome(part), !dragChanged);
+            change(attachedHome(v, part), !dragChanged);
             dragChanged = true;
             return;
         }
@@ -456,10 +522,17 @@ public final class LayoutEditorScreen extends Screen {
             return;
         }
         Placement p = HudscopeConfig.placement(part);
-        ConfigValues next = part.floating() && p.attached() ? HudscopeConfig.values().with(HudscopeConfig.placementKey(part), p.attached(p.x() + dx,
-                p.y() + dy)) : moved(v, part, r.x() + dx, r.y() + dy);
+        ConfigValues next;
+        if (part.floating() && p.attached()) {
+            next = HudscopeConfig.values().with(HudscopeConfig.placementKey(part), p.attached(p.x() + dx, p.y() + dy));
+        } else {
+            // an attached part goes by whole pixels of its parent, which are larger or smaller while that has a size
+            double pixel = p.attached() && part.parent() != null ? v.layout.parts().scale(part.parent()) : 1;
+            next = moved(v, part, r.x() + (int) Math.round(dx * pixel), r.y() + (int) Math.round(dy * pixel));
+        }
         change(next, nudged != part);
         nudged = part;
+        stepped = null;
     }
 
     /**
@@ -469,11 +542,11 @@ public final class LayoutEditorScreen extends Screen {
     ConfigValues moved(View v, HudPart part, int x, int y) {
         HudLayout.Rect r = v.place(part);
         if (part.floating()) {
-            HudLayout.Rect size = EffectBlock.freeSize(v.scale);
+            HudLayout.Rect size = EffectBlock.freeSize(v.scale, v.layout.parts().scale(part));
             int fx = Mth.clamp(x, 0, Math.max(0, v.width() - size.w()));
             int fy = Mth.clamp(y, 0, Math.max(0, v.height() - size.h()));
             HudAnchor anchor = HudAnchor.nearest(fx + size.w() / 2, fy + size.h() / 2, v.width(), v.height());
-            Placement p = HudscopeConfig.placement(part).detached(anchor, anchor.offsetX(fx, v.width(), size.w()), anchor.offsetY(fy, v.height(), size.h()));
+            Placement p = alone(v, part).detached(anchor, anchor.offsetX(fx, v.width(), size.w()), anchor.offsetY(fy, v.height(), size.h()));
             return HudscopeConfig.values().with(HudscopeConfig.placementKey(part), p).with(HudscopeConfig.effectsPositionKey(part), EffectPosition.FREE);
         }
         int cx = Mth.clamp(x, 0, Math.max(0, v.width() - r.w()));
@@ -483,9 +556,28 @@ public final class LayoutEditorScreen extends Screen {
         return HudscopeConfig.values().with(HudscopeConfig.placementKey(part), p);
     }
 
-    /** Attached at its home: no deviation; an effect block beside its orb. Hidden stays. */
-    private static ConfigValues attachedHome(HudPart part) {
-        ConfigValues next = HudscopeConfig.values().with(HudscopeConfig.placementKey(part), HudscopeConfig.placement(part).attach());
+    /** The placement of a part once it no longer grows with its parent: in the size it shows now, so nothing changes to see. */
+    private static Placement alone(View v, HudPart part) {
+        Placement p = HudscopeConfig.placement(part);
+        HudLayout parts = v.layout.parts();
+        return p.attached() && part.parent() != null && parts.scale(part) != p.scale() ? p.sized(round(parts.scale(part)), false) : p;
+    }
+
+    /** The placement of a part once it grows with its parent: again in the size it shows now. */
+    private static Placement onParent(View v, HudPart part) {
+        Placement p = HudscopeConfig.placement(part);
+        HudLayout parts = v.layout.parts();
+        return p.attached() || part.parent() == null || parts.scale(part.parent()) == 1 ? p : p.sized(round(parts.scale(part) / parts.scale(part.parent())), false);
+    }
+
+    /** As the config stores it. */
+    private static double round(double size) {
+        return Math.round(size * 1e6) / 1e6;
+    }
+
+    /** Attached at its home: no deviation; an effect block beside its orb. Hidden stays, and so does the size it shows. */
+    private static ConfigValues attachedHome(View v, HudPart part) {
+        ConfigValues next = HudscopeConfig.values().with(HudscopeConfig.placementKey(part), onParent(v, part).attach());
         return part.floating() ? next.with(HudscopeConfig.effectsPositionKey(part), EffectPosition.BESIDE_ORB) : next;
     }
 
@@ -499,13 +591,141 @@ public final class LayoutEditorScreen extends Screen {
         Placement now = HudscopeConfig.placement(part);
         ConfigValues next;
         if (part.floating()) {
-            next = now.attached() ? moved(v, part, r.x(), r.y()) : attachedHome(part);
+            next = now.attached() ? moved(v, part, r.x(), r.y()) : attachedHome(v, part);
         } else {
             HudLayout parts = v.layout.parts();
-            next = HudscopeConfig.values().with(HudscopeConfig.placementKey(part),
-                    now.attached() ? parts.detachedAt(part, r.x(), r.y()) : parts.attachedAt(part, r.x(), r.y()));
+            Placement size = now.attached() ? alone(v, part) : onParent(v, part);
+            Placement place = now.attached() ? parts.detachedAt(part, r.x(), r.y()) : parts.attachedAt(part, r.x(), r.y());
+            next = HudscopeConfig.values().with(HudscopeConfig.placementKey(part), place.sized(size.scale(), size.overflow()));
         }
         change(next, true);
+    }
+
+    // ---- sizes
+
+    /**
+     * Gives the part this size of its own. Up to the largest one that fits on the screen everything stays on it; beyond that the layout
+     * remembers that the player wants it so. The parts it shares the screen with keep the sizes they show now.
+     */
+    void setSize(HudPart part, double wanted, boolean newStep) {
+        View v = view();
+        if (v == null) {
+            return;
+        }
+        HudLayout parts = v.layout.parts();
+        double size = round(Mth.clamp(wanted, Placement.MIN_SCALE, Placement.MAX_SCALE));
+        boolean fits = v.sizes().fits(part, size);
+        ConfigValues next = HudscopeConfig.values();
+        for (HudPart other : HudPart.values()) {
+            Placement p = HudscopeConfig.placement(other);
+            double shown = round(HudSizes.shownOwn(parts, other));
+            if (other != part && HudSizes.together(part, other) && !other.floating() && (shown != p.scale() || fits && p.overflow())) {
+                next = next.with(HudscopeConfig.placementKey(other), p.sized(shown, !fits && p.overflow()));
+            }
+        }
+        change(next.with(HudscopeConfig.placementKey(part), HudscopeConfig.placement(part).sized(size, !fits)), newStep);
+    }
+
+    /** One step larger or smaller: 5 %, or the sharp size or the largest one that fits if it comes before that; fine: 1 %. */
+    void stepSize(HudPart part, boolean larger, boolean fine) {
+        View v = view();
+        if (v == null) {
+            return;
+        }
+        double now = HudSizes.shownOwn(v.layout.parts(), part);
+        double next = now;
+        if (fine) {
+            next = larger ? Math.floor(now / SIZE_FINE + 1 + SAME_SIZE) * SIZE_FINE : Math.ceil(now / SIZE_FINE - 1 - SAME_SIZE) * SIZE_FINE;
+        } else {
+            for (double size : sizeSteps(v, part)) {
+                if (larger ? size > now + SAME_SIZE && (next == now || size < next) : size < now - SAME_SIZE && (next == now || size > next)) {
+                    next = size;
+                }
+            }
+        }
+        if (next != now) {
+            setSize(part, next, stepped != part);
+            stepped = part;
+            nudged = null;
+        }
+    }
+
+    /** The sizes that are better than the ones between them: sharp ones and the largest one that fits. */
+    private static List<Double> goodSizes(View v, HudPart part) {
+        HudSizes sizes = v.sizes();
+        List<Double> good = new ArrayList<>(sizes.sharp(part));
+        double largest = sizes.largest(part);
+        good.removeIf(size -> size != largest && Math.abs(size - largest) < SIZE_NEAR);
+        good.add(largest);
+        return good;
+    }
+
+    private static List<Double> sizeSteps(View v, HudPart part) {
+        List<Double> steps = goodSizes(v, part);
+        List<Double> good = List.copyOf(steps);
+        for (int i = (int) Math.round(Placement.MIN_SCALE / SIZE_STEP); i <= Math.round(Placement.MAX_SCALE / SIZE_STEP); i++) {
+            double size = i * SIZE_STEP;
+            // 100 % is always a step
+            if (Math.abs(size - 1) < SAME_SIZE || good.stream().noneMatch(g -> Math.abs(g - size) < SIZE_NEAR)) {
+                steps.add(size);
+            }
+        }
+        return steps;
+    }
+
+    private static double snapSize(View v, HudPart part, double size) {
+        double best = Math.round(size / SIZE_STEP) * SIZE_STEP;
+        double distance = SIZE_SNAP;
+        for (double good : goodSizes(v, part)) {
+            if (Math.abs(good - size) < distance) {
+                distance = Math.abs(good - size);
+                best = good;
+            }
+        }
+        return best;
+    }
+
+    /** A corner of the selected part being dragged. The part grows from the point it hangs on, so the corner follows the mouse. */
+    private final class Resize {
+        private final HudPart part;
+        /** The point that stays, real HUD pixels. */
+        private final double fixedX;
+        private final double fixedY;
+        /** From there to the corner in size 1. */
+        private final double toX;
+        private final double toY;
+        /** From the corner to the mouse. */
+        private final double grabX;
+        private final double grabY;
+        private final double parentScale;
+        private boolean changed;
+
+        Resize(View v, HudPart part, double[] corner, double mouseX, double mouseY) {
+            this.part = part;
+            HudLayout parts = v.layout.parts();
+            double[] pivot = v.pivot(part);
+            HudLayout.Rect r = v.place(part);
+            double scale = parts.scale(part);
+            fixedX = r.x() + pivot[0] * r.w();
+            fixedY = r.y() + pivot[1] * r.h();
+            toX = (corner[0] - pivot[0]) * r.w() / scale;
+            toY = (corner[1] - pivot[1]) * r.h() / scale;
+            grabX = mouseX - (r.x() + corner[0] * r.w());
+            grabY = mouseY - (r.y() + corner[1] * r.h());
+            boolean attached = HudscopeConfig.placement(part).attached() && part.parent() != null;
+            parentScale = attached ? parts.scale(part.parent()) : 1;
+        }
+
+        void to(View v, double mouseX, double mouseY, boolean snapping) {
+            double x = mouseX - grabX - fixedX;
+            double y = mouseY - grabY - fixedY;
+            double size = Mth.clamp((x * toX + y * toY) / (toX * toX + toY * toY) / parentScale, Placement.MIN_SCALE, Placement.MAX_SCALE);
+            size = snapping ? snapSize(v, part, size) : Math.round(size / SIZE_FINE) * SIZE_FINE;
+            if (Math.abs(size - HudscopeConfig.placement(part).scale()) > SAME_SIZE || Math.abs(size - HudSizes.shownOwn(v.layout.parts(), part)) > SAME_SIZE) {
+                setSize(part, size, !changed);
+                changed = true;
+            }
+        }
     }
 
     void toggleHidden(HudPart part) {
@@ -579,6 +799,7 @@ public final class LayoutEditorScreen extends Screen {
     void undo() {
         resetArmed = false;
         nudged = null;
+        stepped = null;
         ConfigValues last = undo.pollFirst();
         if (last != null) {
             HudscopeConfig.preview(last);
@@ -623,7 +844,7 @@ public final class LayoutEditorScreen extends Screen {
             return null;
         }
         HudScale scale = HudScale.current();
-        return new View(scale, Layout.of(scale.width(), scale.height(), s.skills().rowVisible(), s.creativeLayout()));
+        return new View(scale, Layout.of(scale, s.skills().rowVisible(), s.creativeLayout()));
     }
 
     /** The places of the parts in one frame, in HUD pixels. */
@@ -633,6 +854,7 @@ public final class LayoutEditorScreen extends Screen {
         private final Map<HudPart, HudLayout.Rect> places = new EnumMap<>(HudPart.class);
         /** HUD pixels per GUI pixel (1, or more while the HUD is drawn smaller). */
         private final double factor;
+        private HudSizes sizes;
 
         View(HudScale scale, Layout layout) {
             this.scale = scale;
@@ -648,6 +870,61 @@ public final class LayoutEditorScreen extends Screen {
                     places.put(part, layout.parts().place(part));
                 }
             }
+        }
+
+        /** What fits on the screen, from the sizes shown in this frame. */
+        HudSizes sizes() {
+            if (sizes == null) {
+                sizes = layout.sizes(scale);
+            }
+            return sizes;
+        }
+
+        /** The point of a part (share of its place) that stays where it is while it grows. */
+        double[] pivot(HudPart part) {
+            if (part.floating()) {
+                boolean left = part == HudPart.GOOD_EFFECTS;
+                EffectBlock block = EffectBlock.of(left, scale, layout);
+                return block != null ? block.pivot(left) : new double[] {0.5, 0.5};
+            }
+            Placement p = HudscopeConfig.placement(part);
+            return p.attached() ? new double[] {part.pivotX(), part.pivotY()} : new double[] {p.anchor().shareX(), p.anchor().shareY()};
+        }
+
+        /** The corners a part can be sized with (0 or 1 each: left or right, top or bottom): the ones that move away from its {@link #pivot}. */
+        List<double[]> corners(HudPart part) {
+            List<double[]> corners = new ArrayList<>();
+            double[] pivot = pivot(part);
+            for (int x = 0; x <= 1; x++) {
+                for (int y = 0; y <= 1; y++) {
+                    if (x != pivot[0] && y != pivot[1]) {
+                        corners.add(new double[] {x, y});
+                    }
+                }
+            }
+            return corners;
+        }
+
+        /** Middle of a handle in HUD pixels, always on the screen so it can be reached. */
+        int[] handle(HudLayout.Rect r, double[] corner) {
+            int x = corner[0] == 0 ? r.x() - 1 : r.right();
+            int y = corner[1] == 0 ? r.y() - 1 : r.bottom();
+            return new int[] {Mth.clamp(x, HANDLE, width() - 1 - HANDLE), Mth.clamp(y, HANDLE, height() - 1 - HANDLE)};
+        }
+
+        /** The corner of the handle under the mouse; null: none. */
+        double[] handleAt(HudPart part, double mouseX, double mouseY) {
+            HudLayout.Rect r = places.get(part);
+            if (r == null) {
+                return null;
+            }
+            for (double[] corner : corners(part)) {
+                int[] at = handle(r, corner);
+                if (Math.abs(hudX(mouseX) - at[0] - 0.5) <= HANDLE_REACH && Math.abs(hudY(mouseY) - at[1] - 0.5) <= HANDLE_REACH) {
+                    return corner;
+                }
+            }
+            return null;
         }
 
         int width() {
@@ -676,7 +953,7 @@ public final class LayoutEditorScreen extends Screen {
             if (part.floating()) {
                 return EffectBlock.home(part == HudPart.GOOD_EFFECTS, scale, layout);
             }
-            return layout.parts().defaultPlace(part);
+            return layout.parts().home(part);
         }
 
         /** The places of both parts overlap, and the game shows the other one (not hidden, its mod is there). */
@@ -743,6 +1020,7 @@ public final class LayoutEditorScreen extends Screen {
                     for (HudPart part : order) {
                         frame(g, part, alpha(part, hover));
                     }
+                    handles(g);
                 });
                 labels(g, hover);
             } finally {
@@ -800,6 +1078,18 @@ public final class LayoutEditorScreen extends Screen {
             g.renderOutline(r.x(), r.y(), r.w(), r.h(), alpha << 24 | color(part));
             if (part == selected) {
                 g.renderOutline(r.x() - 1, r.y() - 1, r.w() + 2, r.h() + 2, SELECTED_COLOR);
+            }
+        }
+
+        private void handles(GuiGraphics g) {
+            HudLayout.Rect r = selected != null && dragged == null ? places.get(selected) : null;
+            if (r == null) {
+                return;
+            }
+            for (double[] corner : corners(selected)) {
+                int[] at = handle(r, corner);
+                g.fill(at[0] - HANDLE - 1, at[1] - HANDLE - 1, at[0] + HANDLE + 2, at[1] + HANDLE + 2, LABEL_BACKGROUND);
+                g.fill(at[0] - HANDLE, at[1] - HANDLE, at[0] + HANDLE + 1, at[1] + HANDLE + 1, SELECTED_COLOR);
             }
         }
 
@@ -919,15 +1209,38 @@ public final class LayoutEditorScreen extends Screen {
             }
         }
 
-        /** What the name says about the part besides: its state, and its layer if the player set one; null: nothing. */
+        /** What the name says about the part besides: its state, its size, and its layer if the player set one; null: nothing. */
         private Component note(HudPart part) {
-            Component state = state(part);
+            List<Component> notes = new ArrayList<>();
+            notes.add(state(part));
+            notes.add(size(part));
             Integer layer = HudscopeConfig.placement(part).layer();
-            if (layer == null) {
-                return state;
+            notes.add(layer != null ? Component.translatable("hudscope.editor.layer", HudLayers.show(layer)) : null);
+            MutableComponent text = null;
+            for (Component note : notes) {
+                if (note != null) {
+                    text = text == null ? Component.empty().append(note) : text.append(" · ").append(note);
+                }
             }
-            Component text = Component.translatable("hudscope.editor.layer", HudLayers.show(layer));
-            return state == null ? text : Component.empty().append(state).append(" · ").append(text);
+            return text;
+        }
+
+        /** The size of the part in percent, of the selected one always, with what there is to say about it; null: 100 % of another one. */
+        private Component size(HudPart part) {
+            Placement p = HudscopeConfig.placement(part);
+            double shown = HudSizes.shownOwn(layout.parts(), part);
+            if (part != selected && p.scale() == 1) {
+                return null;
+            }
+            Component percent = percent(p.scale());
+            if (p.overflow() && !sizes().fits(part, shown)) {
+                return Component.translatable("hudscope.editor.size.overflow", percent);
+            }
+            if (Math.abs(shown - p.scale()) > SAME_SIZE) {
+                return Component.translatable("hudscope.editor.size.shown", percent, percent(shown));
+            }
+            return part == selected && p.scale() > 1 && !part.floating() && shown < Placement.MAX_SCALE && Math.abs(shown - sizes().largest(part)) < SAME_SIZE
+                    ? Component.translatable("hudscope.editor.size.largest", percent) : percent;
         }
 
         /** A missing mod, hidden, not drawn in creative; null: none of these. */
@@ -941,6 +1254,10 @@ public final class LayoutEditorScreen extends Screen {
             }
             return layout.creative() && NOT_IN_CREATIVE.contains(part) ? Component.translatable("hudscope.editor.not_in_creative") : null;
         }
+    }
+
+    private static Component percent(double size) {
+        return Component.translatable("hudscope.editor.percent", Math.round(size * 100));
     }
 
     /** The part moves with the dragged one: it hangs on it through attached parts only. */
@@ -979,9 +1296,15 @@ public final class LayoutEditorScreen extends Screen {
 
     // ------------------------------------------------------------------------------------------------ right click menu
 
-    /** The menu of a part at the mouse (GUI pixels): its name, then detach or attach, forward, backward, reset, hide or show. */
+    /**
+     * The menu of a part at the mouse (GUI pixels): its name, its size with minus and plus, then detach or attach, forward, backward, reset,
+     * hide or show.
+     */
     private final class Menu {
         private record Entry(Component text, Runnable action, boolean active) {}
+
+        /** Width of the minus and of the plus at the right end of the size. */
+        private static final int SIGN = 14;
 
         final HudPart part;
         private final List<Entry> entries = new ArrayList<>();
@@ -994,6 +1317,7 @@ public final class LayoutEditorScreen extends Screen {
             this.part = part;
             this.name = Component.translatable("hudscope.editor.part." + part.key());
             Placement p = HudscopeConfig.placement(part);
+            entries.add(new Entry(Component.translatable("hudscope.editor.menu.size", percent(p.scale())), null, true));
             entries.add(new Entry(Component.translatable(p.attached() ? "hudscope.editor.menu.detach" : "hudscope.editor.menu.attach"),
                     () -> toggleAttached(part), true));
             View v = view();
@@ -1007,7 +1331,7 @@ public final class LayoutEditorScreen extends Screen {
             }
             int widest = font.width(name);
             for (Entry entry : entries) {
-                widest = Math.max(widest, font.width(entry.text));
+                widest = Math.max(widest, font.width(entry.text) + (entry.action == null ? 2 * SIGN + MENU_PAD : 0));
             }
             this.w = widest + 2 * MENU_PAD;
             int h = (entries.size() + 1) * MENU_ROW + 2;
@@ -1024,11 +1348,27 @@ public final class LayoutEditorScreen extends Screen {
             return row >= 0 && row < entries.size() ? row : -1;
         }
 
-        void click(double mouseX, double mouseY) {
+        /** Returns whether the menu stays open. */
+        boolean click(double mouseX, double mouseY) {
             int i = entryAt(mouseX, mouseY);
-            if (i >= 0 && entries.get(i).active) {
-                entries.get(i).action.run();
+            if (i < 0 || !entries.get(i).active) {
+                return false;
             }
+            if (entries.get(i).action != null) {
+                entries.get(i).action.run();
+                return false;
+            }
+            int sign = signAt(mouseX);
+            if (sign != 0) {
+                stepSize(part, sign > 0, hasShiftDown());
+            }
+            return true;
+        }
+
+        /** 1 on the plus, -1 on the minus of the size, else 0. */
+        private int signAt(double mouseX) {
+            double fromRight = x + w - 1 - mouseX;
+            return fromRight < 0 || fromRight >= 2 * SIGN ? 0 : fromRight < SIGN ? 1 : -1;
         }
 
         void render(GuiGraphics g, int mouseX, int mouseY) {
@@ -1043,7 +1383,14 @@ public final class LayoutEditorScreen extends Screen {
             for (int i = 0; i < entries.size(); i++) {
                 Entry entry = entries.get(i);
                 int top = y + 1 + (i + 1) * MENU_ROW;
-                if (i == hover && entry.active) {
+                if (entry.action == null) {
+                    int sign = i == hover ? signAt(mouseX) : 0;
+                    for (int s = -1; s <= 1; s += 2) {
+                        int left = x + w - 1 - (s > 0 ? SIGN : 2 * SIGN);
+                        g.fill(left + 1, top + 1, left + SIGN - 1, top + MENU_ROW - 1, sign == s ? 0x80FFFFFF : 0x30FFFFFF);
+                        g.drawCenteredString(font, s > 0 ? "+" : "\u2212", left + SIGN / 2, top + 2, SELECTED_COLOR);
+                    }
+                } else if (i == hover && entry.active) {
                     g.fill(x + 1, top, x + w - 1, top + MENU_ROW, 0x50FFFFFF);
                 }
                 g.drawString(font, entry.text, x + MENU_PAD, top + 2, entry.active ? SELECTED_COLOR : NOTE_TEXT, false);
@@ -1090,7 +1437,7 @@ public final class LayoutEditorScreen extends Screen {
         }
         for (Menu.Entry entry : menu.entries) {
             if (entry.text.getContents() instanceof TranslatableContents t
-                    && t.getKey().equals("hudscope.editor.menu." + key) && entry.active) {
+                    && t.getKey().equals("hudscope.editor.menu." + key) && entry.active && entry.action != null) {
                 menu = null;
                 entry.action.run();
                 return true;

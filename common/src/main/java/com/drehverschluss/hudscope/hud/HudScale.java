@@ -11,7 +11,8 @@ import net.minecraft.util.Mth;
  * ({@link HudLayout#groupWidth()}, {@link #MIN_WIDTH} in the default layout; for example 1366 x 768 with GUI scale 3 = 455), the HUD does
  * not fit and is drawn as if the GUI scale were one step smaller, if needed more steps. Detached parts are only kept on the screen: the pose is scaled by {@code hud / gui} around the screen origin and the {@link Layout}
  * gets the GUI size of the smaller scale, computed like vanilla does. So every HUD pixel stays a whole number of screen
- * pixels on the screen pixel grid, and the HUD stays at the middle of the bottom edge.
+ * pixels on the screen pixel grid, and the HUD stays at the middle of the bottom edge. The sizes of the parts do not count here
+ * ({@code HudSizes} fits them into what is left): otherwise a larger belt would only bring a smaller step and look as before.
  *
  * @param gui    GUI scale of the game (screen pixels per GUI pixel)
  * @param hud    scale of the HUD (screen pixels per HUD pixel), at most {@code gui}

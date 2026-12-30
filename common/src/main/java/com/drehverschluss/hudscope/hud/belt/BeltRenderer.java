@@ -101,25 +101,31 @@ public final class BeltRenderer {
         }
         // a shield or medallion that is detached or has a layer of its own draws its overhang with its place (shield, medallion)
         if (l.shieldShown() && l.shieldOnBelt()) {
-            boolean tint = PartTint.begin(g, HudPart.SHIELD);
-            ThemeDraw.overhang(g, ThemeManager.part(ThemePart.ARMOR_SHIELD), l.shieldX(), l.shieldY(), all);
-            int dark = toughnessRows(s.toughness(), HudscopeConfig.toughnessFull(), Layout.SHIELD_HEIGHT);
-            if (dark > 0) {
-                int skip = Layout.SHIELD_HEIGHT - dark;
-                ThemeDraw.overhang(g, ThemeManager.part(ThemePart.ARMOR_SHIELD_TOUGH), l.shieldX(), l.shieldY(),
-                        new ThemeDraw.Clip(all.x0(), skip == 0 ? all.y0() : skip, all.x1(), all.y1()));
-            }
-            PartTint.end(g, tint);
+            l.parts().within(g, HudPart.BELT, HudPart.SHIELD, () -> {
+                boolean tint = PartTint.begin(g, HudPart.SHIELD);
+                ThemeDraw.overhang(g, ThemeManager.part(ThemePart.ARMOR_SHIELD), l.shieldX(), l.shieldY(), all);
+                int dark = toughnessRows(s.toughness(), HudscopeConfig.toughnessFull(), Layout.SHIELD_HEIGHT);
+                if (dark > 0) {
+                    int skip = Layout.SHIELD_HEIGHT - dark;
+                    ThemeDraw.overhang(g, ThemeManager.part(ThemePart.ARMOR_SHIELD_TOUGH), l.shieldX(), l.shieldY(),
+                            new ThemeDraw.Clip(all.x0(), skip == 0 ? all.y0() : skip, all.x1(), all.y1()));
+                }
+                PartTint.end(g, tint);
+            });
         }
         if (l.medallionShown() && l.medallionOnBelt()) {
-            boolean tint = PartTint.begin(g, HudPart.MEDALLION);
-            ThemeDraw.overhang(g, ThemeManager.part(ThemePart.LEVEL_MEDALLION), l.medallionX(), l.medallionY(), all);
-            PartTint.end(g, tint);
+            l.parts().within(g, HudPart.BELT, HudPart.MEDALLION, () -> {
+                boolean tint = PartTint.begin(g, HudPart.MEDALLION);
+                ThemeDraw.overhang(g, ThemeManager.part(ThemePart.LEVEL_MEDALLION), l.medallionX(), l.medallionY(), all);
+                PartTint.end(g, tint);
+            });
         }
         if (l.castbarOnBelt()) {
-            boolean tint = PartTint.begin(g, HudPart.CAST_BAR);
-            CastRenderer.overhang(g, l);
-            PartTint.end(g, tint);
+            l.parts().within(g, HudPart.BELT, HudPart.CAST_BAR, () -> {
+                boolean tint = PartTint.begin(g, HudPart.CAST_BAR);
+                CastRenderer.overhang(g, l);
+                PartTint.end(g, tint);
+            });
         }
         blend();
         // ImmediatelyFast would draw these together with the places of the same graphics, in front of the icons

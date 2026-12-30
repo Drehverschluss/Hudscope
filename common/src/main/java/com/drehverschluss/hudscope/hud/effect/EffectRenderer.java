@@ -7,6 +7,7 @@ import com.drehverschluss.hudscope.hud.Layout;
 import com.drehverschluss.hudscope.hud.PartTint;
 import com.drehverschluss.hudscope.hud.PixelFont;
 import com.drehverschluss.hudscope.hud.belt.BeltStyle;
+import com.drehverschluss.hudscope.layout.HudLayout;
 import com.drehverschluss.hudscope.layout.HudPart;
 import com.drehverschluss.hudscope.platform.ClientServices;
 import com.drehverschluss.hudscope.state.HudState;
@@ -90,6 +91,9 @@ public final class EffectRenderer {
     private static List<Shown> rightShown = List.of();
     private static List<Text> leftTexts = List.of();
     private static List<Text> rightTexts = List.of();
+    /** Where; null: the side is hidden in the layout. */
+    private static EffectBlock leftBlock;
+    private static EffectBlock rightBlock;
 
     /**
      * Every frame before the HUD is drawn: the places of the effects of both sides.
@@ -113,15 +117,36 @@ public final class EffectRenderer {
         rightShown = new ArrayList<>();
         leftTexts = new ArrayList<>();
         rightTexts = new ArrayList<>();
-        side(EffectBlock.of(true, scale, l), samples ? SAMPLE_LEFT : LEFT, effects(s, true, elsewhere), now, leftShown, leftTexts);
-        side(EffectBlock.of(false, scale, l), samples ? SAMPLE_RIGHT : RIGHT, effects(s, false, elsewhere), now, rightShown, rightTexts);
-        boxes = new int[][] {box(leftShown), box(rightShown)};
+        leftBlock = EffectBlock.of(true, scale, l);
+        rightBlock = EffectBlock.of(false, scale, l);
+        side(leftBlock, samples ? SAMPLE_LEFT : LEFT, effects(s, true, elsewhere), now, leftShown, leftTexts);
+        side(rightBlock, samples ? SAMPLE_RIGHT : RIGHT, effects(s, false, elsewhere), now, rightShown, rightTexts);
+        boxes = new int[][] {real(box(leftShown), leftBlock), real(box(rightShown), rightBlock)};
     }
 
-    /** Draws the block of one side ({@link #update} first). Returns whether a mod drew an icon itself (it may be an item). */
+    private static int[] real(int[] box, EffectBlock block) {
+        if (box == null || block == null || block.space().plain()) {
+            return box;
+        }
+        HudLayout.Rect r = block.space().real(box[0], box[1], box[2] - box[0], 1);
+        return new int[] {r.x(), r.y(), r.right()};
+    }
+
+    /** Draws the block of one side with its size ({@link #update} first). Returns whether a mod drew an icon itself (it may be an item). */
     public static boolean draw(GuiGraphics g, boolean left) {
         boolean tint = PartTint.begin(g, left ? HudPart.GOOD_EFFECTS : HudPart.BAD_EFFECTS);
+        EffectBlock block = left ? leftBlock : rightBlock;
+        boolean plain = block == null || block.space().plain();
+        if (!plain) {
+            float size = (float) block.space().scale();
+            g.pose().pushPose();
+            g.pose().translate(block.space().x(), block.space().y(), 0);
+            g.pose().scale(size, size, size);
+        }
         boolean byMod = drawSide(g, left ? leftShown : rightShown, left ? leftTexts : rightTexts);
+        if (!plain) {
+            g.pose().popPose();
+        }
         PartTint.end(g, tint);
         return byMod;
     }

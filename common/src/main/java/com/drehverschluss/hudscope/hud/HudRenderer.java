@@ -5,6 +5,7 @@ import com.drehverschluss.hudscope.hud.belt.RollRenderer;
 import com.drehverschluss.hudscope.hud.effect.EffectRenderer;
 import com.drehverschluss.hudscope.hud.orb.OrbRenderer;
 import com.drehverschluss.hudscope.layout.HudLayers;
+import com.drehverschluss.hudscope.layout.HudLayout;
 import com.drehverschluss.hudscope.layout.HudPart;
 import com.drehverschluss.hudscope.state.HudState;
 import com.drehverschluss.hudscope.state.StateCollector;
@@ -32,6 +33,8 @@ import org.lwjgl.opengl.GL11;
  * </ul>
  * A number belongs to its part, but the belt never hides one: if a part lies behind the belt, its number (armor, level, the ones of the orbs)
  * is drawn right after the belt.
+ * <p>
+ * Every group is drawn with the pose of its part ({@link HudLayout#in}), so a part can have a size.
  * <p>
  * All positions come from {@link Layout}, in the pixels of {@link HudScale}; only the messages are drawn in GUI pixels.
  */
@@ -62,7 +65,7 @@ public final class HudRenderer {
             g.fill(0, 0, g.guiWidth(), g.guiHeight(), EDITOR_DIM);
         }
         HudScale scale = HudScale.current();
-        Layout l = Layout.of(scale.width(), scale.height(), s.skills().rowVisible(), s.creativeLayout());
+        Layout l = Layout.of(scale, s.skills().rowVisible(), s.creativeLayout());
         g.pose().pushPose();
         try {
             scale.apply(g);
@@ -89,50 +92,65 @@ public final class HudRenderer {
         for (int i = 0; i < order.size(); i++) {
             HudPart part = order.get(i);
             boolean number = i > belt;
-            boolean items = false;
-            switch (part) {
-                case BELT -> items = belt(g, mc.font, l, s, camera, partialTick);
-                case LEFT_ORB, RIGHT_ORB -> {
-                    if (!l.creative()) {
-                        // one after the other both orbs are drawn in one pass, unless one lies over the other
-                        boolean both = i + 1 < order.size() && orb(order.get(i + 1)) && !l.orbsOverlap();
-                        boolean left = both || part == HudPart.LEFT_ORB;
-                        boolean right = both || part == HudPart.RIGHT_ORB;
-                        OrbRenderer.draw(g, l, left, right);
-                        if (number) {
-                            OrbRenderer.numbers(g, mc.font, l, s, left, right);
-                        }
-                        if (both) {
-                            i++;
-                        }
-                    }
-                }
-                case SHIELD -> {
-                    BeltRenderer.shield(g, l, s);
-                    if (number) {
-                        BeltRenderer.armor(g, mc.font, l, s);
-                    }
-                }
-                case MEDALLION -> {
-                    BeltRenderer.medallion(g, l, s);
-                    if (number) {
-                        BeltRenderer.level(g, mc.font, l, s);
-                    }
-                }
-                case ROLL_CHARGES -> tinted(g, part, () -> RollRenderer.render(g, l, s.roll()));
-                case ARTIFACTS -> items = artifacts(g, l, s, camera, partialTick);
-                case TEMPERATURE -> tinted(g, part, () -> TemperatureRenderer.render(g, l, s, camera.tickCount));
-                case CAST_BAR -> tinted(g, part, () -> CastRenderer.bar(g, l));
-                case CLASS_RESOURCES -> tinted(g, part, () -> ResourceRenderer.render(g, l, s, resources));
-                case GOOD_EFFECTS -> items = EffectRenderer.draw(g, true);
-                case BAD_EFFECTS -> items = EffectRenderer.draw(g, false);
+            boolean[] items = new boolean[1];
+            // one after the other both orbs are drawn in one pass, unless one lies over the other or they have different sizes
+            boolean both = orb(part) && !l.creative() && i + 1 < order.size() && orb(order.get(i + 1)) && l.orbsTogether();
+            if (part.floating()) {
+                items[0] = EffectRenderer.draw(g, part == HudPart.GOOD_EFFECTS);
+            } else {
+                l.parts().in(g, part, () -> items[0] = part(g, mc.font, l, s, part, both, number, camera, partialTick, resources));
             }
-            endGroup(g, items);
+            if (both) {
+                i++;
+            }
+            endGroup(g, items[0]);
             if (part == HudPart.BELT && i > 0) {
                 numbersBehind(g, mc.font, l, s, order.subList(0, i));
                 endGroup(g, false);
             }
         }
+    }
+
+    /** Draws one part (or both orbs), where it is without sizes; returns whether items were drawn. */
+    private static boolean part(GuiGraphics g, Font font, Layout l, HudState s, HudPart part, boolean both, boolean number, Player camera, float partialTick,
+            List<HudState.Resource> resources) {
+        switch (part) {
+            case BELT -> {
+                return belt(g, font, l, s, camera, partialTick);
+            }
+            case LEFT_ORB, RIGHT_ORB -> {
+                if (!l.creative()) {
+                    boolean left = both || part == HudPart.LEFT_ORB;
+                    boolean right = both || part == HudPart.RIGHT_ORB;
+                    OrbRenderer.draw(g, l, left, right);
+                    if (number) {
+                        OrbRenderer.numbers(g, font, l, s, left, right);
+                    }
+                }
+            }
+            case SHIELD -> {
+                BeltRenderer.shield(g, l, s);
+                if (number) {
+                    BeltRenderer.armor(g, font, l, s);
+                }
+            }
+            case MEDALLION -> {
+                BeltRenderer.medallion(g, l, s);
+                if (number) {
+                    BeltRenderer.level(g, font, l, s);
+                }
+            }
+            case ROLL_CHARGES -> tinted(g, part, () -> RollRenderer.render(g, l, s.roll()));
+            case ARTIFACTS -> {
+                return artifacts(g, l, s, camera, partialTick);
+            }
+            case TEMPERATURE -> tinted(g, part, () -> TemperatureRenderer.render(g, l, s, camera.tickCount));
+            case CAST_BAR -> tinted(g, part, () -> CastRenderer.bar(g, l));
+            case CLASS_RESOURCES -> tinted(g, part, () -> ResourceRenderer.render(g, l, s, resources));
+            // the effect blocks have poses of their own (EffectRenderer.draw)
+            case GOOD_EFFECTS, BAD_EFFECTS -> { }
+        }
+        return false;
     }
 
     /** The numbers of the parts that lie behind the belt. */
@@ -141,11 +159,11 @@ public final class HudRenderer {
             switch (part) {
                 case LEFT_ORB, RIGHT_ORB -> {
                     if (!l.creative()) {
-                        OrbRenderer.numbers(g, font, l, s, part == HudPart.LEFT_ORB, part == HudPart.RIGHT_ORB);
+                        l.parts().in(g, part, () -> OrbRenderer.numbers(g, font, l, s, part == HudPart.LEFT_ORB, part == HudPart.RIGHT_ORB));
                     }
                 }
-                case SHIELD -> BeltRenderer.armor(g, font, l, s);
-                case MEDALLION -> BeltRenderer.level(g, font, l, s);
+                case SHIELD -> l.parts().in(g, part, () -> BeltRenderer.armor(g, font, l, s));
+                case MEDALLION -> l.parts().in(g, part, () -> BeltRenderer.level(g, font, l, s));
                 default -> { }
             }
         }

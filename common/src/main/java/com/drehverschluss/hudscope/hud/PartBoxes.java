@@ -8,6 +8,7 @@ import com.drehverschluss.hudscope.theme.ThemeManager;
 import com.drehverschluss.hudscope.theme.ThemePart;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.util.Mth;
 
 /**
  * The shown parts of the HUD as boxes, for the displays that have to make room for them (the chat, Cold Sweat's food effects), in HUD
@@ -57,11 +58,12 @@ final class PartBoxes {
         if (orbs) {
             for (HudPart orb : new HudPart[] {HudPart.LEFT_ORB, HudPart.RIGHT_ORB}) {
                 HudLayout.Rect r = parts.place(orb);
-                int outer = l.orb().left();
+                int outer = l.sized(l.orb().left(), orb);
+                int ring = parts.sized() ? (int) (RING * parts.scale(orb)) : RING;
                 boolean left = orb == HudPart.LEFT_ORB;
-                int x0 = ringOnly ? r.x() + RING : r.x() - (left ? outer : 0);
-                int x1 = ringOnly ? r.right() - RING : r.right() + (left ? 0 : outer);
-                boxes.add(new Box(x0, r.y() - l.orb().up(), x1, r.bottom(), orb, standard(parts, orb)));
+                int x0 = ringOnly ? r.x() + ring : r.x() - (left ? outer : 0);
+                int x1 = ringOnly ? r.right() - ring : r.right() + (left ? 0 : outer);
+                boxes.add(new Box(x0, r.y() - l.sized(l.orb().up(), orb), x1, r.bottom(), orb, standard(parts, orb)));
             }
         }
         if (effects) {
@@ -86,10 +88,13 @@ final class PartBoxes {
         return HudLayout.placement(part).attached() ? (left ? HudPart.LEFT_ORB : HudPart.RIGHT_ORB) : part;
     }
 
-    /** The part is where the standard layout has it: it and every part it hangs on are at their default places. */
+    /**
+     * The part is where the standard layout has it: it and every part it hangs on are at their default places and have no size of their own.
+     * The size of the belt does not matter, everything on it grows with it.
+     */
     static boolean standard(HudLayout parts, HudPart part) {
         for (HudPart p = part; p != null; p = p.parent()) {
-            if (!parts.atDefault(p)) {
+            if (!parts.atDefault(p) || p.parent() != null && HudLayout.placement(p).scale() != 1) {
                 return false;
             }
         }
@@ -98,6 +103,6 @@ final class PartBoxes {
 
     private static void place(List<Box> boxes, HudLayout parts, HudPart part, int crown) {
         HudLayout.Rect r = parts.place(part);
-        boxes.add(new Box(r.x(), r.y() - crown, r.right(), r.bottom(), part, standard(parts, part)));
+        boxes.add(new Box(r.x(), r.y() - (parts.sized() ? Mth.ceil(crown * parts.scale(part)) : crown), r.right(), r.bottom(), part, standard(parts, part)));
     }
 }

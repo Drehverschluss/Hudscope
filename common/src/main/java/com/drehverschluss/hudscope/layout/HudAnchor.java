@@ -61,6 +61,16 @@ public enum HudAnchor {
         return y - vertical.base(screenHeight, elementHeight);
     }
 
+    /** Where on an element the anchor is, as a share of its width: 0 left, 0.5 middle, 1 right. */
+    public double shareX() {
+        return horizontal.ordinal() / 2.0;
+    }
+
+    /** The same of its height: 0 top, 0.5 middle, 1 bottom. */
+    public double shareY() {
+        return vertical.ordinal() / 2.0;
+    }
+
     /** At the right edge (Hudscope: a block of effects then fills its rows from the right). */
     public boolean atRight() {
         return horizontal == Align.END;

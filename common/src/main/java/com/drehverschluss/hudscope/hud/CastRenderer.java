@@ -131,20 +131,23 @@ public final class CastRenderer {
         int middle = l.castbarMiddle();
         int room = Math.min(middle, scale.width() - middle);
         if (ResourceRenderer.visible() && l.onCastbarLine(HudPart.CLASS_RESOURCES)) {
-            room = Math.min(room, distance(middle, l.resourceX(), l.resourceEnd(s.roll().present(), RollRenderer.keyWidth(s.roll()))));
+            room = Math.min(room, distance(l, HudPart.CLASS_RESOURCES, middle, l.resourceX(),
+                    l.resourceEnd(s.roll().present(), RollRenderer.keyWidth(s.roll()))));
         }
         if (TemperatureRenderer.shown(s) && l.onCastbarLine(HudPart.TEMPERATURE)) {
-            room = Math.min(room, distance(middle, TemperatureRenderer.left(l, s), l.temperatureRight()));
+            room = Math.min(room, distance(l, HudPart.TEMPERATURE, middle, TemperatureRenderer.left(l, s), l.temperatureRight()));
         }
         int[] artifacts = BeltRenderer.artifactsSpan(l, s.artifacts());
         if (artifacts != null && l.onCastbarLine(HudPart.ARTIFACTS)) {
-            room = Math.min(room, distance(middle, artifacts[0], artifacts[1]));
+            room = Math.min(room, distance(l, HudPart.ARTIFACTS, middle, artifacts[0], artifacts[1]));
         }
         return room * scale.hud() / scale.gui();
     }
 
-    /** From {@code middle} to the near edge of what spans {@code left} to {@code right}; 0 if it is over the middle. */
-    private static int distance(int middle, int left, int right) {
+    /** From {@code middle} to the near edge of what a part draws from {@code drawnLeft} to {@code drawnRight}; 0 if it is over the middle. */
+    private static int distance(Layout l, HudPart part, int middle, int drawnLeft, int drawnRight) {
+        int left = l.parts().realX(part, drawnLeft);
+        int right = l.parts().realX(part, drawnRight);
         return right <= middle ? middle - right : left >= middle ? left - middle : 0;
     }
 
