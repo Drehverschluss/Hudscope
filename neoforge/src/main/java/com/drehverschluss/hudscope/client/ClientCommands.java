@@ -8,8 +8,8 @@ import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
 /**
- * Client commands: {@code /hudscope config} opens the config screen, {@code /hudscope layout} the layout editor, {@code /hudscope reload}
- * reads the config files again, {@code /hudscope themes} lists the loaded themes with the warnings of their last load.
+ * Client commands: {@code /hudscope config} opens the config screen, {@code /hudscope layout} the layout editor, {@code /hudscope skills} the
+ * skill book, {@code /hudscope reload} reads the config files again, {@code /hudscope themes} lists the loaded themes with the warnings of their last load.
  */
 public final class ClientCommands {
     private ClientCommands() {}
@@ -21,6 +21,12 @@ public final class ClientCommands {
                     return 1;
                 })).then(Commands.literal("layout").executes(context -> {
                     HudscopeClient.openLayoutEditor();
+                    return 1;
+                })).then(Commands.literal("skills").executes(context -> {
+                    if (!HudscopeClient.openSkillBook()) {
+                        context.getSource().sendFailure(Component.translatable("message.hudscope.skill_book.off"));
+                        return 0;
+                    }
                     return 1;
                 })).then(Commands.literal("reload").executes(context -> {
                     for (Component line : HudscopeClient.reloadCommand()) {

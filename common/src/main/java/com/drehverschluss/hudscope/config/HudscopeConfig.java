@@ -73,7 +73,7 @@ public final class HudscopeConfig {
             "The roll charges of Combat Roll with the key for rolling. Attached to the lower right corner of the belt (above the flat belt).");
     public static final ConfigKey.PlacementKey LAYOUT_SKILL_BAR_2 = new ConfigKey.PlacementKey(LAYOUT_SECTION, HudPart.SKILL_BAR_2,
             "The second skill bar with the spells 10 to 18. Attached to the middle of the upper edge of the belt, right above its skill row; the cast",
-            "bar with everything beside it and the item name move up for it there. {\"hidden\": false} shows it, \"vertical\": true stands it upright.");
+            "bar with everything beside it and the item name move up for it there. It is shown while something is in it; {\"hidden\": false} shows it always, {\"hidden\": true} never. \"vertical\": true stands it upright.");
     public static final ConfigKey.PlacementKey LAYOUT_SKILL_BAR_3 = new ConfigKey.PlacementKey(LAYOUT_SECTION, HudPart.SKILL_BAR_3,
             "The third skill bar with the spells 19 to 27, the same. Above the second one if both are at their places.");
     public static final ConfigKey.PlacementKey LAYOUT_CAST_BAR = new ConfigKey.PlacementKey(LAYOUT_SECTION, HudPart.CAST_BAR.key(), false,

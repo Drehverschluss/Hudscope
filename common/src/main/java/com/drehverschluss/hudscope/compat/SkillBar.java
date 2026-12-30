@@ -21,6 +21,7 @@ import java.util.Set;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 
 /**
@@ -41,6 +42,8 @@ public final class SkillBar {
     private int begun;
 
     private List<SpellKey> seenSpells = List.of();
+    /** The same with their values, in the same order. */
+    private List<Slot> spells = List.of();
     private Map<SpellKey, Place> seenPlaces;
     /** For every slot of every bar the number of its spell in {@link #seenSpells}, or {@link SkillAssignment#FREE}. */
     private int[] assigned = noSlots();
@@ -79,10 +82,14 @@ public final class SkillBar {
         boolean book = HudscopeConfig.skillBook();
         List<Slot> functions = book ? controls.read() : List.of();
         if (sources.isEmpty() && functions.isEmpty()) {
+            spells = List.of();
+            seenSpells = List.of();
+            seenPlaces = null;
+            assigned = noSlots();
             return HudState.Skills.ABSENT;
         }
         boolean row = !functions.isEmpty();
-        List<Slot> spells = new ArrayList<>();
+        List<Slot> all = new ArrayList<>();
         HudState.Message message = null;
         Begun shown = null;
         String target = "";
@@ -90,7 +97,7 @@ public final class SkillBar {
             SkillSource.Spells read = sources.get(i).read(player);
             row |= read.row();
             for (Slot slot : read.slots()) {
-                spells.add(read.cast() != null && read.cast().spell().equals(slot.spell()) ? slot.cast() : slot);
+                all.add(read.cast() != null && read.cast().spell().equals(slot.spell()) ? slot.cast() : slot);
             }
             if (message == null) {
                 message = read.message();
@@ -103,7 +110,8 @@ public final class SkillBar {
                 target = read.target();
             }
         }
-        spells.addAll(functions);
+        all.addAll(functions);
+        spells = List.copyOf(all);
         arrange(spells, book);
         return new HudState.Skills(row, bars(spells, book), shown != null ? shown.cast : null, message, target);
     }
@@ -238,13 +246,57 @@ public final class SkillBar {
         return null;
     }
 
+    // ------------------------------------------------------------------------------------------------ skill book
+
+    /** Everything the player has right now: the spells in the order of their mods, then the functions of the controls screen that have a slot now. */
+    public List<Slot> spells() {
+        List<Slot> all = new ArrayList<>(spells.stream().filter(slot -> !slot.mod().equals(SpellKey.CONTROLS)).toList());
+        all.addAll(controls.read());
+        return all;
+    }
+
+    /** A continuous spell of a mod that lets the player choose whether to hold the key or to press it once. */
+    public boolean canPressOnce(SpellKey spell) {
+        SkillSource source = source(spell.mod());
+        return source != null && source.canPressOnce(spell.spell());
+    }
+
+    public List<SkillSource> sources() {
+        return sources;
+    }
+
+    /** Where a bar is shown, both from 0: 0 is the belt. */
+    public int placeOf(int bar) {
+        for (int place = 0; place < SkillAssignment.BARS; place++) {
+            if (order.at(place) == bar) {
+                return place;
+            }
+        }
+        return bar;
+    }
+
+    /** Name of a spell or function. */
+    public Component name(SpellKey spell) {
+        SkillSource source = source(spell.mod());
+        Component name = spell.isControl() ? ControlSource.name(spell) : source != null ? source.name(spell.spell()) : null;
+        return name != null ? name : Component.literal(spell.isControl() ? spell.controlName() : spell.spell().toString());
+    }
+
+    /** What its mod says about a spell. */
+    public SpellInfo info(SpellKey spell) {
+        SkillSource source = source(spell.mod());
+        return source != null ? source.info(spell.spell()) : SpellInfo.NONE;
+    }
+
     // ------------------------------------------------------------------------------------------------ keys
 
-    /** The key for the next bar: the next one with something in it comes into the belt. */
-    public void nextBar() {
-        if (order.next(filled())) {
+    /** The key for the next bar: the next one with something in it comes into the belt. @return false: there is no other one */
+    public boolean nextBar() {
+        boolean changed = order.next(filled());
+        if (changed) {
             arrangement++;
         }
+        return changed;
     }
 
     /** Another number whenever bars changed places. */

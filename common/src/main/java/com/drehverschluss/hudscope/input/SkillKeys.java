@@ -84,6 +84,37 @@ public final class SkillKeys {
         return all;
     }
 
+    /** The key of a slot in the controls of the game, both from 0. */
+    public static KeyMapping slotKey(int bar, int slot) {
+        return SLOTS[bar][slot];
+    }
+
+    /** The key the player gave to this spell itself; null: none. */
+    public static KeyMapping spellKey(SpellKey spell) {
+        updateSpellKeys();
+        return SkillsConfig.keys().containsKey(spell) ? SPELLS.get(spell) : null;
+    }
+
+    /** A key for a slot or for the next bar: in a slot it would press itself. */
+    public static boolean isOwn(KeyMapping mapping) {
+        return mapping == NEXT_BAR || mapping.getName().startsWith(PREFIX + "skill.");
+    }
+
+    /** False for the keys of Hudscope that do nothing with the way the bars use their keys. */
+    static boolean works(KeyMapping mapping) {
+        if (mapping == NEXT_BAR) {
+            return HudscopeConfig.sharedKeys();
+        }
+        for (int bar = 0; bar < SLOTS.length; bar++) {
+            for (KeyMapping key : SLOTS[bar]) {
+                if (key == mapping) {
+                    return KeyOverlaps.acts(bar);
+                }
+            }
+        }
+        return true;
+    }
+
     /** The key for what is at this place now (0: the belt), for its slot; null: no key of Hudscope. */
     public static KeyMapping keyAt(int place, int slot, SpellKey spell) {
         if (place == 0 || !HudscopeConfig.sharedKeys()) {

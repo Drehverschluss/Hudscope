@@ -9,6 +9,7 @@ import com.drehverschluss.hudscope.hud.belt.XpRenderer;
 import com.drehverschluss.hudscope.input.SkillKeys;
 import com.drehverschluss.hudscope.screen.ConfigScreen;
 import com.drehverschluss.hudscope.screen.LayoutEditorScreen;
+import com.drehverschluss.hudscope.screen.book.SkillBookScreen;
 import com.drehverschluss.hudscope.state.StateCollector;
 import com.drehverschluss.hudscope.theme.ThemeManager;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -26,6 +27,8 @@ public final class HudscopeClient {
     public static final KeyMapping CONFIG_KEY = new KeyMapping("key.hudscope.config", InputConstants.UNKNOWN.getValue(), "key.categories.hudscope");
     /** Opens the layout editor; not bound by default. */
     public static final KeyMapping LAYOUT_KEY = new KeyMapping("key.hudscope.layout", InputConstants.UNKNOWN.getValue(), "key.categories.hudscope");
+    /** Opens the skill book; not bound by default. */
+    public static final KeyMapping BOOK_KEY = new KeyMapping("key.hudscope.skill_book", InputConstants.UNKNOWN.getValue(), "key.categories.hudscope");
 
     private HudscopeClient() {}
 
@@ -62,6 +65,9 @@ public final class HudscopeClient {
         while (LAYOUT_KEY.consumeClick()) {
             openLayoutEditor();
         }
+        while (BOOK_KEY.consumeClick()) {
+            openSkillBook();
+        }
     }
 
     /** In a world. Opens the screen a moment later, because the chat closes the current screen after a command. */
@@ -82,6 +88,20 @@ public final class HudscopeClient {
                 mc.setScreen(new LayoutEditorScreen(null));
             }
         });
+    }
+
+    /** In a world, like {@link #openConfig}. @return false: the option Skill Book is off, there is none */
+    public static boolean openSkillBook() {
+        if (!HudscopeConfig.skillBook()) {
+            return false;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        mc.tell(() -> {
+            if (mc.screen == null && mc.level != null && mc.player != null) {
+                mc.setScreen(new SkillBookScreen(null));
+            }
+        });
+        return true;
     }
 
     /** {@code /hudscope reload}: reloads and returns the chat lines for the player. */

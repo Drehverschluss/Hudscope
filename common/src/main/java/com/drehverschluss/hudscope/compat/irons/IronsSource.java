@@ -2,9 +2,11 @@ package com.drehverschluss.hudscope.compat.irons;
 
 import com.drehverschluss.hudscope.compat.ModLink;
 import com.drehverschluss.hudscope.compat.SkillSource;
+import com.drehverschluss.hudscope.compat.SpellInfo;
 import com.drehverschluss.hudscope.input.HeldSpell;
 import com.drehverschluss.hudscope.state.HudState;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 
@@ -15,6 +17,8 @@ import net.minecraft.world.entity.player.Player;
 public final class IronsSource implements SkillSource {
     public static final String MOD_ID = "irons_spellbooks";
     private static final String NAME = "Iron's Spells 'n Spellbooks";
+
+    private static final ResourceLocation SYMBOL = ResourceLocation.fromNamespaceAndPath(MOD_ID, "iron_spell_book");
 
     private final ModLink spellLink = new ModLink(NAME, "its spells are not in the belt, Iron's Spells shows its own spell bar and cast bar");
     private final ModLink manaLink = new ModLink(NAME, "its mana is not in the right orb, Iron's Spells shows its own mana bar");
@@ -33,6 +37,36 @@ public final class IronsSource implements SkillSource {
     @Override
     public String mod() {
         return MOD_ID;
+    }
+
+    @Override
+    public String title() {
+        return "Iron's Spells";
+    }
+
+    @Override
+    public ResourceLocation symbol() {
+        return SYMBOL;
+    }
+
+    @Override
+    public Component name(ResourceLocation spell) {
+        return spellLink.works() ? SpellInfo.ask(spell, "the name", () -> spells.name(spell), SkillSource.super.name(spell)) : SkillSource.super.name(spell);
+    }
+
+    @Override
+    public boolean canPressOnce(ResourceLocation spell) {
+        return spellLink.works() && SpellInfo.ask(spell, "the cast type", () -> spells.canPressOnce(spell), false);
+    }
+
+    @Override
+    public int revision() {
+        return spellLink.get(spells::revision, 0);
+    }
+
+    @Override
+    public SpellInfo info(ResourceLocation spell) {
+        return spellLink.works() ? SpellInfo.ask(spell, "the values", () -> spells.info(spell), SpellInfo.NONE) : SpellInfo.NONE;
     }
 
     @Override

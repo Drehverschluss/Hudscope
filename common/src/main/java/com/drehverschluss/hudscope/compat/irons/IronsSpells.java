@@ -2,6 +2,7 @@ package com.drehverschluss.hudscope.compat.irons;
 
 import com.drehverschluss.hudscope.Constants;
 import com.drehverschluss.hudscope.compat.SkillSource;
+import com.drehverschluss.hudscope.compat.SpellInfo;
 import com.drehverschluss.hudscope.hud.KeyLabels;
 import com.drehverschluss.hudscope.input.HeldSpell;
 import com.drehverschluss.hudscope.state.HudState;
@@ -9,23 +10,31 @@ import com.drehverschluss.hudscope.state.HudState.Skills.Origin;
 import io.redspace.ironsspellbooks.api.magic.SpellSelectionManager;
 import io.redspace.ironsspellbooks.api.registry.SpellRegistry;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
+import io.redspace.ironsspellbooks.api.spells.CastSource;
 import io.redspace.ironsspellbooks.api.spells.CastType;
+import io.redspace.ironsspellbooks.api.spells.SpellData;
+import io.redspace.ironsspellbooks.api.util.Utils;
 import io.redspace.ironsspellbooks.capabilities.magic.CooldownInstance;
+import io.redspace.ironsspellbooks.capabilities.magic.MagicManager;
 import io.redspace.ironsspellbooks.player.ClientMagicData;
 import io.redspace.ironsspellbooks.player.KeyMappings;
+import io.redspace.ironsspellbooks.util.TooltipsUtils;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import org.joml.Vector3f;
 
 /**
@@ -37,7 +46,7 @@ final class IronsSpells implements SkillSource {
     private static final int WHITE = 0xFFFFFF;
 
     /** A spell without the values that change every tick. {@code number}: its place in Iron's list, for the quick cast keys. */
-    private record Entry(String name, ResourceLocation id, ResourceLocation icon, Origin origin, int number) {}
+    private record Entry(String name, ResourceLocation id, ResourceLocation icon, Origin origin, int number, SpellData data, CastSource source) {}
 
     private List<Entry> entries = List.of();
     private SpellSelectionManager seen;
@@ -54,6 +63,16 @@ final class IronsSpells implements SkillSource {
     @Override
     public String mod() {
         return IronsSource.MOD_ID;
+    }
+
+    @Override
+    public String title() {
+        return mod();
+    }
+
+    @Override
+    public ResourceLocation symbol() {
+        return null;
     }
 
     @Override
@@ -114,6 +133,64 @@ final class IronsSpells implements SkillSource {
     }
 
     @Override
+    public boolean canPressOnce(ResourceLocation id) {
+        Entry e = entry(id);
+        return e != null && e.data.getSpell().getCastType() == CastType.CONTINUOUS;
+    }
+
+    @Override
+    public int revision() {
+        return System.identityHashCode(seen);
+    }
+
+    private Entry entry(ResourceLocation spell) {
+        for (Entry e : entries) {
+            if (e.id.equals(spell)) {
+                return e;
+            }
+        }
+        return null;
+    }
+
+    @Override
+    public Component name(ResourceLocation id) {
+        Entry e = entry(id);
+        return e != null ? e.data.getSpell().getDisplayName(Minecraft.getInstance().player) : SkillSource.super.name(id);
+    }
+
+    /** The lines Iron's shows for a spell in an item, with the same methods. */
+    @Override
+    public SpellInfo info(ResourceLocation id) {
+        Entry e = entry(id);
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (e == null || player == null) {
+            return SpellInfo.NONE;
+        }
+        AbstractSpell spell = e.data.getSpell();
+        int level = spell.getLevelFor(e.data.getLevel(), player);
+        List<? extends Component> tooltip = SpellInfo.ask(id, "the tooltip", () -> TooltipsUtils.formatActiveSpellTooltip(ItemStack.EMPTY, e.data, e.source, player)
+                .stream().filter(line -> !line.getString().isBlank()).toList(), List.of());
+        return new SpellInfo.Builder(id)
+                .values("the damage and the other effects", () -> spell.getUniqueInfo(level, player).stream()
+                        .map(line -> line.withStyle(line.getStyle().applyTo(TooltipsUtils.getStyleFor(player, spell)))).toList())
+                .value("the level", () -> Component.translatable("tooltip.irons_spellbooks.level", TooltipsUtils.getLevelComponenet(e.data, player)))
+                .value("the mana cost", () -> {
+                    Component cost = TooltipsUtils.getManaCostComponent(spell.getCastType(), spell.getManaCost(level));
+                    // the server can make the spells of weapons free, the tooltip knows that
+                    return tooltip.stream().anyMatch(line -> line.getString().equals(cost.getString())) ? cost : null;
+                })
+                .value("the cooldown", () -> {
+                    int cooldown = MagicManager.getEffectiveSpellCooldown(spell, player, e.source);
+                    return cooldown > 0 ? Component.translatable("tooltip.irons_spellbooks.cooldown_length_seconds", Utils.timeFromTicks(cooldown, 2)) : null;
+                })
+                .value("the cast time", () -> TooltipsUtils.getCastTimeComponent(spell.getCastType(), Utils.timeFromTicks(spell.getEffectiveCastTime(level, player), 2)))
+                .text("the tooltip", () -> tooltip)
+                .text("the description", () -> spell.obfuscateStats(player) ? List.of()
+                        : List.of(Component.translatable(spell.getComponentId() + ".guide").withStyle(ChatFormatting.GRAY)))
+                .build();
+    }
+
+    @Override
     public HeldSpell press(ResourceLocation spell, KeyMapping key) {
         return casts.press(spell);
     }
@@ -139,7 +216,8 @@ final class IronsSpells implements SkillSource {
                 continue;
             }
             try {
-                next.add(new Entry(spell.getSpellId(), Objects.requireNonNull(spell.getSpellResource()), spell.getSpellIconResource(), origin(option.slot), i));
+                next.add(new Entry(spell.getSpellId(), Objects.requireNonNull(spell.getSpellResource()), spell.getSpellIconResource(), origin(option.slot), i,
+                        option.spellData, option.getCastSource()));
             } catch (RuntimeException | LinkageError e) {
                 skip(spell, e);
             }

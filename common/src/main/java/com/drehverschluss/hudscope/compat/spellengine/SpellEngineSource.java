@@ -1,9 +1,12 @@
 package com.drehverschluss.hudscope.compat.spellengine;
 
+import com.drehverschluss.hudscope.Constants;
 import com.drehverschluss.hudscope.compat.ModLink;
 import com.drehverschluss.hudscope.compat.SkillSource;
+import com.drehverschluss.hudscope.compat.SpellInfo;
 import com.drehverschluss.hudscope.input.HeldSpell;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 
@@ -14,6 +17,9 @@ import net.minecraft.world.entity.player.Player;
  */
 public final class SpellEngineSource implements SkillSource {
     public static final String MOD_ID = "spell_engine";
+
+    /** The mod itself only has books and scrolls, which look like the sign of Iron's Spells: a staff. */
+    private static final ResourceLocation SYMBOL = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/skill_book/spell_engine.png");
 
     private final ModLink link = new ModLink("Spell Engine", "the skill row stays empty, Spell Engine shows its own spell hotbar");
     private SkillSource skills;
@@ -30,6 +36,26 @@ public final class SpellEngineSource implements SkillSource {
     @Override
     public String mod() {
         return MOD_ID;
+    }
+
+    @Override
+    public String title() {
+        return "Spell Engine";
+    }
+
+    @Override
+    public ResourceLocation symbol() {
+        return SYMBOL;
+    }
+
+    @Override
+    public Component name(ResourceLocation spell) {
+        return link.works() ? SpellInfo.ask(spell, "the name", () -> skills.name(spell), SkillSource.super.name(spell)) : SkillSource.super.name(spell);
+    }
+
+    @Override
+    public SpellInfo info(ResourceLocation spell) {
+        return link.works() ? SpellInfo.ask(spell, "the values", () -> skills.info(spell), SpellInfo.NONE) : SpellInfo.NONE;
     }
 
     @Override

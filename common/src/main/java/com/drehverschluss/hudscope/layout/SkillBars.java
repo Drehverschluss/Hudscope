@@ -2,8 +2,11 @@ package com.drehverschluss.hudscope.layout;
 
 import com.drehverschluss.hudscope.config.HudscopeConfig;
 import com.drehverschluss.hudscope.hud.Layout;
+import com.drehverschluss.hudscope.state.HudState;
+import com.drehverschluss.hudscope.state.StateCollector;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.network.chat.Component;
 
 /**
  * Where the skill bars 2 and 3 stand at their default place: one above the other on the belt, right above its skill row. A bar takes a row
@@ -25,6 +28,11 @@ public final class SkillBars {
         return HudscopeConfig.skillBook();
     }
 
+    /** Name of the state of a bar: automatic, on or off. */
+    public static Component visibility(Placement p) {
+        return Component.translatable("hudscope.bar." + (p.auto() ? "auto" : p.hidden() ? "off" : "on"));
+    }
+
     /** The number of the bar: 2 or 3. */
     public static int number(HudPart bar) {
         return bar == HudPart.SKILL_BAR_2 ? 2 : 3;
@@ -36,7 +44,13 @@ public final class SkillBars {
         return p.attached() && p.x() == 0 && p.y() == 0 && !p.vertical();
     }
 
-    /** The game draws the bar: the player shows it, and the belt has a skill row. */
+    /** Something is in the bar that is at this place now, a spell or a function of the controls screen. */
+    static boolean filled(HudPart bar) {
+        HudState state = StateCollector.latest();
+        return state != null && !state.skills().bar(number(bar)).isEmpty();
+    }
+
+    /** The game draws the bar: it is switched on, or automatic with something in it, and the belt has a skill row. */
     public static boolean shown(HudPart bar, boolean skillRow) {
         return skillRow && HudLayout.shown(bar);
     }

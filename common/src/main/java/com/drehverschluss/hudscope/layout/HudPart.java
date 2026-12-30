@@ -11,7 +11,7 @@ import com.drehverschluss.hudscope.hud.Layout;
  *     <li>the orbs, the shield and the combat roll charges: at the lower edge of the belt (they stay at the bottom when the belt is flat;
  *     the charges then stand above it, {@link HudLayout});</li>
  *     <li>the medallion and the cast bar: at the upper edge of the belt (they move down with the flat belt);</li>
- *     <li>the skill bars 2 and 3 (hidden unless the player shows them): in the middle of the upper edge of the belt, right above its skill
+ *     <li>the skill bars 2 and 3 (shown while something is in them, unless the player wants it otherwise): in the middle of the upper edge of the belt, right above its skill
  *     row; where they stand there, and what makes room above them, is in {@link SkillBars};</li>
  *     <li>the artifacts (left) and the class resources (right): at the lower corners of the cast bar, the temperature readout left of
  *     the artifacts;</li>
@@ -79,9 +79,9 @@ public enum HudPart {
         return this == SKILL_BAR_2 || this == SKILL_BAR_3;
     }
 
-    /** The placement of the default layout: at its place and shown; the skill bars 2 and 3 are hidden. */
+    /** The placement of the default layout: at its place and shown; the skill bars 2 and 3 only while something is in them. */
     public Placement standard() {
-        return skillBar() ? Placement.DEFAULT.hidden(true) : Placement.DEFAULT;
+        return skillBar() ? Placement.DEFAULT.automatic() : Placement.DEFAULT;
     }
 
     /** From the dock point to the left edge of the default place. */

@@ -4,6 +4,7 @@ import com.drehverschluss.hudscope.input.HeldSpell;
 import com.drehverschluss.hudscope.state.HudState;
 import java.util.List;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 
@@ -13,6 +14,32 @@ import net.minecraft.world.entity.player.Player;
 public interface SkillSource {
     /** Id of the spell mod. */
     String mod();
+
+    /** Name of the mod for the skill book. */
+    String title();
+
+    /** Id of an item, or a texture (16 x 16, full path): the sign on the bookmark of the mod in the skill book. Without it the icon of the first spell. */
+    ResourceLocation symbol();
+
+    /** Name of a spell the player has right now; must not throw. */
+    default Component name(ResourceLocation spell) {
+        return Component.literal(spell.toString());
+    }
+
+    /** What the mod says about a spell the player has right now, with his equipment; must not throw. Only for the skill book, not for every tick. */
+    default SpellInfo info(ResourceLocation spell) {
+        return SpellInfo.NONE;
+    }
+
+    /** A continuous spell that either runs while the key is held or from one press to the next ({@code pressOnce} in the skills config); must not throw. */
+    default boolean canPressOnce(ResourceLocation spell) {
+        return false;
+    }
+
+    /** Another number whenever the mod reads its spells again, for example because of other equipment. */
+    default int revision() {
+        return 0;
+    }
 
     /** Values for this tick; must not throw. */
     Spells read(Player player);

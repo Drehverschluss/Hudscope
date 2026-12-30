@@ -162,8 +162,8 @@ public final class ConfigScreen extends Screen {
         rebuildWidgets();
     }
 
-    /** The layout editor opened from here saved a layout: "Cancel" keeps it (it puts back only what was changed here). */
-    void keepLayout() {
+    /** The layout editor or the skill book opened from here saved a layout: "Cancel" keeps it (it puts back only what was changed here). */
+    public void keepLayout() {
         ConfigValues now = HudscopeConfig.values();
         for (ConfigKey<?> key : HudscopeConfig.layoutKeys()) {
             before = copy(before, now, key);

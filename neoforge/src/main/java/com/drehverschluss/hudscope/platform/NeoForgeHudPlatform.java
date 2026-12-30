@@ -3,7 +3,9 @@ package com.drehverschluss.hudscope.platform;
 import com.drehverschluss.hudscope.Constants;
 import com.drehverschluss.hudscope.client.LayerControl;
 import com.drehverschluss.hudscope.client.RunelessEvents;
+import com.drehverschluss.hudscope.input.KeyOverlaps;
 import com.drehverschluss.hudscope.platform.services.IHudPlatform;
+import com.drehverschluss.hudscope.skill.SpellBinding;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import java.util.Set;
@@ -15,6 +17,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.RegisterShadersEvent;
+import net.neoforged.neoforge.client.settings.IKeyConflictContext;
+import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import net.neoforged.neoforge.client.settings.KeyModifier;
 import net.neoforged.neoforge.client.extensions.common.IClientMobEffectExtensions;
 import net.neoforged.neoforge.common.NeoForge;
@@ -85,6 +89,30 @@ public class NeoForgeHudPlatform implements IHudPlatform {
     @Override
     public void bind(KeyMapping mapping, InputConstants.Key key, String modifier) {
         mapping.setKeyModifierAndCode(modifier.isEmpty() ? KeyModifier.NONE : KeyModifier.valueOf(modifier), key);
+    }
+
+    @Override
+    public SpellBinding bound(KeyMapping mapping) {
+        KeyModifier modifier = mapping.getKeyModifier();
+        return mapping.isUnbound() ? null : new SpellBinding(mapping.saveString(), modifier == KeyModifier.NONE ? "" : modifier.name());
+    }
+
+    /**
+     * Not {@code KeyMapping.same}: that also counts "1" and "Shift+1", but NeoForge only presses the one with the modifier then, and it counts
+     * keys that only work in a screen.
+     */
+    @Override
+    public KeyOverlaps.Kind overlap(KeyMapping mine, KeyMapping other) {
+        IKeyConflictContext context = other.getKeyConflictContext();
+        if (mine.isUnbound() || other.isUnbound() || !KeyConflictContext.IN_GAME.conflicts(context) && !context.conflicts(KeyConflictContext.IN_GAME)) {
+            return KeyOverlaps.Kind.NONE;
+        }
+        if (mine.getKey().equals(other.getKey())) {
+            return mine.getKeyModifier() == other.getKeyModifier() ? KeyOverlaps.Kind.SAME : KeyOverlaps.Kind.NONE;
+        }
+        boolean held = other.getKeyModifier() == KeyModifier.NONE && mine.getKeyModifier().matches(other.getKey())
+                || mine.getKeyModifier() == KeyModifier.NONE && other.getKeyModifier().matches(mine.getKey());
+        return held ? KeyOverlaps.Kind.MODIFIER : KeyOverlaps.Kind.NONE;
     }
 
     @Override

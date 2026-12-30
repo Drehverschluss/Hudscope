@@ -1,28 +1,33 @@
 package com.drehverschluss.hudscope.compat.spellengine;
 
 import com.drehverschluss.hudscope.compat.SkillSource;
+import com.drehverschluss.hudscope.compat.SpellInfo;
 import com.drehverschluss.hudscope.hud.KeyLabels;
 import com.drehverschluss.hudscope.input.HeldSpell;
 import com.drehverschluss.hudscope.state.HudState;
 import com.drehverschluss.hudscope.state.HudState.Skills.Origin;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.spell_engine.api.item.set.EquipmentSet;
 import net.spell_engine.api.spell.Spell;
 import net.spell_engine.client.SpellEngineClient;
 import net.spell_engine.client.gui.HudMessages;
+import net.spell_engine.client.gui.SpellTooltip;
 import net.spell_engine.client.input.Keybindings;
 import net.spell_engine.client.input.SpellHotbar;
 import net.spell_engine.client.util.SpellRender;
@@ -31,6 +36,7 @@ import net.spell_engine.internals.casting.SpellCast;
 import net.spell_engine.internals.casting.SpellCaster;
 import net.spell_engine.internals.container.SpellContainerSource;
 import net.spell_engine.internals.cost.SpellCooldownManager;
+import net.spell_engine.internals.impact.SpellEstimation;
 
 /**
  * Reads the spell hotbar, the cast, the messages and the target of Spell Engine (tested with 1.10.9) from the local player.
@@ -43,12 +49,22 @@ final class SpellEngineSkills implements SkillSource {
     private record Entry(Holder<Spell> spell, ResourceLocation id, ResourceLocation icon, String key, Origin origin) {}
 
     private List<Entry> entries = List.of();
-    private List<SpellHotbar.Slot> seenSlots;
-    private ClientPacketListener connection;
+    /** Filled at the end of every tick, see {@link #updateEntries}. */
+    private final SpellHotbar hotbar = new SpellHotbar();
 
     @Override
     public String mod() {
         return SpellEngineSource.MOD_ID;
+    }
+
+    @Override
+    public String title() {
+        return mod();
+    }
+
+    @Override
+    public ResourceLocation symbol() {
+        return null;
     }
 
     @Override
@@ -67,6 +83,39 @@ final class SpellEngineSkills implements SkillSource {
                     0, false, false, bypassed));
         }
         return new Spells(true, slots, cast(player), message(), target(player));
+    }
+
+    @Override
+    public Component name(ResourceLocation spell) {
+        return Component.translatable(SpellTooltip.spellTranslationKey(spell));
+    }
+
+    /**
+     * The lines of Spell Engine's own tooltip with details. Its description has the damage in the middle of the text, so the damage and the
+     * healing come from the estimation the tooltip uses as well.
+     */
+    @Override
+    public SpellInfo info(ResourceLocation id) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        Entry e = entries.stream().filter(entry -> entry.id.equals(id)).findFirst().orElse(null);
+        if (e == null || player == null) {
+            return SpellInfo.NONE;
+        }
+        Spell spell = e.spell.value();
+        ItemStack held = player.getMainHandItem();
+        TextColor description = TextColor.fromLegacyFormat(ChatFormatting.getByName((spell.tooltip != null ? spell.tooltip : Spell.Tooltip.DEFAULT).description.color));
+        return new SpellInfo.Builder(id)
+                .values("the damage", () -> estimated("hudscope.book.damage", SpellEstimation.estimate(spell, player, held).damage()))
+                .values("the healing", () -> estimated("hudscope.book.healing", SpellEstimation.estimate(spell, player, held).heal()))
+                .values("the details", () -> SpellTooltip.spellDescriptionWithDetails(id, player, held, 0).stream()
+                        .filter(line -> description == null || !description.equals(line.getStyle().getColor())).toList())
+                .text("the tooltip", () -> SpellTooltip.spellEntry(id, player, held, true, 0))
+                .build();
+    }
+
+    private static List<Component> estimated(String key, List<SpellEstimation.EstimatedValue> values) {
+        return values.stream().filter(value -> value.max() > 0)
+                .<Component>map(value -> Component.translatable(key, SpellTooltip.formattedRange(value.min(), value.max()))).distinct().toList();
     }
 
     @Override
@@ -110,21 +159,14 @@ final class SpellEngineSkills implements SkillSource {
     }
 
     /**
-     * Spell Engine makes a new slot list every tick, but not while a screen is open. The old list is not read again then:
-     * otherwise its spells would lose their origin as soon as the weapon or book is moved in the inventory. The list also
-     * survives leaving a world, so after joining another one it counts only when it is new.
+     * Spell Engine fills its own hotbar at the start of a tick and looks at the weapon, book and jewelry of the player after that. Read at the
+     * end of the tick, its list still has the spells of the weapon that was put away, but their source is gone and their keys belong to the new
+     * item. So a hotbar of our own is filled here in the same way: it has the spells and their sources from the same moment, also while a
+     * screen is open. The one of Spell Engine is not touched, because the game reacts to its changes.
      */
     private void updateEntries(Minecraft mc, LocalPlayer player) {
-        List<SpellHotbar.Slot> slots = SpellHotbar.INSTANCE.slots;
-        if (player.connection != connection) {
-            connection = player.connection;
-            seenSlots = slots;
-            entries = List.of();
-        }
-        if (slots == seenSlots) {
-            return;
-        }
-        seenSlots = slots;
+        hotbar.update(player, mc.options);
+        List<SpellHotbar.Slot> slots = hotbar.slots;
         List<Entry> next = new ArrayList<>(slots.size());
         for (SpellHotbar.Slot slot : slots) {
             Holder<Spell> spell = slot.spell();

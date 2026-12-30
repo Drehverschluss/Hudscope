@@ -39,7 +39,7 @@ public final class SkillAssignment {
         return assign(spells, places, spell -> false);
     }
 
-    /** @param fixed what gets no slot if its own one is taken */
+    /** @param fixed what gets no slot if it has none of its own, or if that one is taken */
     public static <K> int[] assign(List<K> spells, Map<K, Place> places, Predicate<K> fixed) {
         int[] slots = new int[BARS * SLOTS];
         Arrays.fill(slots, FREE);
@@ -48,6 +48,9 @@ public final class SkillAssignment {
         List<Integer> others = new ArrayList<>();
         for (int i = 0; i < spells.size(); i++) {
             Place place = places.get(spells.get(i));
+            if (place == null && fixed.test(spells.get(i))) {
+                continue;
+            }
             if (place == null || !place.hidden() && placed.putIfAbsent(spells.get(i), i) != null) {
                 others.add(i);
             }

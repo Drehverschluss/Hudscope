@@ -11,6 +11,7 @@ import com.drehverschluss.hudscope.skill.SpellKey;
 import com.drehverschluss.hudscope.state.HudState.Skills.Origin;
 import com.drehverschluss.hudscope.state.HudState.Skills.Slot;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -18,11 +19,12 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Everything in the controls screen of the game (without the keys of Hudscope) as something a slot can do: opening a backpack, switching a
+ * Everything in the controls screen of the game (without the keys of Hudscope for the slots and the next bar) as something a slot can do: opening a backpack, switching a
  * jetpack on ... Only what the player put into a slot is there ({@link SkillsConfig}), it never fills a slot by itself.
  * <p>
  * A slot presses the key mapping itself and counts the press, so it works without a key as well. What does not notice: mods that look at the
@@ -51,7 +53,7 @@ public final class ControlSource {
         }
         List<Slot> slots = new ArrayList<>(entries.size());
         for (Entry e : entries) {
-            slots.add(new Slot(e.id.mod(), e.id.spell(), null, KeyLabels.of(e.mapping), Origin.UNKNOWN, 0f, 0, 0, false, false, false, e.item, e.sign));
+            slots.add(slot(e));
         }
         return slots;
     }
@@ -59,26 +61,48 @@ public final class ControlSource {
     private static List<Entry> entries(Map<SpellKey, Place> places) {
         List<Entry> next = new ArrayList<>();
         places.forEach((id, place) -> {
-            KeyMapping mapping = id.isControl() ? mapping(id.controlName()) : null;
+            KeyMapping mapping = mapping(id);
             if (mapping != null) {
-                ItemStack item = item(place.item());
-                next.add(new Entry(id, mapping, item, item.isEmpty() ? sign(I18n.get(mapping.getName())) : ""));
+                next.add(entry(id, mapping, place.item()));
             }
         });
         return List.copyOf(next);
     }
 
-    /** By its name; null: there is none, or it is one of Hudscope, which would press itself. */
+    /** By its name; null: there is none, or it is a key for a slot, which would press itself. */
     private static KeyMapping mapping(String name) {
-        if (name.startsWith(SkillKeys.PREFIX)) {
-            return null;
-        }
         for (KeyMapping mapping : Minecraft.getInstance().options.keyMappings) {
             if (mapping.getName().equals(name)) {
-                return mapping;
+                return SkillKeys.isOwn(mapping) ? null : mapping;
             }
         }
         return null;
+    }
+
+    /** The mapping of a function; null: there is none (any more). */
+    public static KeyMapping mapping(SpellKey id) {
+        return id.isControl() ? mapping(id.controlName()) : null;
+    }
+
+    /** All functions that can have a slot, in the order of the controls screen: by category, then by name. */
+    public static List<KeyMapping> all() {
+        return Arrays.stream(Minecraft.getInstance().options.keyMappings).filter(mapping -> !SkillKeys.isOwn(mapping)).sorted().toList();
+    }
+
+    /** A function as it looks in a slot, also if it has none. */
+    public static Slot slot(KeyMapping mapping) {
+        SpellKey id = SpellKey.control(mapping.getName());
+        Place place = SkillsConfig.places().get(id);
+        return slot(entry(id, mapping, place != null ? place.item() : ""));
+    }
+
+    private static Slot slot(Entry e) {
+        return new Slot(e.id.mod(), e.id.spell(), null, KeyLabels.of(e.mapping), Origin.UNKNOWN, 0f, 0, 0, false, false, false, e.item, e.sign);
+    }
+
+    private static Entry entry(SpellKey id, KeyMapping mapping, String item) {
+        ItemStack stack = item(item);
+        return new Entry(id, mapping, stack, stack.isEmpty() ? sign(I18n.get(mapping.getName())) : "");
     }
 
     private static ItemStack item(String id) {
@@ -106,6 +130,12 @@ public final class ControlSource {
         }
         String sign = initials.length() > 1 ? initials.toString() : letters.toString();
         return sign.isEmpty() ? "?" : sign.substring(0, Math.min(KeyLabels.MAX, sign.length()));
+    }
+
+    /** Name of a function; null: there is none (any more). */
+    public static Component name(SpellKey id) {
+        KeyMapping mapping = mapping(id);
+        return mapping != null ? Component.translatable(mapping.getName()) : null;
     }
 
     /** Null: there is no such function (any more). */

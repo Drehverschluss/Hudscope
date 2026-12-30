@@ -7,7 +7,6 @@ import com.drehverschluss.hudscope.skill.SpellBinding;
 import com.drehverschluss.hudscope.skill.SpellKey;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /** Where the player put his spells, and the keys he gave them ({@code config/hudscope/skills.json}). Read together with {@link HudscopeConfig}. */
 public final class SkillsConfig {
@@ -38,41 +37,71 @@ public final class SkillsConfig {
             List.of(PLACES, KEYS, PRESS_ONCE));
 
     private static final JsonConfigFile FILE = new JsonConfigFile(SPEC);
-    private static volatile Map<SpellKey, Place> places = PLACES.defaultValue();
-    private static volatile Map<SpellKey, SpellBinding> keys = KEYS.defaultValue();
-    private static volatile Set<SpellKey> pressOnce = PRESS_ONCE.defaultValue();
+    private static volatile ConfigValues values = ConfigValues.defaults(SPEC);
+    /** What is written in the file. */
+    private static ConfigValues inFile = values;
 
     private SkillsConfig() {}
 
     /** The places in the order in which they were given; a new map after every change. */
     public static Map<SpellKey, Place> places() {
-        return places;
+        return values.get(PLACES);
     }
 
     /** The keys of single spells; a new map after every change. */
     public static Map<SpellKey, SpellBinding> keys() {
-        return keys;
+        return values.get(KEYS);
     }
 
     /** A continuous spell runs from one press to the next instead of while the key is held. */
     public static boolean pressOnce(SpellKey spell) {
-        return pressOnce.contains(spell);
+        return values.get(PRESS_ONCE).contains(spell);
+    }
+
+    /** Everything in the file as it is in effect now. */
+    public static ConfigValues values() {
+        return values;
+    }
+
+    /** Puts these values in effect at once, without writing them ({@link #save}). */
+    public static synchronized void preview(ConfigValues next) {
+        values = next;
+    }
+
+    /** Writes what is in effect, if anything changed. @return false: not possible (logged) */
+    public static synchronized boolean save() {
+        if (sameOrder(values.get(PLACES), inFile.get(PLACES)) && values.changesFrom(inFile).isEmpty()) {
+            return true;
+        }
+        if (!FILE.save(values)) {
+            return false;
+        }
+        inFile = values;
+        Constants.LOG.info("Hudscope config {}: saved, {}", SPEC.displayPath(), PLACES.show(values.get(PLACES)));
+        return true;
     }
 
     static synchronized JsonConfigFile.Result load() {
         JsonConfigFile.Result result = FILE.load();
-        Map<SpellKey, Place> loaded = result.values().get(PLACES);
-        // the order counts too
-        if (!List.copyOf(loaded.entrySet()).equals(List.copyOf(places.entrySet()))) {
-            places = loaded;
-            Constants.LOG.info("Hudscope config {}: {}", SPEC.displayPath(), PLACES.show(loaded));
+        ConfigValues loaded = result.values();
+        inFile = loaded;
+        // a map that did not change stays the same object
+        if (sameOrder(loaded.get(PLACES), places())) {
+            loaded = loaded.with(PLACES, places());
+        } else {
+            Constants.LOG.info("Hudscope config {}: {}", SPEC.displayPath(), PLACES.show(loaded.get(PLACES)));
         }
-        Map<SpellKey, SpellBinding> loadedKeys = result.values().get(KEYS);
-        if (!loadedKeys.equals(keys)) {
-            keys = loadedKeys;
-            Constants.LOG.info("Hudscope config {}: {}", SPEC.displayPath(), KEYS.show(loadedKeys));
+        if (loaded.get(KEYS).equals(keys())) {
+            loaded = loaded.with(KEYS, keys());
+        } else {
+            Constants.LOG.info("Hudscope config {}: {}", SPEC.displayPath(), KEYS.show(loaded.get(KEYS)));
         }
-        pressOnce = result.values().get(PRESS_ONCE);
+        values = loaded;
         return result;
+    }
+
+    /** The same places given in the same order: the order says who gets a slot that two spells have. */
+    private static boolean sameOrder(Map<SpellKey, Place> a, Map<SpellKey, Place> b) {
+        return List.copyOf(a.entrySet()).equals(List.copyOf(b.entrySet()));
     }
 }

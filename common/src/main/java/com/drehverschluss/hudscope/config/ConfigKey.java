@@ -470,7 +470,7 @@ public abstract class ConfigKey<T> {
             this.turnable = false;
         }
 
-        /** A skill bar: hidden by default, across or upright. */
+        /** A skill bar: shown while something is in it, unless {@code hidden} says always (false) or never (true); across or upright. */
         public PlacementKey(String section, com.drehverschluss.hudscope.layout.HudPart bar, String... comment) {
             super(section, bar.key(), bar.standard(), comment);
             this.hideable = true;
@@ -485,7 +485,7 @@ public abstract class ConfigKey<T> {
         @Override
         public String defaultAndRange() {
             if (turnable) {
-                return "Default {} (hidden); hidden (false: shown), vertical, anchor, x, y, scale (0.5 to 2), layer.";
+                return "Default {} (shown while something is in it); hidden (true: never shown, false: always shown), vertical, anchor, x, y, scale (0.5 to 2), layer.";
             }
             return hideable ? "Default {} (on its place); anchor, x, y, scale (0.5 to 2), layer, hidden."
                     : "Default {} (on its place); anchor, x, y, scale (0.5 to 2), layer.";
@@ -510,7 +510,7 @@ public abstract class ConfigKey<T> {
             if (value.overflow()) {
                 object.addProperty("overflow", true);
             }
-            if (value.hidden() != defaultValue().hidden()) {
+            if (!value.auto() && (turnable || value.hidden())) {
                 object.addProperty("hidden", value.hidden());
             }
             if (value.vertical()) {
@@ -554,19 +554,21 @@ public abstract class ConfigKey<T> {
                 x = 0;
                 y = 0;
             }
-            boolean hidden = defaultValue().hidden();
+            boolean hidden = false;
+            boolean auto = turnable;
             if (object.has("hidden")) {
                 JsonPrimitive p = primitive(object.get("hidden"));
                 if (p == null || !p.isBoolean()) {
-                    problems.add("hidden = " + object.get("hidden") + " is not true or false, using " + hidden);
+                    problems.add("hidden = " + object.get("hidden") + " is not true or false, " + (turnable ? "removed" : "using false"));
                 } else if (p.getAsBoolean() && !hideable) {
                     problems.add("this part cannot be hidden, hidden removed");
                 } else {
                     hidden = p.getAsBoolean();
+                    auto = false;
                 }
             }
             com.drehverschluss.hudscope.layout.Placement value = new com.drehverschluss.hudscope.layout.Placement(anchor, x, y, hidden,
-                    layer(object, problems), scale(object, problems), flag(object, "overflow", problems), turnable && flag(object, VERTICAL, problems));
+                    layer(object, problems), scale(object, problems), flag(object, "overflow", problems), turnable && flag(object, VERTICAL, problems), auto);
             return problems.isEmpty() ? Checked.ok(value) : Checked.warn(value, dotted() + ": " + String.join("; ", problems));
         }
 

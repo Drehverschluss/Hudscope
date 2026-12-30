@@ -277,9 +277,10 @@ public record HudLayout(int width, int height, boolean skillRow, Map<HudPart, Re
                 : places.get(part).equals(defaults.get(part));
     }
 
-    /** Shown by the config (not hidden); creative mode and the like are the caller's business. */
+    /** Shown by the config (not hidden, and something in an automatic skill bar); creative mode and the like are the caller's business. */
     public static boolean shown(HudPart part) {
-        return !placement(part).hidden() && exists(part);
+        Placement p = placement(part);
+        return !p.hidden() && exists(part) && (!p.auto() || SkillBars.filled(part));
     }
 
     /** The skill bars 2 and 3 can be switched off altogether ({@link SkillBars#available}); then the layout editor has none either. */
@@ -299,9 +300,9 @@ public record HudLayout(int width, int height, boolean skillRow, Map<HudPart, Re
         return editor;
     }
 
-    /** Hidden in the layout, but drawn faded because the layout editor is open. Places and sizes count it as hidden all the same. */
+    /** Not shown, but drawn faded because the layout editor is open. Places and sizes count it as hidden all the same. */
     public static boolean ghost(HudPart part) {
-        return editor && placement(part).hidden() && exists(part);
+        return editor && exists(part) && !shown(part);
     }
 
     /** Drawn in this frame: shown, or hidden and drawn faded by the layout editor ({@link #ghost}). For drawing only, not for places. */

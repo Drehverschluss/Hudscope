@@ -35,6 +35,7 @@ public class HudscopeNeoForgeClient {
         modEventBus.addListener(RegisterKeyMappingsEvent.class, event -> {
             event.register(HudscopeClient.CONFIG_KEY);
             event.register(HudscopeClient.LAYOUT_KEY);
+            event.register(HudscopeClient.BOOK_KEY);
             SkillKeys.mappings().forEach(event::register);
         });
         modContainer.registerExtensionPoint(IConfigScreenFactory.class, (container, parent) -> new ConfigScreen(parent));

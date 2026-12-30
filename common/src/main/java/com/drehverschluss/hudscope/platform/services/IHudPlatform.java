@@ -1,5 +1,7 @@
 package com.drehverschluss.hudscope.platform.services;
 
+import com.drehverschluss.hudscope.input.KeyOverlaps;
+import com.drehverschluss.hudscope.skill.SpellBinding;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.Set;
 import net.minecraft.client.KeyMapping;
@@ -44,6 +46,12 @@ public interface IHudPlatform {
 
     /** Puts a key mapping on this key. @param modifier {@code SHIFT}, {@code CONTROL}, {@code ALT}, or empty; ignored by a loader without combinations */
     void bind(KeyMapping mapping, InputConstants.Key key, String modifier);
+
+    /** The key and modifier a key mapping has now; null: none. */
+    SpellBinding bound(KeyMapping mapping);
+
+    /** How the keys of two mappings go together in the game; {@code mine} is one of Hudscope, which only works while no screen is open. */
+    KeyOverlaps.Kind overlap(KeyMapping mine, KeyMapping other);
 
     /** Registers a class with static event listeners of another mod on the game event bus, or unregisters it. */
     void setEventListener(Class<?> listeners, boolean registered);

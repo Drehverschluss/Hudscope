@@ -164,7 +164,8 @@ public final class SkillRenderer {
         }
     }
 
-    private static void keyCap(GuiGraphics g, int x, int y, String sign) {
+    /** A plain key cap, 16 x 11, with up to three letters; inside of {@code drawManaged}. */
+    public static void keyCap(GuiGraphics g, int x, int y, String sign) {
         g.fill(x + 1, y, x + 15, y + 11, BeltStyle.KEY_CAP_EDGE);
         g.fill(x + 2, y + 1, x + 14, y + 8, BeltStyle.KEY_CAP);
         g.fill(x + 2, y + 8, x + 14, y + 10, BeltStyle.KEY_CAP_SIDE);

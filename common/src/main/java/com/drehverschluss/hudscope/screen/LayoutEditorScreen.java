@@ -16,6 +16,7 @@ import com.drehverschluss.hudscope.layout.HudPart;
 import com.drehverschluss.hudscope.layout.HudSizes;
 import com.drehverschluss.hudscope.layout.Placement;
 import com.drehverschluss.hudscope.layout.SkillBars;
+import com.drehverschluss.hudscope.screen.book.SkillBookScreen;
 import com.drehverschluss.hudscope.state.EditorSamples;
 import com.drehverschluss.hudscope.state.HudState;
 import com.drehverschluss.hudscope.state.StateCollector;
@@ -196,6 +197,10 @@ public final class LayoutEditorScreen extends Screen {
         row.add(CycleButton.<Integer>builder(size -> size == 0 ? CommonComponents.OPTION_OFF : Component.translatable("hudscope.editor.grid.px", size))
                 .withValues(GRIDS).withInitialValue(grid).withTooltip(size -> Tooltip.create(Component.translatable("hudscope.editor.grid.tooltip")))
                 .create(0, 0, WIDE_WIDTH, BUTTON_HEIGHT, Component.translatable("hudscope.editor.grid"), (button, size) -> grid = size));
+        if (SkillBars.available()) {
+            row.add(Button.builder(Component.translatable("hudscope.book.title"), button -> minecraft.setScreen(new SkillBookScreen(parent)))
+                    .tooltip(Tooltip.create(Component.translatable("hudscope.editor.book.tooltip"))).width(SMALL_WIDTH).build());
+        }
         hintY = placeRows(row) + 6;
         refreshButtons();
     }
@@ -732,6 +737,11 @@ public final class LayoutEditorScreen extends Screen {
         }
     }
 
+    /** Automatic, on, off: the next one. */
+    void nextVisibility(HudPart part) {
+        change(HudscopeConfig.values().with(HudscopeConfig.placementKey(part), HudscopeConfig.placement(part).nextVisibility()), true);
+    }
+
     void toggleHidden(HudPart part) {
         if (part.hideable()) {
             Placement p = HudscopeConfig.placement(part);
@@ -813,7 +823,7 @@ public final class LayoutEditorScreen extends Screen {
 
     /**
      * Back to the default layout: attached at its home, shown and on its usual layer; an effect block also gets its default position again. A
-     * skill bar stays shown or hidden as it is: being hidden is its default.
+     * skill bar stays automatic, on or off as it is.
      */
     void resetPart(HudPart part) {
         ConfigValues next = HudscopeConfig.values().with(HudscopeConfig.placementKey(part), standard(part));
@@ -876,7 +886,7 @@ public final class LayoutEditorScreen extends Screen {
 
     /** What {@link #resetPart} gives the part. */
     private static Placement standard(HudPart part) {
-        return part.skillBar() ? part.standard().hidden(HudscopeConfig.placement(part).hidden()) : part.standard();
+        return part.skillBar() ? part.standard().visibleLike(HudscopeConfig.placement(part)) : part.standard();
     }
 
     private static boolean atDefault(HudPart part) {
@@ -1297,6 +1307,9 @@ public final class LayoutEditorScreen extends Screen {
             if (missing != null) {
                 return missing;
             }
+            if (HudscopeConfig.placement(part).auto()) {
+                return Component.translatable(HudLayout.ghost(part) ? "hudscope.editor.auto.empty" : "hudscope.editor.auto");
+            }
             if (HudLayout.ghost(part)) {
                 return Component.translatable("hudscope.editor.hidden");
             }
@@ -1348,7 +1361,7 @@ public final class LayoutEditorScreen extends Screen {
 
     /**
      * The menu of a part at the mouse (GUI pixels): its name, its size with minus and plus, then detach or attach, for a skill bar upright or
-     * across, forward, backward, reset, hide or show.
+     * across, forward, backward, reset, hide or show (a skill bar: automatic, on or off).
      */
     private final class Menu {
         private record Entry(Component text, Runnable action, boolean active) {}
@@ -1379,7 +1392,9 @@ public final class LayoutEditorScreen extends Screen {
             entries.add(new Entry(Component.translatable("hudscope.editor.menu.backward"), () -> moveLayer(part, false),
                     v != null && layerStep(v, part, false) != null));
             entries.add(new Entry(Component.translatable("hudscope.editor.menu.reset"), () -> resetPart(part), !atDefault(part)));
-            if (part.hideable()) {
+            if (part.skillBar()) {
+                entries.add(new Entry(Component.translatable("hudscope.editor.menu.bar", SkillBars.visibility(p)), () -> nextVisibility(part), true));
+            } else if (part.hideable()) {
                 entries.add(new Entry(Component.translatable(p.hidden() ? "hudscope.editor.menu.show" : "hudscope.editor.menu.hide"),
                         () -> toggleHidden(part), true));
             }
@@ -1410,7 +1425,8 @@ public final class LayoutEditorScreen extends Screen {
             }
             if (entries.get(i).action != null) {
                 entries.get(i).action.run();
-                return false;
+                // the three states of a skill bar follow each other
+                return part.skillBar() && i == entries.size() - 1;
             }
             int sign = signAt(mouseX);
             if (sign != 0) {
