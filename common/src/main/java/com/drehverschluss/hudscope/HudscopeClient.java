@@ -7,6 +7,8 @@ import com.drehverschluss.hudscope.config.JsonConfigFile;
 import com.drehverschluss.hudscope.hud.Hud;
 import com.drehverschluss.hudscope.hud.belt.XpRenderer;
 import com.drehverschluss.hudscope.input.SkillKeys;
+import com.drehverschluss.hudscope.layer.LayerSpots;
+import com.drehverschluss.hudscope.layer.LayerWatch;
 import com.drehverschluss.hudscope.screen.ConfigScreen;
 import com.drehverschluss.hudscope.screen.LayoutEditorScreen;
 import com.drehverschluss.hudscope.screen.book.SkillBookScreen;
@@ -36,12 +38,14 @@ public final class HudscopeClient {
     public static void init() {
         HudscopeConfigs.load();
         HudSources.init();
+        LayerSpots.load();
     }
 
     /** Resources reloaded (F3+T, also once during startup): read the themes and the config again. */
     public static void onResourcesReloaded(ResourceManager manager) {
         ThemeManager.reload(manager);
         XpRenderer.clearGraphics();
+        LayerSpots.reloaded();
         reload();
     }
 
@@ -59,6 +63,7 @@ public final class HudscopeClient {
     /** End of a client tick. */
     public static void tick() {
         StateCollector.tick();
+        LayerWatch.tick();
         while (CONFIG_KEY.consumeClick()) {
             openConfig();
         }

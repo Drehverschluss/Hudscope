@@ -1,6 +1,7 @@
 package com.drehverschluss.hudscope.config;
 
 import com.drehverschluss.hudscope.Constants;
+import com.drehverschluss.hudscope.layer.LayerPlacement;
 import com.drehverschluss.hudscope.layout.HudPart;
 import com.drehverschluss.hudscope.layout.Placement;
 import java.util.ArrayList;
@@ -178,6 +179,11 @@ public final class HudscopeConfig {
             "Further HUD layers of other mods that Hudscope hides while its HUD is shown, as layer ids,",
             "e.g. [\"examplemod:stamina_bar\"]. Hudscope lists the ids of all HUD layers",
             "once in the log when the first world is shown; an id that no installed mod registers is reported once.");
+    public static final ConfigKey.LayerMap LAYERS = new ConfigKey.LayerMap(LAYERS_SECTION, "layout",
+            "HUD layers of the game and other mods that were moved, sized or hidden in the layout editor, by layer id. Only changed ones are listed,",
+            "Hudscope leaves the others alone. \"anchor\", \"x\" and \"y\" as in the section layout: the corner, edge or middle of the screen and the GUI",
+            "pixels from there. \"scale\" is the size (0.5 to 2) on top of what the mod draws. \"hidden\": true hides the layer. \"from\" is where the mod",
+            "draws it, Hudscope measures that itself; without it the layer is measured when it shows up. Layers of missing mods stay in the list.");
 
     public static final ConfigSpec SPEC = new ConfigSpec("client",
             List.of("Hudscope client config.",
@@ -211,7 +217,7 @@ public final class HudscopeConfig {
                     LAYOUT_ROLL_CHARGES, LAYOUT_SKILL_BAR_2, LAYOUT_SKILL_BAR_3, LAYOUT_CAST_BAR, LAYOUT_ARTIFACTS, LAYOUT_CLASS_RESOURCES, LAYOUT_TEMPERATURE, LAYOUT_GOOD_EFFECTS, LAYOUT_BAD_EFFECTS, XP_STYLE, XP_MEDALLION, XP_DIVIDER,
                     SKILL_BOOK, KEY_MODE, ONE_SPELL, SHOW_KEYS, SHOW_COOLDOWN_NUMBERS,
                     GOOD_EFFECTS_POSITION, BAD_EFFECTS_POSITION, EFFECT_FRAME, EFFECT_TIME, MAX_EFFECT_ROWS, NEUTRAL_EFFECTS_SIDE, SHOW_HIDDEN_EFFECTS,
-                    HIDDEN_EFFECTS, TEMPERATURE_ENABLED, TEMPERATURE_ORB_EFFECTS, TEMPERATURE_BELT_EFFECTS, TEMPERATURE_INDICATOR, CHAT_LIFT, HIDDEN_LAYERS));
+                    HIDDEN_EFFECTS, TEMPERATURE_ENABLED, TEMPERATURE_ORB_EFFECTS, TEMPERATURE_BELT_EFFECTS, TEMPERATURE_INDICATOR, CHAT_LIFT, HIDDEN_LAYERS, LAYERS));
 
     /** Ordered pairs "minecraft:<dimension>" = "hudscope:<theme>" for the default of theme.dimensions. */
     private static java.util.Map<ResourceLocation, ResourceLocation> pairs(String... dimensionAndTheme) {
@@ -386,7 +392,7 @@ public final class HudscopeConfig {
         return part == HudPart.GOOD_EFFECTS ? GOOD_EFFECTS_POSITION : part == HudPart.BAD_EFFECTS ? BAD_EFFECTS_POSITION : null;
     }
 
-    /** Every key the layout editor changes: the places of the parts and the position options of the effect blocks. */
+    /** Every key of the own parts the layout editor changes: their places and the position options of the effect blocks. */
     public static List<ConfigKey<?>> layoutKeys() {
         List<ConfigKey<?>> keys = new ArrayList<>();
         for (HudPart part : HudPart.values()) {
@@ -399,6 +405,22 @@ public final class HudscopeConfig {
 
     public static List<ResourceLocation> hiddenLayers() {
         return values.get(HIDDEN_LAYERS);
+    }
+
+    /** What the player changed about a HUD layer of the game or another mod; {@link LayerPlacement#NONE}: nothing. */
+    public static LayerPlacement layer(ResourceLocation id) {
+        return values.get(LAYERS).getOrDefault(id, LayerPlacement.NONE);
+    }
+
+    /** The values with this change of a layer; {@link LayerPlacement#NONE} takes it out of the list. */
+    public static ConfigValues withLayer(ConfigValues v, ResourceLocation id, LayerPlacement placement) {
+        java.util.Map<ResourceLocation, LayerPlacement> layers = new java.util.LinkedHashMap<>(v.get(LAYERS));
+        if (placement.isNone()) {
+            layers.remove(id);
+        } else {
+            layers.put(id, placement);
+        }
+        return v.with(LAYERS, java.util.Collections.unmodifiableMap(layers));
     }
 
     /** All values in effect. */

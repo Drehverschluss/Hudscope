@@ -6,6 +6,10 @@ import com.drehverschluss.hudscope.config.HudscopeConfig;
 import com.drehverschluss.hudscope.hud.Hud;
 import com.drehverschluss.hudscope.hud.HudRenderer;
 import com.drehverschluss.hudscope.hud.TemperatureRenderer;
+import com.drehverschluss.hudscope.layer.LayerPlacement;
+import com.drehverschluss.hudscope.layer.LayerSamples;
+import com.drehverschluss.hudscope.layer.LayerSpots;
+import com.drehverschluss.hudscope.layer.LayerWatch;
 import net.minecraft.client.gui.GuiGraphics;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -31,11 +35,13 @@ import net.neoforged.neoforge.common.NeoForge;
  *     nothing, else it calls the original layer. Pre/Post events of these layers keep firing for other mods;</li>
  *     <li>{@code Gui.leftHeight/rightHeight} are set to the HUD height in {@code RenderGuiEvent.Pre}, so vanilla draws the
  *     item name and the action bar above the HUD (and mods that read the heights move along);</li>
- *     <li>layers of other mods whose content Hudscope draws itself ({@link HudSources#replacesLayer}) or that are listed in
- *     {@code hiddenLayers} are cancelled in {@code RenderGuiLayerEvent.Pre}.</li>
- *     <li>layers of other mods that keep state while they draw ({@link HudSources#drawnOffscreen}: Cold Sweat's body temperature)
- *     are cancelled and drawn by Hudscope off screen, and layers that would be under the HUD ({@link HudSources#liftedLayer}: Cold
- *     Sweat's food effects) are cancelled and drawn higher; both in their own pose push, so the pose stack stays balanced;</li>
+ *     <li>layers of other mods whose content Hudscope draws itself ({@link HudSources#replacesLayer}), that are listed in
+ *     {@code hiddenLayers} or that the player hid in the layout editor are cancelled in {@code RenderGuiLayerEvent.Pre}, before any other
+ *     listener: some mods draw there already.</li>
+ *     <li>layers the player moved or sized in the layout editor are drawn there by {@link LayerMover}, and so are layers of other mods that
+ *     keep state while they draw ({@link HudSources#drawnOffscreen}: Cold Sweat's body temperature, off screen) and layers that would be
+ *     under the HUD ({@link HudSources#liftedLayer}: Cold Sweat's food effects, higher);</li>
+ *     <li>displays of the game that have nothing to show get an example while the layout editor is open ({@link LayerSamples});</li>
  *     <li>vanilla's item name moves down again by what Cold Sweat's "Custom hotbar layout" lifts it.</li>
  * </ul>
  */
@@ -58,9 +64,11 @@ public final class LayerControl {
     public static void register(IEventBus modBus) {
         modBus.addListener(RegisterGuiLayersEvent.class, LayerControl::registerLayers);
         NeoForge.EVENT_BUS.addListener(RenderGuiEvent.Pre.class, LayerControl::onGuiPre);
-        // receiveCanceled: see every layer id, also those another mod cancels before us
-        NeoForge.EVENT_BUS.addListener(EventPriority.NORMAL, true, RenderGuiLayerEvent.Pre.class, LayerControl::onLayerPre);
-        NeoForge.EVENT_BUS.addListener(RenderGuiEvent.Post.class, LayerControl::onGuiPost);
+        // before all others, and receiveCanceled: see every layer id, also those another mod cancels before us
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, true, RenderGuiLayerEvent.Pre.class, LayerControl::onLayerPre);
+        // after all others
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, true, RenderGuiLayerEvent.Post.class, LayerControl::onLayerPost);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, true, RenderGuiEvent.Post.class, LayerControl::onGuiPost);
         HudscopeConfig.onChange(() -> hidden = Set.copyOf(HudscopeConfig.hiddenLayers()));
         HudscopeConfig.onLoad(LayerControl::checkUnknownLayers);
     }
@@ -104,6 +112,9 @@ public final class LayerControl {
 
     /** Runs after vanilla reset the heights to 39 and before any layer. */
     private static void onGuiPre(RenderGuiEvent.Pre event) {
+        LayerSamples.takeBack();
+        LayerMover.startFrame(Hud.isOn() && LayerWatch.take());
+        HudRenderer.drawDim(event.getGuiGraphics());
         if (!Hud.isActive()) {
             return;
         }
@@ -114,44 +125,51 @@ public final class LayerControl {
     }
 
     private static void onLayerPre(RenderGuiLayerEvent.Pre event) {
+        if (LayerMover.inDryRun()) {
+            return;
+        }
+        LayerMover.cancelled(event.getGuiGraphics());
+        LayerSamples.takeBack();
         ResourceLocation id = event.getName();
         if (!firstFrameDone) {
             SEEN.add(id);
         }
-        if (event.isCanceled() || !Hud.isActive()) {
+        if (event.isCanceled() || !Hud.isOn() || id.equals(HUD_LAYER)) {
             return;
         }
-        if (HudSources.replacesLayer(id) || hidden.contains(id)) {
+        boolean active = Hud.isActive();
+        LayerPlacement p = HudscopeConfig.layer(id);
+        if (p.hidden() || active && (HudSources.replacesLayer(id) || hidden.contains(id))) {
             event.setCanceled(true);
-        } else if (HudSources.drawnOffscreen(id)) {
-            event.setCanceled(true);
-            drawMoved(event, OFFSCREEN, OFFSCREEN);
-        } else if (HudSources.liftedLayer(id)) {
+            LayerSpots.hidden(id);
+            return;
+        }
+        LayerSamples.before(id);
+        LayerPlacement.Shift own = null;
+        if (active && HudSources.drawnOffscreen(id)) {
+            p = LayerPlacement.NONE;
+            own = OFFSCREEN;
+        } else if (active && !p.moved() && HudSources.liftedLayer(id)) {
             GuiGraphics g = event.getGuiGraphics();
             int up = TemperatureRenderer.foodLift(g.guiWidth(), g.guiHeight());
-            if (up > 0) {
-                event.setCanceled(true);
-                drawMoved(event, 0, -up);
-            }
+            own = up > 0 ? new LayerPlacement.Shift(0, -up, 1) : null;
         }
+        LayerMover.begin(event, p, own);
     }
 
     /** Far outside every screen. */
-    private static final float OFFSCREEN = -100_000f;
+    private static final LayerPlacement.Shift OFFSCREEN = new LayerPlacement.Shift(-100_000, -100_000, 1);
 
-    /** Draws a cancelled layer moved by (x, y) GUI pixels; Pre/Post of it do not fire again (as for any cancelled layer). */
-    private static void drawMoved(RenderGuiLayerEvent.Pre event, float x, float y) {
-        GuiGraphics g = event.getGuiGraphics();
-        g.pose().pushPose();
-        try {
-            g.pose().translate(x, y, 0f);
-            event.getLayer().render(g, event.getPartialTick());
-        } finally {
-            g.pose().popPose();
+    private static void onLayerPost(RenderGuiLayerEvent.Post event) {
+        if (!LayerMover.inDryRun()) {
+            LayerMover.end(event);
+            LayerSamples.takeBack();
         }
     }
 
     private static void onGuiPost(RenderGuiEvent.Post event) {
+        LayerMover.endFrame(event.getGuiGraphics());
+        LayerSamples.takeBack();
         if (firstFrameDone) {
             return;
         }

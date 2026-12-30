@@ -4,8 +4,17 @@
   "package": "com.drehverschluss.hudscope.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "BossHealthOverlayAccessor",
+    "BufferUploaderMixin",
     "ChatComponentMixin",
-    "KeyMappingAccessor"
+    "GuiAccessor",
+    "GuiGraphicsMixin",
+    "KeyMappingAccessor",
+    "OptionInstanceAccessor",
+    "RenderSystemAccessor",
+    "SubtitleAccessor",
+    "SubtitleOverlayAccessor",
+    "WindowAccessor"
   ],
   "injectors": {
     "defaultRequire": 0

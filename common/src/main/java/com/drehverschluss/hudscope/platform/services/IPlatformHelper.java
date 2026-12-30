@@ -13,6 +13,9 @@ public interface IPlatformHelper {
     /** The mod is installed in this version or a newer one. */
     boolean isModAtLeast(String modId, String version);
 
+    /** The name of a mod as its own information gives it; the id if it is not installed. */
+    String getModName(String modId);
+
     /** The config folder of the game ({@code config/}); Hudscope keeps its files in {@code config/hudscope/}. */
     Path getConfigDir();
 

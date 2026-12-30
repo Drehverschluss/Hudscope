@@ -3,6 +3,7 @@ package com.drehverschluss.hudscope.platform;
 import com.drehverschluss.hudscope.Constants;
 import com.drehverschluss.hudscope.client.LayerControl;
 import com.drehverschluss.hudscope.client.RunelessEvents;
+import com.drehverschluss.hudscope.hud.Hud;
 import com.drehverschluss.hudscope.input.KeyOverlaps;
 import com.drehverschluss.hudscope.platform.services.IHudPlatform;
 import com.drehverschluss.hudscope.skill.SpellBinding;
@@ -84,6 +85,11 @@ public class NeoForgeHudPlatform implements IHudPlatform {
     @Override
     public Set<ResourceLocation> hudLayers() {
         return LayerControl.knownLayers();
+    }
+
+    @Override
+    public boolean replacedLayer(ResourceLocation id) {
+        return LayerControl.REPLACED.contains(id) && Hud.isActive();
     }
 
     @Override

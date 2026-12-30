@@ -168,6 +168,7 @@ public final class ConfigScreen extends Screen {
         for (ConfigKey<?> key : HudscopeConfig.layoutKeys()) {
             before = copy(before, now, key);
         }
+        before = copy(copy(before, now, HudscopeConfig.LAYERS), now, HudscopeConfig.HIDDEN_LAYERS);
     }
 
     private static <T> ConfigValues copy(ConfigValues to, ConfigValues from, ConfigKey<T> key) {

@@ -44,6 +44,9 @@ public interface IHudPlatform {
     /** Ids of all HUD layers of the game and the mods; empty until a world was shown. */
     Set<ResourceLocation> hudLayers();
 
+    /** One of the layers of the game Hudscope draws itself while its HUD is on. */
+    boolean replacedLayer(ResourceLocation id);
+
     /** Puts a key mapping on this key. @param modifier {@code SHIFT}, {@code CONTROL}, {@code ALT}, or empty; ignored by a loader without combinations */
     void bind(KeyMapping mapping, InputConstants.Key key, String modifier);
 

@@ -13,6 +13,24 @@
 - Effects next to an orb stand above it if a larger HUD leaves no room beside it.
 - In `client.json` the size is the new entry `scale` of a part in the section `layout` (0.5 to 2). `overflow` is set if you went beyond the largest size that fits.
 
+**Displays of the game and other mods**
+
+- The layout editor can now also move, size and hide what the game and other mods show on the screen, for example titles, boss bars, the scoreboard, Traveler's Titles, Better Party or Loot Journal. No support for the single mod is needed. Hudscope leaves alone what you do not change.
+- The new button "Other Mods" in the editor opens a list by mod with a search. What you tick there gets a frame in the editor, and changed displays are always there. You can also hide them and put them back in the list.
+- They work like the parts of Hudscope: drag, snap, arrow keys, corners, mouse wheel, + and -, right-click menu, undo and cancel. The size goes from 50 to 200% on top of the size the mod itself uses.
+- With "Example Data" on, displays of the game that have nothing to show (boss bars, titles, scoreboard, messages above the hotbar, name of the held item, subtitles for sounds) show an example in the editor. The game draws it itself, so it looks as it will later, also with the frames of Enhanced Boss Bars. A real boss or title always comes first.
+- Displays of other mods that are not there right now are shown pale, as they looked when they were seen last, also after a restart. The pictures are in `config/hudscope/seen_layers` and may be deleted.
+- With the examples off, or if nobody has seen a display yet, it has a box at its place. If its mod shows it at several places, the box is around all of them and they move together. One that nobody has seen yet waits in the middle, and you can already move it.
+- A moved display keeps its distance to its new corner in every window and GUI scale. If it grows over the edge of the screen, for example a scoreboard with a long line, it is pushed back in for as long as it needs that.
+- "Reset All" asks whether the displays of other mods should go back too.
+- Displays of mods that draw outside of the HUD layers cannot be moved. For JourneyMap and Jade the list says so; both have settings for their place.
+- The list `hiddenLayers` in `client.json` now also hides the boss bars of Enhanced Boss Bars. What you change in the editor is in the new entry `layout` of the section `layers`, so modpacks can ship it. Entries of missing mods stay.
+
+**Names and buttons in the layout editor**
+
+- While a part is selected, only its name is shown and the frames of the others are pale, so you can see where you put it. The name of another part appears under the mouse. A click beside everything brings all names back.
+- The buttons and hints at the top are gone while you drag or size something with the mouse. Tab hides and shows them, so you can also reach what is below them.
+
 **Iron's Spells 'n Spellbooks**
 
 - The spells of Iron's Spells 'n Spellbooks (3.16.4 or newer) are now in the skill row of the belt, with their icon, cooldown and key. The color of the frame shows where a spell comes from: spell book, weapon, jewelry or armor, the same as for Spell Engine. The mod stays optional.

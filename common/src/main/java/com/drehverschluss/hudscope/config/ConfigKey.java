@@ -1,5 +1,7 @@
 package com.drehverschluss.hudscope.config;
 
+import com.drehverschluss.hudscope.layer.LayerPlacement;
+import com.drehverschluss.hudscope.layout.HudAnchor;
 import com.drehverschluss.hudscope.skill.Place;
 import com.drehverschluss.hudscope.skill.SkillAssignment;
 import com.drehverschluss.hudscope.skill.SpellBinding;
@@ -647,6 +649,160 @@ public abstract class ConfigKey<T> {
         @Override
         public String show(com.drehverschluss.hudscope.layout.Placement value) {
             return toJson(value).toString();
+        }
+    }
+
+    /** What the player changed about the HUD layers of the game and other mods: layer id to {@link LayerPlacement}, only the changed ones. */
+    public static final class LayerMap extends ConfigKey<Map<ResourceLocation, LayerPlacement>> {
+        private static final List<String> KNOWN = List.of("anchor", "x", "y", "from", "scale", "hidden");
+
+        public LayerMap(String section, String name, String... comment) {
+            super(section, name, Map.of(), comment);
+        }
+
+        @Override
+        public boolean sparse() {
+            return true;
+        }
+
+        @Override
+        public String defaultAndRange() {
+            return "Default {} (every layer as its mod draws it).";
+        }
+
+        @Override
+        public String show(Map<ResourceLocation, LayerPlacement> value) {
+            return toJson(value).toString();
+        }
+
+        @Override
+        public JsonElement toJson(Map<ResourceLocation, LayerPlacement> value) {
+            JsonObject layers = new JsonObject();
+            value.forEach((id, p) -> layers.add(id.toString(), layer(p)));
+            return layers;
+        }
+
+        private static JsonObject layer(LayerPlacement p) {
+            JsonObject object = new JsonObject();
+            if (p.moved()) {
+                object.addProperty("anchor", p.anchor().name());
+                number(object, "x", p.x());
+                number(object, "y", p.y());
+                if (p.origin() != null) {
+                    JsonObject from = new JsonObject();
+                    LayerPlacement.Origin o = p.origin();
+                    number(from, "x", o.shareX());
+                    number(from, "dx", o.dx());
+                    number(from, "y", o.shareY());
+                    number(from, "dy", o.dy());
+                    if (o.leftHeight() != null) {
+                        from.addProperty("leftHeight", o.leftHeight());
+                        from.addProperty("rightHeight", o.rightHeight());
+                    }
+                    object.add("from", from);
+                }
+                if (p.scale() != 1) {
+                    number(object, "scale", Math.round(p.scale() * 1e6) / 1e6);
+                }
+            }
+            if (p.hidden()) {
+                object.addProperty("hidden", true);
+            }
+            return object;
+        }
+
+        /** Whole numbers without ".0". */
+        private static void number(JsonObject object, String name, double value) {
+            if (value == Math.rint(value)) {
+                object.addProperty(name, (long) value);
+            } else {
+                object.addProperty(name, value);
+            }
+        }
+
+        @Override
+        public Checked<Map<ResourceLocation, LayerPlacement>> read(JsonElement element) {
+            if (element == null || !element.isJsonObject()) {
+                return wrongType(element, "a list of layers ({\"minecraft:title\": {\"anchor\": \"TOP_CENTER\", \"x\": 0, \"y\": 40}})");
+            }
+            Map<ResourceLocation, LayerPlacement> layers = new LinkedHashMap<>();
+            List<String> problems = new ArrayList<>();
+            element.getAsJsonObject().asMap().forEach((name, entry) -> {
+                ResourceLocation id = ResourceLocation.tryParse(name.trim());
+                if (id == null || !entry.isJsonObject()) {
+                    problems.add(name + (id == null ? " is not a layer id (namespace:path)" : " is not a place ({ ... })") + ", removed");
+                    return;
+                }
+                List<String> wrong = new ArrayList<>();
+                LayerPlacement p = layer(entry.getAsJsonObject(), wrong);
+                wrong.forEach(w -> problems.add(id + ": " + w));
+                if (!p.isNone()) {
+                    layers.put(id, p);
+                }
+            });
+            Map<ResourceLocation, LayerPlacement> value = Collections.unmodifiableMap(layers);
+            return problems.isEmpty() ? Checked.ok(value) : Checked.warn(value, dotted() + ": " + String.join("; ", problems));
+        }
+
+        private static LayerPlacement layer(JsonObject object, List<String> problems) {
+            for (String key : object.keySet()) {
+                if (!KNOWN.contains(key) && !key.equals(ConfigSpec.COMMENT)) {
+                    problems.add("unknown entry \"" + key + "\" removed (known: " + String.join(", ", KNOWN) + ")");
+                }
+            }
+            boolean hidden = PlacementKey.flag(object, "hidden", problems);
+            HudAnchor anchor = null;
+            if (object.has("anchor")) {
+                JsonPrimitive p = primitive(object.get("anchor"));
+                String text = p != null && p.isString() ? p.getAsString().trim().toUpperCase(java.util.Locale.ROOT) : "";
+                anchor = Arrays.stream(HudAnchor.values()).filter(a -> a.name().equals(text)).findFirst().orElse(null);
+                if (anchor == null) {
+                    problems.add("anchor " + object.get("anchor") + " is none of " + Arrays.toString(HudAnchor.values()) + ", the layer stays where its mod draws it");
+                }
+            }
+            if (anchor == null) {
+                if (!object.has("anchor") && (object.has("x") || object.has("y") || object.has("scale"))) {
+                    problems.add("x, y and scale need an anchor, removed");
+                }
+                return new LayerPlacement(null, 0, 0, 1, hidden, null);
+            }
+            double x = finite(object, "x", problems);
+            double y = finite(object, "y", problems);
+            LayerPlacement.Origin origin = null;
+            if (object.has("from")) {
+                if (object.get("from").isJsonObject()) {
+                    JsonObject from = object.getAsJsonObject("from");
+                    int before = problems.size();
+                    double shareX = finite(from, "x", problems);
+                    double shareY = finite(from, "y", problems);
+                    double dx = finite(from, "dx", problems);
+                    double dy = finite(from, "dy", problems);
+                    boolean heights = from.has("leftHeight") && from.has("rightHeight");
+                    int left = heights ? (int) finite(from, "leftHeight", problems) : 0;
+                    int right = heights ? (int) finite(from, "rightHeight", problems) : 0;
+                    if (problems.size() == before && shareX >= 0 && shareX <= 1 && shareY >= 0 && shareY <= 1) {
+                        origin = new LayerPlacement.Origin(shareX, dx, shareY, dy, heights ? left : null, heights ? right : null);
+                    }
+                }
+                if (origin == null) {
+                    problems.add("from is not usable, it is measured again");
+                }
+            }
+            return new LayerPlacement(anchor, x, y, PlacementKey.scale(object, problems), hidden, origin);
+        }
+
+        /** A number of pixels (at most 10000 either way); else 0 with a problem. */
+        private static double finite(JsonObject object, String key, List<String> problems) {
+            if (!object.has(key)) {
+                return 0;
+            }
+            JsonPrimitive p = primitive(object.get(key));
+            double v = p != null && p.isNumber() ? p.getAsDouble() : Double.NaN;
+            if (!Double.isFinite(v) || Math.abs(v) > 10000) {
+                problems.add(key + " = " + object.get(key) + " is not a number up to 10000, using 0");
+                return 0;
+            }
+            return v;
         }
     }
 

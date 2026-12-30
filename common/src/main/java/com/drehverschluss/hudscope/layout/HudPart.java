@@ -22,7 +22,7 @@ import com.drehverschluss.hudscope.hud.Layout;
  * <p>
  * Hotbar, offhand, skill row, XP and selection are drawn into the belt picture and only move with the belt.
  */
-public enum HudPart {
+public enum HudPart implements Movable {
     BELT("belt", null, HudAnchor.BOTTOM_CENTER, 0, 0, Layout.BELT_WIDTH, false),
     LEFT_ORB("leftOrb", BELT, HudAnchor.BOTTOM_LEFT, Layout.ORB_LEFT_X - Layout.ORB_CENTER + Layout.BELT_WIDTH / 2, -Layout.ORB_UP, Layout.ORB_UP, false),
     RIGHT_ORB("rightOrb", BELT, HudAnchor.BOTTOM_RIGHT, Layout.ORB_RIGHT_X - Layout.ORB_CENTER - Layout.BELT_WIDTH / 2, -Layout.ORB_UP, Layout.ORB_UP, false),

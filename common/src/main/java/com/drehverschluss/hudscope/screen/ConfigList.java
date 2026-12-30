@@ -57,7 +57,8 @@ final class ConfigList extends ContainerObjectSelectionList<ConfigList.Row> {
                 continue;
             }
             addEntry(new Heading(ConfigTexts.section(section)));
-            HudscopeConfig.SPEC.keysOf(section.name()).forEach(this::addSetting);
+            // the layers of other mods are in the editor too
+            HudscopeConfig.SPEC.keysOf(section.name()).stream().filter(key -> key != HudscopeConfig.LAYERS).forEach(this::addSetting);
         }
     }
 

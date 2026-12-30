@@ -53,6 +53,13 @@ public final class HudRenderer {
         dimWorld = dim;
     }
 
+    /** Before all HUD layers, so those of other mods are not darkened either. */
+    public static void drawDim(GuiGraphics g) {
+        if (dimWorld && Hud.shouldDraw()) {
+            g.fill(0, 0, g.guiWidth(), g.guiHeight(), EDITOR_DIM);
+        }
+    }
+
     /** The own GUI layer. Checks F1, spectator, a missing player and the config itself (vanilla conditions do not apply). */
     public static void render(GuiGraphics g, DeltaTracker deltaTracker) {
         if (!Hud.shouldDraw()) {
@@ -62,9 +69,6 @@ public final class HudRenderer {
         HudState s = StateCollector.frame(partialTick);
         if (s == null) {
             return;
-        }
-        if (dimWorld) {
-            g.fill(0, 0, g.guiWidth(), g.guiHeight(), EDITOR_DIM);
         }
         HudScale scale = HudScale.current();
         Layout l = Layout.of(scale, s.skills().rowVisible(), s.creativeLayout());

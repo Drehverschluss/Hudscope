@@ -4,6 +4,7 @@ import com.drehverschluss.hudscope.client.ClientCommands;
 import com.drehverschluss.hudscope.client.LayerControl;
 import com.drehverschluss.hudscope.client.PixelThemesPack;
 import com.drehverschluss.hudscope.input.SkillKeys;
+import com.drehverschluss.hudscope.layer.LayerSpots;
 import com.drehverschluss.hudscope.platform.NeoForgeHudPlatform;
 import com.drehverschluss.hudscope.screen.ConfigScreen;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
@@ -12,6 +13,7 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
@@ -32,6 +34,7 @@ public class HudscopeNeoForgeClient {
         // before all other mods, so they see what the slots press in the same tick
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, false, ClientTickEvent.Pre.class, event -> HudscopeClient.startTick());
         NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> HudscopeClient.tick());
+        NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class, event -> LayerSpots.save());
         modEventBus.addListener(RegisterKeyMappingsEvent.class, event -> {
             event.register(HudscopeClient.CONFIG_KEY);
             event.register(HudscopeClient.LAYOUT_KEY);
