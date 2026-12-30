@@ -5,19 +5,22 @@ import com.drehverschluss.hudscope.layer.LayerNames;
 import com.drehverschluss.hudscope.layer.LayerPart;
 import com.drehverschluss.hudscope.layer.LayerPlacement;
 import com.drehverschluss.hudscope.layer.LayerRules;
+import it.unimi.dsi.fastutil.booleans.BooleanConsumer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.Checkbox;
 import net.minecraft.client.gui.components.ContainerObjectSelectionList;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratableEntry;
+import net.minecraft.client.gui.narration.NarratedElementType;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -39,6 +42,13 @@ public final class LayerListScreen extends Screen {
     private static final int HEADING = 0xFFF2D25C;
     private static final int TEXT = 0xFFFFFFFF;
     private static final int GREY = 0xFFA0A0A0;
+    /** Behind the title and the hint, so they can be read in front of snow and sky. */
+    private static final int HEADER = 0x90000000;
+    private static final int HEADER_PAD = 4;
+    /** A ticked row: first darker, then golden, so it stands out in front of a bright and of a dark game. */
+    private static final int ROW_DARK = 0x50000000;
+    private static final int ROW_GOLD = 0x38F2D25C;
+    private static final int ROW_EDGE = 2;
 
     private final LayoutEditorScreen editor;
     private EditBox search;
@@ -47,6 +57,8 @@ public final class LayerListScreen extends Screen {
     /** Ticked last, it is selected in the editor. */
     private ResourceLocation ticked;
     private boolean back;
+    /** How many boxes are ticked, also those the search leaves out. */
+    private int inEditor;
 
     LayerListScreen(LayoutEditorScreen editor) {
         super(Component.translatable("hudscope.layers.title"));
@@ -107,12 +119,28 @@ public final class LayerListScreen extends Screen {
             // the field has the focus from the start, and then the game shows no hint
             g.drawString(font, search.getMessage(), search.getX() + 12, search.getY() + (BUTTON_HEIGHT - 8) / 2, 0xFF707070, false);
         }
-        g.drawCenteredString(font, title, width / 2, TOP, TEXT);
+        int inner = Math.min(MOST_WIDTH, width - 2 * GAP);
+        g.fill((width - inner) / 2 - HEADER_PAD, TOP - HEADER_PAD, (width + inner) / 2 + HEADER_PAD, search.getY() - 1, HEADER);
+        Component count = Component.translatable("hudscope.layers.count", inEditor);
+        Component dot = Component.literal(" · ");
+        int x = (width - font.width(title) - font.width(dot) - font.width(count)) / 2;
+        x = g.drawString(font, title, x, TOP, TEXT);
+        x = g.drawString(font, dot, x, TOP, GREY);
+        g.drawString(font, count, x, TOP, HEADING);
         int y = TOP + font.lineHeight + GAP;
-        for (var line : font.split(Component.translatable("hudscope.layers.hint"), Math.min(MOST_WIDTH, width - 2 * GAP))) {
+        for (var line : font.split(Component.translatable("hudscope.layers.hint"), inner)) {
             g.drawCenteredString(font, line, width / 2, y, GREY);
             y += font.lineHeight + 1;
         }
+    }
+
+    /** In the editor: ticked by the player, or changed. */
+    private static boolean shown(ResourceLocation id) {
+        return LayerRules.changed(id) || LayerEditing.chosen(id);
+    }
+
+    private void count() {
+        inEditor = (int) LayerRules.movable().stream().filter(LayerListScreen::shown).count();
     }
 
     /** What is different about it; empty: nothing. */
@@ -153,6 +181,7 @@ public final class LayerListScreen extends Screen {
 
         void fill() {
             clearEntries();
+            count();
             String text = wanted.trim().toLowerCase(Locale.ROOT);
             String mod = null;
             for (ResourceLocation id : LayerRules.movable()) {
@@ -251,7 +280,7 @@ public final class LayerListScreen extends Screen {
 
     private final class Layer extends Row {
         private final ResourceLocation id;
-        private Checkbox show;
+        private final Tick show;
         private final Button hide;
         private final Button reset;
         private boolean changed;
@@ -259,6 +288,11 @@ public final class LayerListScreen extends Screen {
         Layer(ResourceLocation id) {
             this.id = id;
             LayerPart part = new LayerPart(id);
+            show = new Tick(LayerNames.name(id), on -> {
+                LayerEditing.choose(id, on);
+                ticked = on ? id : id.equals(ticked) ? null : ticked;
+                refresh();
+            });
             hide = Button.builder(CommonComponents.EMPTY, button -> {
                 editor.toggleHidden(part);
                 refresh();
@@ -274,11 +308,10 @@ public final class LayerListScreen extends Screen {
             changed = LayerRules.changed(id);
             hide.setMessage(Component.translatable(LayerRules.hidden(id) ? "hudscope.editor.menu.show" : "hudscope.editor.menu.hide"));
             reset.active = changed;
-            show = Checkbox.builder(CommonComponents.EMPTY, font).selected(changed || LayerEditing.chosen(id)).onValueChange((box, on) -> {
-                LayerEditing.choose(id, on);
-                ticked = on ? id : id.equals(ticked) ? null : ticked;
-            }).tooltip(Tooltip.create(tooltip())).build();
+            show.on = shown(id);
             show.active = !changed;
+            show.setTooltip(Tooltip.create(tooltip()));
+            count();
         }
 
         private Component tooltip() {
@@ -288,6 +321,11 @@ public final class LayerListScreen extends Screen {
 
         @Override
         public void render(GuiGraphics g, int index, int top, int left, int w, int h, int mouseX, int mouseY, boolean hover, float partialTick) {
+            if (show.on) {
+                g.fill(left - GAP, top, left + w + GAP, top + h, ROW_DARK);
+                g.fill(left - GAP, top, left + w + GAP, top + h, ROW_GOLD);
+                g.fill(left - GAP, top, left - GAP + ROW_EDGE, top + h, show.fill());
+            }
             int y = top + (h - BUTTON_HEIGHT) / 2 + 1;
             reset.setPosition(left + w - RESET_WIDTH, y);
             hide.setPosition(reset.getX() - GAP - HIDE_WIDTH, y);
@@ -304,7 +342,7 @@ public final class LayerListScreen extends Screen {
             if (!one) {
                 text(g, state, x, line + 5, room, GREY);
             }
-            if (hover && mouseX >= x && mouseX < hide.getX() - GAP) {
+            if (hover && !show.isHovered() && onRow(mouseX)) {
                 setTooltipForNextRenderPass(minecraft.font.split(tooltip(), 200));
             }
         }
@@ -314,13 +352,17 @@ public final class LayerListScreen extends Screen {
             g.drawString(font, font.width(full) <= room ? full : font.plainSubstrByWidth(full, room - font.width("...")) + "...", x, y, color);
         }
 
-        /** The name belongs to the box. */
+        /** Left of the buttons: there a click anywhere in the row ticks the box. */
+        private boolean onRow(double mouseX) {
+            return mouseX >= show.getX() - GAP && mouseX < hide.getX() - GAP;
+        }
+
         @Override
         public boolean mouseClicked(double mouseX, double mouseY, int button) {
             if (super.mouseClicked(mouseX, mouseY, button)) {
                 return true;
             }
-            if (button == 0 && show.active && mouseX >= show.getX() && mouseX < hide.getX() - GAP) {
+            if (button == 0 && show.active && onRow(mouseX)) {
                 show.playDownSound(minecraft.getSoundManager());
                 show.onPress();
                 return true;
@@ -342,6 +384,60 @@ public final class LayerListScreen extends Screen {
         @Override
         public List<? extends NarratableEntry> narratables() {
             return List.of(show, hide, reset);
+        }
+    }
+
+    /** The box of a row: golden with a dark tick, or dark with a bright edge. One that cannot be taken out is golden too, but paler. */
+    private static final class Tick extends AbstractButton {
+        private static final int SIZE = 17;
+        private static final int FIXED = 0xFFB9A25A;
+        private static final int EMPTY = 0xF0101014;
+        private static final int EDGE = 0xFFC0C0C0;
+        private static final int DARK = 0xFF241A06;
+        /** The tick from left to right: the upper end of each column. */
+        private static final int[] COLUMNS = {7, 8, 9, 10, 9, 8, 7, 6, 5, 4};
+        private static final int TICK_LEFT = 4;
+        private static final int TICK_HEIGHT = 3;
+
+        private final BooleanConsumer change;
+        private boolean on;
+
+        Tick(Component name, BooleanConsumer change) {
+            super(0, 0, SIZE, SIZE, name);
+            this.change = change;
+        }
+
+        @Override
+        public void onPress() {
+            change.accept(!on);
+        }
+
+        private int fill() {
+            return active ? HEADING : FIXED;
+        }
+
+        @Override
+        protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+            int x = getX();
+            int y = getY();
+            if (active && isHoveredOrFocused()) {
+                g.fill(x - 1, y - 1, x + SIZE + 1, y + SIZE + 1, TEXT);
+            }
+            g.fill(x, y, x + SIZE, y + SIZE, on ? DARK : EDGE);
+            g.fill(x + 1, y + 1, x + SIZE - 1, y + SIZE - 1, on ? fill() : EMPTY);
+            if (on) {
+                for (int i = 0; i < COLUMNS.length; i++) {
+                    g.fill(x + TICK_LEFT + i, y + COLUMNS[i], x + TICK_LEFT + i + 1, y + COLUMNS[i] + TICK_HEIGHT, DARK);
+                }
+            }
+        }
+
+        @Override
+        protected void updateWidgetNarration(NarrationElementOutput output) {
+            output.add(NarratedElementType.TITLE, Component.translatable("narration.checkbox", CommonComponents.optionStatus(getMessage(), on)));
+            if (active) {
+                output.add(NarratedElementType.USAGE, Component.translatable("narration.checkbox.usage." + (isFocused() ? "focused" : "hovered")));
+            }
         }
     }
 }

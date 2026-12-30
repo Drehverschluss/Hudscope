@@ -287,6 +287,7 @@
   "hudscope.editor.reset_all.layers": "Auch die Anzeigen anderer Mods",
   "hudscope.layers.title": "Anzeigen des Spiels und anderer Mods",
   "hudscope.layers.hint": "Was du hier anhakst, bekommt im Layout-Editor einen Rahmen. Veränderte Anzeigen sind immer dabei.",
+  "hudscope.layers.count": "%s im Editor",
   "hudscope.layers.search": "Suchen",
   "hudscope.layers.moved": "verschoben",
   "hudscope.layers.always": "Verändert, deshalb immer im Editor.",
