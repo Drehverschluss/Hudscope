@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.0 (unreleased)
+## 0.6.0 – One editor for the whole screen, Skill Book and one HUD for a server (2026-12-30)
 
 **Layout editor**
 
@@ -11,6 +11,8 @@
 - If the screen gets too small for your sizes, for example in a smaller window, only what is larger than 100% shrinks until the HUD fits. Your sizes are kept and come back with the larger window.
 - Temperature and artifacts on the left and class resources on the right make room next to a larger cast bar: they move outward up to the orb and stand above the cast bar if there is not enough room. If you moved them yourself, they stay where you put them.
 - Effects next to an orb stand above it if a larger HUD leaves no room beside it.
+- Fixed: a detached part is no longer attached again when you slowly drag it away from its place on the belt.
+- Fixed: Undo takes back the whole drag, also when you drag a part slowly away from its place.
 - In `client.json` the size is the new entry `scale` of a part in the section `layout` (0.5 to 2). `overflow` is set if you went beyond the largest size that fits.
 
 **Displays of the game and other mods**

@@ -194,6 +194,8 @@ public final class LayoutEditorScreen extends Screen {
     /** The home of the dragged part, and whether it snapped there. */
     private HudLayout.Rect home;
     private boolean atHome;
+    /** The dragged part was detached at its home and is still there: it must not be attached again before it has left. */
+    private boolean leaving;
     private boolean cancelled;
     private boolean resetArmed;
     /** On the way to the list of the other displays and back: nothing is saved yet. */
@@ -609,6 +611,7 @@ public final class LayoutEditorScreen extends Screen {
             dragChanged = false;
             grabX = Mth.floor(v.hudX(mouseX)) - r.x();
             grabY = Mth.floor(v.hudY(mouseY)) - r.y();
+            leaving = part instanceof HudPart own && !HudscopeConfig.placement(own).attached() && closeTo(v.home(part), r.x(), r.y());
             return true;
         }
         if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
@@ -736,10 +739,11 @@ public final class LayoutEditorScreen extends Screen {
         atHome = false;
         guideX = -1;
         guideY = -1;
-        if (snapping && home != null && Math.abs(x - home.x()) <= SNAP && Math.abs(y - home.y()) <= SNAP) {
+        boolean near = closeTo(home, x, y);
+        leaving &= near;
+        if (snapping && near && !leaving) {
             atHome = true;
-            change(part != null ? attachedHome(v, part) : LayerEditing.atHome((LayerPart) moved), !dragChanged);
-            dragChanged = true;
+            dragChanged |= change(part != null ? attachedHome(v, part) : LayerEditing.atHome((LayerPart) moved), !dragChanged);
             return;
         }
         if (snapping) {
@@ -757,8 +761,12 @@ public final class LayoutEditorScreen extends Screen {
                 y = Math.round(y / (float) grid) * grid;
             }
         }
-        change(part != null ? moved(v, part, x, y) : LayerEditing.moved((LayerPart) moved, x / v.factor, y / v.factor), !dragChanged);
-        dragChanged = true;
+        dragChanged |= change(part != null ? moved(v, part, x, y) : LayerEditing.moved((LayerPart) moved, x / v.factor, y / v.factor), !dragChanged);
+    }
+
+    /** So close to its home that a part snaps there. */
+    private static boolean closeTo(HudLayout.Rect home, int x, int y) {
+        return home != null && Math.abs(x - home.x()) <= SNAP && Math.abs(y - home.y()) <= SNAP;
     }
 
     /**
@@ -799,9 +807,10 @@ public final class LayoutEditorScreen extends Screen {
         if (moved instanceof LayerPart layer) {
             if (v != null && v.place(layer) != null) {
                 LayerBox b = LayerEditing.box(layer);
-                change(LayerEditing.moved(layer, b.left() + dx / v.factor, b.top() + dy / v.factor), !layer.equals(nudged));
-                nudged = layer;
-                stepped = null;
+                if (change(LayerEditing.moved(layer, b.left() + dx / v.factor, b.top() + dy / v.factor), !layer.equals(nudged))) {
+                    nudged = layer;
+                    stepped = null;
+                }
             }
             return;
         }
@@ -819,9 +828,10 @@ public final class LayoutEditorScreen extends Screen {
             double pixel = p.attached() && part.parent() != null ? v.layout.parts().scale(part.parent()) : 1;
             next = moved(v, part, r.x() + (int) Math.round(dx * pixel), r.y() + (int) Math.round(dy * pixel));
         }
-        change(next, nudged != part);
-        nudged = part;
-        stepped = null;
+        if (change(next, nudged != part)) {
+            nudged = part;
+            stepped = null;
+        }
     }
 
     /**
@@ -895,11 +905,13 @@ public final class LayoutEditorScreen extends Screen {
     /**
      * Gives the part this size of its own. Up to the largest one that fits on the screen everything stays on it; beyond that the layout
      * remembers that the player wants it so. The parts it shares the screen with keep the sizes they show now.
+     *
+     * @return false: nothing changed
      */
-    void setSize(HudPart part, double wanted, boolean newStep) {
+    boolean setSize(HudPart part, double wanted, boolean newStep) {
         View v = view();
         if (v == null) {
-            return;
+            return false;
         }
         HudLayout parts = v.layout.parts();
         double size = round(Mth.clamp(wanted, Placement.MIN_SCALE, Placement.MAX_SCALE));
@@ -912,7 +924,7 @@ public final class LayoutEditorScreen extends Screen {
                 next = next.with(HudscopeConfig.placementKey(other), p.sized(shown, !fits && p.overflow()));
             }
         }
-        change(next.with(HudscopeConfig.placementKey(part), HudscopeConfig.placement(part).sized(size, !fits)), newStep);
+        return change(next.with(HudscopeConfig.placementKey(part), HudscopeConfig.placement(part).sized(size, !fits)), newStep);
     }
 
     /** One step larger or smaller: 5 %, or the sharp size or the largest one that fits if it comes before that; fine: 1 %. */
@@ -933,18 +945,16 @@ public final class LayoutEditorScreen extends Screen {
             }
         }
         if (next != now) {
-            if (sized instanceof LayerPart layer) {
-                sizeLayer(layer, next, !layer.equals(stepped));
-            } else {
-                setSize((HudPart) sized, next, stepped != sized);
+            if (sized instanceof LayerPart layer ? sizeLayer(layer, next, !layer.equals(stepped)) : setSize((HudPart) sized, next, stepped != sized)) {
+                stepped = sized;
+                nudged = null;
             }
-            stepped = sized;
-            nudged = null;
         }
     }
 
-    void sizeLayer(LayerPart layer, double size, boolean newStep) {
-        change(LayerEditing.sized(layer, round(Mth.clamp(size, Placement.MIN_SCALE, Placement.MAX_SCALE))), newStep);
+    /** @return false: nothing changed */
+    boolean sizeLayer(LayerPart layer, double size, boolean newStep) {
+        return change(LayerEditing.sized(layer, round(Mth.clamp(size, Placement.MIN_SCALE, Placement.MAX_SCALE))), newStep);
     }
 
     /** The sizes that are better than the ones between them: sharp ones and the largest one that fits. */
@@ -1020,8 +1030,7 @@ public final class LayoutEditorScreen extends Screen {
             double size = Mth.clamp((x * toX + y * toY) / (toX * toX + toY * toY), Placement.MIN_SCALE, Placement.MAX_SCALE);
             size = snapping ? snapSize(LayerEditing.sharp(), size) : Math.round(size / SIZE_FINE) * SIZE_FINE;
             if (Math.abs(size - LayerEditing.placement(part).scale()) > SAME_SIZE) {
-                sizeLayer(part, size, !changed);
-                changed = true;
+                changed |= sizeLayer(part, size, !changed);
             }
         }
     }
@@ -1064,8 +1073,7 @@ public final class LayoutEditorScreen extends Screen {
             double size = Mth.clamp((x * toX + y * toY) / (toX * toX + toY * toY) / parentScale, Placement.MIN_SCALE, Placement.MAX_SCALE);
             size = snapping ? snapSize(goodSizes(v, part), size) : Math.round(size / SIZE_FINE) * SIZE_FINE;
             if (Math.abs(size - HudscopeConfig.placement(part).scale()) > SAME_SIZE || Math.abs(size - HudSizes.shownOwn(v.layout.parts(), part)) > SAME_SIZE) {
-                setSize(part, size, !changed);
-                changed = true;
+                changed |= setSize(part, size, !changed);
             }
         }
     }
@@ -1214,12 +1222,17 @@ public final class LayoutEditorScreen extends Screen {
         refreshButtons();
     }
 
-    /** Puts the values in effect; a new step remembers the values before it for {@link #undo}. Nothing happens if nothing changes. */
-    private void change(ConfigValues wanted, boolean newStep) {
+    /**
+     * Puts the values in effect; a new step remembers the values before it for {@link #undo}. Nothing happens if nothing changes: then the
+     * step is still to come, for example while the first pixels of a drag leave a part at its home.
+     *
+     * @return false: nothing changed
+     */
+    private boolean change(ConfigValues wanted, boolean newStep) {
         ConfigValues now = HudscopeConfig.values();
         ConfigValues next = HudscopeConfig.allowed(wanted);
         if (next.changesFrom(now).isEmpty()) {
-            return;
+            return false;
         }
         if (newStep) {
             undo.addFirst(HudscopeConfig.snapshot());
@@ -1229,6 +1242,7 @@ public final class LayoutEditorScreen extends Screen {
         }
         HudscopeConfig.preview(next);
         refreshButtons();
+        return true;
     }
 
     private static <T> ConfigValues reset(ConfigValues values, ConfigKey<T> key) {

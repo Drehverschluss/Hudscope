@@ -11,7 +11,7 @@ displayURL="https://github.com/Drehverschluss/Hudscope"
 logoFile="${mod_id}.png"
 logoBlur=false
 authors="${mod_authors}"
-credits="Optional support for Spell Engine, RunelessRPG, Combat Roll, Paraglider, Icarus, AppleSkin, Artifacts and others reads their data only; no code or textures of these mods are copied or bundled. The look is inspired by Diablo and not affiliated with it. See CREDITS.md in the source repository."
+credits="Optional support for Spell Engine, Iron's Spells 'n Spellbooks, RunelessRPG, Combat Roll, Paraglider, Icarus, AppleSkin, Artifacts and others; no code or textures of these mods are copied or bundled. The look is inspired by Diablo and not affiliated with it. See CREDITS.md in the source repository."
 description='''${mod_description}'''
 # For the client. A dedicated server does not need Hudscope, but with it it can set the HUD of its players. Its network messages are optional,
 # so players and servers can always connect, whoever has Hudscope and in whatever version.

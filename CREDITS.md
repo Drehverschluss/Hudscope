@@ -6,7 +6,7 @@ Hudscope by Drehverschluss, licensed under the [MIT License](LICENSE). The licen
 
 ## Theme designs
 
-Theme designs: The Floofy Poofy designed the looks the themes are based on and allowed me to use them.
+Theme designs: [The Floofy Poofy](https://www.curseforge.com/members/thefloofypoofy/projects) designed the looks the themes are based on and allowed me to use them.
 
 The themes Nether Fortress, Archwood, Arcane Purple-Gold, Deepslate with Diamond, Deepslate with Ores, Geode and End are made from these designs, in two versions, and the permission covers both:
 
@@ -44,8 +44,9 @@ All of them are optional. Hudscope is compiled against some of them (`compileOnl
 
 | Mod | Author | License (from the jar) | What Hudscope reads |
 |---|---|---|---|
-| Spell Engine | Daedelus | GPL-3.0 | spell hotbar, keys, cooldowns, cast progress, messages |
+| Spell Engine | Daedelus | GPL-3.0 | spell hotbar, keys, cooldowns, cast progress, messages; the keys of Hudscope cast through it |
 | Spell Power | Daedelus | GPL-3.0 | color of the spell schools |
+| Iron's Spells 'n Spellbooks | Iron431, Lab3 | All Rights Reserved | spells, their icons at runtime, cooldowns, cast progress, mana; the keys of Hudscope cast through it |
 | RunelessRPG | Drehverschluss | MIT | mana, mana debt, "not enough mana" |
 | Combat Roll | Daedelus | GPL-3.0 | roll charges, key, display settings; arrow and key cap textures at runtime |
 | Paraglider | Tictim | GPL-3.0 | stamina |
