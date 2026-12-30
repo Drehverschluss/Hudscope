@@ -2,7 +2,7 @@ package com.drehverschluss.hudscope.compat.spellengine;
 
 import com.drehverschluss.hudscope.compat.ModLink;
 import com.drehverschluss.hudscope.compat.SkillSource;
-import com.drehverschluss.hudscope.state.HudState;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 
 /**
@@ -11,6 +11,8 @@ import net.minecraft.world.entity.player.Player;
  * again, so the player still sees the spells.
  */
 public final class SpellEngineSource implements SkillSource {
+    public static final String MOD_ID = "spell_engine";
+
     private final ModLink link = new ModLink("Spell Engine", "the skill row stays empty, Spell Engine shows its own spell hotbar");
     private SkillSource skills;
 
@@ -24,12 +26,22 @@ public final class SpellEngineSource implements SkillSource {
     }
 
     @Override
-    public HudState.Skills read(Player player) {
-        return link.get(() -> skills.read(player), HudState.Skills.EMPTY_ROW);
+    public String mod() {
+        return MOD_ID;
     }
 
     @Override
-    public float cooldown(HudState.Skills state, int slot, float partialTick) {
-        return link.get(() -> skills.cooldown(state, slot, partialTick), 0f);
+    public boolean alwaysRow() {
+        return true;
+    }
+
+    @Override
+    public Spells read(Player player) {
+        return link.get(() -> skills.read(player), Spells.EMPTY_ROW);
+    }
+
+    @Override
+    public float cooldown(ResourceLocation spell, float partialTick) {
+        return link.get(() -> skills.cooldown(spell, partialTick), 0f);
     }
 }

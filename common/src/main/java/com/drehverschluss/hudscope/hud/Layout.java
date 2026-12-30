@@ -27,7 +27,7 @@ import net.minecraft.util.Mth;
  *
  * @param cx       middle of the belt (without sizes)
  * @param h        bottom edge of the belt (without sizes)
- * @param skillRow the belt has the skill row (Spell Engine); false: flat belt without it
+ * @param skillRow the belt has the skill row (Spell Engine or Iron's Spells); false: flat belt without it
  * @param creative creative layout: belt only (no orbs, no XP, no armor, no level)
  * @param belt     how far the decorations of the belt of the theme reach beyond its box (none with {@code theme.decorations = false})
  * @param orb      the same for the left orb frame (the right one is its mirror image)

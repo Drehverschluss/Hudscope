@@ -13,6 +13,22 @@
 - Effects next to an orb stand above it if a larger HUD leaves no room beside it.
 - In `client.json` the size is the new entry `scale` of a part in the section `layout` (0.5 to 2). `overflow` is set if you went beyond the largest size that fits.
 
+**Iron's Spells 'n Spellbooks**
+
+- The spells of Iron's Spells 'n Spellbooks (3.16.4 or newer) are now in the skill row of the belt, with their icon, cooldown and key. The color of the frame shows where a spell comes from: spell book, weapon, jewelry or armor, the same as for Spell Engine. The mod stays optional.
+- The spell that is selected in Iron's Spells has a golden edge. Its slot shows the key that casts the selected spell; spells with a quick cast key show that one. You cast with the keys of Iron's Spells as before.
+- Spells that can be cast several times in a row show the casts that are left as a small number in the corner of the slot.
+- The cast bar also shows the casts of Iron's Spells, in the color of the school. If you cast with Iron's Spells and Spell Engine at the same time, it shows the spell you started last, and the other one again when that one ends.
+- Without RunelessRPG the right orb shows the mana of Iron's Spells. With RunelessRPG it shows the mana of RunelessRPG, and the mana bar of Iron's Spells stays, unless my RunelessRPG Mana Bridge makes both mods share one mana.
+- Hudscope hides the spell bar, mana bar and cast bar of Iron's Spells only while it shows the same itself. The bar for repeated casts, the spell wheel and everything else of Iron's Spells stay. If all nine slots are taken by Spell Engine, the spell bar of Iron's Spells stays too.
+- With Iron's Spells but without Spell Engine the belt is flat until you have your first spell. Then the skill row stays until you leave the world, so the belt does not jump when you change your weapon.
+- If a spell of an addon cannot be read, only this spell is left out, with one line in the log.
+
+**Skill slots**
+
+- Without any settings the spells of Spell Engine come first, in the same order as before, then the ones of Iron's Spells.
+- New file `config/hudscope/skills.json`: give a spell a fixed slot or hide it. Two spells may have the same slot if you never have them at the same time, for example the spells of a staff and a bow. If you have both, the one further down in the list gets the slot and the other one moves to a free slot. All other spells fill the free slots by themselves.
+
 ## 0.5.0 – Layers, animated themes and roll charges in the layout editor (2026-12-20)
 
 **Layout editor**

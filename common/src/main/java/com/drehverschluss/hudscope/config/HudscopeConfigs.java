@@ -10,6 +10,7 @@ public final class HudscopeConfigs {
     public record Loaded(ConfigSpec spec, JsonConfigFile.Result result) {}
 
     public static List<Loaded> load() {
-        return List.of(new Loaded(HudscopeConfig.SPEC, HudscopeConfig.load()), new Loaded(ClassResourcesConfig.SPEC, ClassResourcesConfig.load()));
+        return List.of(new Loaded(HudscopeConfig.SPEC, HudscopeConfig.load()), new Loaded(ClassResourcesConfig.SPEC, ClassResourcesConfig.load()),
+                new Loaded(SkillsConfig.SPEC, SkillsConfig.load()));
     }
 }

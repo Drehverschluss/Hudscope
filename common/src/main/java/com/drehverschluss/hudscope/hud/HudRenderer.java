@@ -22,7 +22,7 @@ import org.lwjgl.opengl.GL11;
 
 /**
  * Draws the HUD of layout variant A: one group per part ({@link HudPart}), in the order of their layers ({@link HudLayers}), then the messages
- * of Spell Engine ({@link CastRenderer}), which are always on top. The groups, in the default order:
+ * of the spell mod ({@link CastRenderer}), which are always on top. The groups, in the default order:
  * <ul>
  *     <li>belt with divider or XP fill, skills, selection frame, frost and soot on its ends, the items and the attack indicator in its
  *     right column ({@link BeltRenderer});</li>

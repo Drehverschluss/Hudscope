@@ -1,0 +1,50 @@
+package com.drehverschluss.hudscope.compat.irons;
+
+import com.drehverschluss.hudscope.compat.ModLink;
+import com.drehverschluss.hudscope.compat.SkillSource;
+import com.drehverschluss.hudscope.state.HudState;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.player.Player;
+
+/**
+ * Entry to the integration of Iron's Spells 'n Spellbooks (spells, casts and mana), without any class of Iron's itself. Spells and mana have
+ * a connection each: if one of them fails, the other one still works.
+ */
+public final class IronsSource implements SkillSource {
+    public static final String MOD_ID = "irons_spellbooks";
+    private static final String NAME = "Iron's Spells 'n Spellbooks";
+
+    private final ModLink spellLink = new ModLink(NAME, "its spells are not in the belt, Iron's Spells shows its own spell bar and cast bar");
+    private final ModLink manaLink = new ModLink(NAME, "its mana is not in the right orb, Iron's Spells shows its own mana bar");
+    private SkillSource spells;
+
+    /** Only call this if Iron's Spells is installed. */
+    public IronsSource() {
+        spellLink.run(() -> spells = new IronsSpells());
+    }
+
+    /** The spells and casts can be read. */
+    public boolean spellsWork() {
+        return spellLink.works();
+    }
+
+    @Override
+    public String mod() {
+        return MOD_ID;
+    }
+
+    @Override
+    public Spells read(Player player) {
+        return spellLink.get(() -> spells.read(player), Spells.NONE);
+    }
+
+    @Override
+    public float cooldown(ResourceLocation spell, float partialTick) {
+        return spellLink.get(() -> spells.cooldown(spell, partialTick), 0f);
+    }
+
+    /** Iron's own mana; with the Mana Bridge the shared one in the unit of Iron's Spells. */
+    public HudState.Mana mana(Player player) {
+        return manaLink.get(() -> IronsMana.read(player), HudState.Mana.ABSENT);
+    }
+}

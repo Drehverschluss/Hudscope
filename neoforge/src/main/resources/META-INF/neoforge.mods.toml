@@ -42,6 +42,14 @@ config="${mod_id}.mixins.json"
     ordering="NONE"
     side="CLIENT"
 
+# Optional: skill slots, cooldowns, cast bar, mana orb
+[[dependencies.${mod_id}]]
+    modId="irons_spellbooks"
+    type="optional"
+    versionRange="[${irons_spellbooks_version},)"
+    ordering="NONE"
+    side="CLIENT"
+
 # Optional: mana orb
 [[dependencies.${mod_id}]]
     modId="runelessrpg"

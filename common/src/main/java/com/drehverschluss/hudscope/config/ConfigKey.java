@@ -1,5 +1,8 @@
 package com.drehverschluss.hudscope.config;
 
+import com.drehverschluss.hudscope.skill.Place;
+import com.drehverschluss.hudscope.skill.SkillAssignment;
+import com.drehverschluss.hudscope.skill.SpellKey;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -7,6 +10,7 @@ import com.google.gson.JsonPrimitive;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -713,6 +717,98 @@ public abstract class ConfigKey<T> {
         @Override
         public String show(List<ClassResource> value) {
             return String.valueOf(value);
+        }
+    }
+
+    /**
+     * The places of spells, a list whose later entries go first ({@link com.drehverschluss.hudscope.skill.SkillAssignment}). An entry that
+     * cannot be used is removed, of two entries for one spell the later one stays (warning). Whether the spell exists is not checked here.
+     */
+    public static final class SpellPlaces extends ConfigKey<Map<SpellKey, Place>> {
+        private static final String MOD = "mod";
+        private static final String SPELL = "spell";
+        private static final String BAR = "bar";
+        private static final String SLOT = "slot";
+        private static final String HIDDEN = "hidden";
+
+        public SpellPlaces(String section, String name, String... comment) {
+            super(section, name, Map.of(), comment);
+        }
+
+        @Override
+        public String defaultAndRange() {
+            return "Default: no entries. Example: [{\"mod\": \"spell_engine\", \"spell\": \"wizards:fireball\", \"bar\": 1, \"slot\": 3}].";
+        }
+
+        @Override
+        public JsonElement toJson(Map<SpellKey, Place> value) {
+            JsonArray array = new JsonArray();
+            value.forEach((key, place) -> {
+                JsonObject object = new JsonObject();
+                object.addProperty(MOD, key.mod());
+                object.addProperty(SPELL, key.spell().toString());
+                if (place.hidden()) {
+                    object.addProperty(HIDDEN, true);
+                } else {
+                    object.addProperty(BAR, place.bar());
+                    object.addProperty(SLOT, place.slot());
+                }
+                array.add(object);
+            });
+            return array;
+        }
+
+        @Override
+        public Checked<Map<SpellKey, Place>> read(JsonElement element) {
+            if (element == null || !element.isJsonArray()) {
+                return wrongType(element, "a list of entries ([{ \"mod\": ..., \"spell\": ... }, ...])");
+            }
+            Map<SpellKey, Place> entries = new LinkedHashMap<>();
+            List<String> problems = new ArrayList<>();
+            for (JsonElement entry : element.getAsJsonArray()) {
+                JsonObject object = entry.isJsonObject() ? entry.getAsJsonObject() : new JsonObject();
+                JsonPrimitive mod = primitive(object.get(MOD));
+                JsonPrimitive id = primitive(object.get(SPELL));
+                ResourceLocation spell = id != null && id.isString() ? ResourceLocation.tryParse(id.getAsString().trim()) : null;
+                Place place = place(object);
+                if (mod == null || !mod.isString() || mod.getAsString().isBlank() || spell == null) {
+                    problems.add("removed " + entry + " (needs mod and spell)");
+                } else if (place == null) {
+                    problems.add("removed " + entry + " (needs bar 1 to " + SkillAssignment.BARS + " and slot 1 to " + SkillAssignment.SLOTS + ", or hidden: true)");
+                } else {
+                    SpellKey key = new SpellKey(mod.getAsString().trim(), spell);
+                    if (entries.remove(key) != null) {
+                        problems.add("removed the first entry for " + key);
+                    }
+                    entries.put(key, place);
+                }
+            }
+            Map<SpellKey, Place> value = Collections.unmodifiableMap(entries);
+            return problems.isEmpty() ? Checked.ok(value) : Checked.warn(value, dotted() + ": " + String.join(", ", problems));
+        }
+
+        /** Null: neither hidden nor a place that exists. */
+        private static Place place(JsonObject object) {
+            JsonPrimitive hidden = primitive(object.get(HIDDEN));
+            if (hidden != null && hidden.isBoolean() && hidden.getAsBoolean()) {
+                return Place.HIDDEN;
+            }
+            int bar = number(object.get(BAR), SkillAssignment.BARS);
+            int slot = number(object.get(SLOT), SkillAssignment.SLOTS);
+            return bar > 0 && slot > 0 ? new Place(bar, slot) : null;
+        }
+
+        /** A whole number from 1 to {@code max}, else 0. */
+        private static int number(JsonElement element, int max) {
+            JsonPrimitive p = primitive(element);
+            double v = p != null && p.isNumber() ? p.getAsDouble() : 0;
+            return v == Math.rint(v) && v >= 1 && v <= max ? (int) v : 0;
+        }
+
+        @Override
+        public String show(Map<SpellKey, Place> value) {
+            return value.isEmpty() ? "no places" : String.join(", ", value.entrySet().stream()
+                    .map(e -> e.getKey() + (e.getValue().hidden() ? " hidden" : " bar " + e.getValue().bar() + " slot " + e.getValue().slot())).toList());
         }
     }
 }

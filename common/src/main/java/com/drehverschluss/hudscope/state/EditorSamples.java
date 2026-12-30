@@ -4,7 +4,6 @@ import com.drehverschluss.hudscope.Constants;
 import com.drehverschluss.hudscope.compat.ArtifactSource;
 import com.drehverschluss.hudscope.compat.HudSources;
 import com.drehverschluss.hudscope.compat.RollSource;
-import com.drehverschluss.hudscope.compat.SkillSource;
 import com.drehverschluss.hudscope.compat.TemperatureSource;
 import com.drehverschluss.hudscope.layout.HudPart;
 import com.drehverschluss.hudscope.platform.Services;
@@ -28,7 +27,7 @@ import net.minecraft.world.item.Items;
 public final class EditorSamples {
     /** The id of the example cast; the cast bar only needs a spell id that is not in the skill row. */
     private static final ResourceLocation SPELL = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "editor_example");
-    /** Colour of the arcane school of Spell Engine. */
+    /** Purple, the colour of the arcane school of Spell Engine and close to the ender school of Iron's Spells. */
     private static final int SPELL_COLOR = 0xFF66FF;
     private static final float HALF = 0.5f;
     /** The example class resource: 3 of 5 stacks, as Arcane Charge or Rage would show them. */
@@ -62,12 +61,12 @@ public final class EditorSamples {
 
     /**
      * What a part needs that is missing, for the layout editor (it draws the part grey with this hint); null: nothing is missing. The cast
-     * bar needs Spell Engine, the roll charges Combat Roll, the artifacts the mod Artifacts, the temperature readout Cold Sweat, the class resources a mod with an effect
+     * bar needs Spell Engine or Iron's Spells, the roll charges Combat Roll, the artifacts the mod Artifacts, the temperature readout Cold Sweat, the class resources a mod with an effect
      * of {@code class_resources.json}.
      */
     public static Component missing(HudPart part) {
         return switch (part) {
-            case CAST_BAR -> HudSources.skills() == SkillSource.NONE ? needs("Spell Engine") : null;
+            case CAST_BAR -> HudSources.skills().isEmpty() ? Component.translatable("hudscope.editor.needs_spell_mod") : null;
             case ROLL_CHARGES -> HudSources.roll() == RollSource.NONE ? needs("Combat Roll") : null;
             case ARTIFACTS -> HudSources.artifacts() == ArtifactSource.NONE ? needs("Artifacts") : null;
             case TEMPERATURE -> HudSources.temperature() == TemperatureSource.NONE ? needs("Cold Sweat") : null;
@@ -87,7 +86,7 @@ public final class EditorSamples {
         }
         HudState.Skills k = s.skills();
         HudState.Skills skills = new HudState.Skills(k.rowVisible(), k.slots(), new HudState.Cast(SPELL, HALF, 0, SPELL_COLOR, false), k.message(),
-                k.target(), k.bypassed());
+                k.target());
         return new HudState(s.gameMode(), s.creativeLayout(),
                 s.health(), s.maxHealth(), s.absorption(), s.heart(), s.hardcore(),
                 s.food(), s.saturation(), s.exhaustion(), s.hungerEffect(),

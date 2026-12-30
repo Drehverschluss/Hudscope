@@ -67,6 +67,7 @@ dependencies {
     compileOnly("maven.modrinth:spell-engine:${spell_engine_version}+${minecraft_version}-neoforge") { transitive = false }
     compileOnly("maven.modrinth:spell-power:${spell_power_version}+${minecraft_version}-neoforge") { transitive = false }
     compileOnly("maven.modrinth:tiny-config:${tiny_config_version}-neoforge") { transitive = false }
+    compileOnly("maven.modrinth:irons-spells-n-spellbooks:${irons_spellbooks_version}") { transitive = false }
     compileOnly("curse.maven:runelessrpg-${runelessrpg_curseforge}") { transitive = false }
     compileOnly("maven.modrinth:paragliders:${paraglider_modrinth}") { transitive = false }
     compileOnly("maven.modrinth:icarus:${icarus_version}+NeoForge") { transitive = false }
@@ -111,6 +112,7 @@ processResources {
             'mod_authors'            : mod_authors,
             'mod_description'        : mod_description,
             'spell_engine_version'   : spell_engine_version,
+            'irons_spellbooks_version': irons_spellbooks_version,
             'runelessrpg_min_version': runelessrpg_min_version,
             'paraglider_version'     : paraglider_version,
             'icarus_version'         : icarus_version,

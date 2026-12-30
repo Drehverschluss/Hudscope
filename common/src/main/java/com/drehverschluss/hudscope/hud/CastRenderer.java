@@ -16,7 +16,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
 /**
- * What Spell Engine shows while casting: the cast bar above the belt ({@link #bar}, in HUD pixels) and its messages and the
+ * What is shown while casting: the cast bar above the belt ({@link #bar}, in HUD pixels), the messages of Spell Engine and the
  * name of the target ({@link #texts}, in GUI pixels like the item name, so they stay readable if the HUD is drawn smaller).
  */
 public final class CastRenderer {

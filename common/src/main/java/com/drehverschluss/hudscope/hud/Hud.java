@@ -2,7 +2,6 @@ package com.drehverschluss.hudscope.hud;
 
 import com.drehverschluss.hudscope.Constants;
 import com.drehverschluss.hudscope.compat.HudSources;
-import com.drehverschluss.hudscope.compat.SkillSource;
 import com.drehverschluss.hudscope.config.HudscopeConfig;
 import com.drehverschluss.hudscope.state.HudState;
 import com.drehverschluss.hudscope.state.StateCollector;
@@ -60,7 +59,7 @@ public final class Hud {
     /** The belt has the skill slots. */
     public static boolean skillRow() {
         HudState state = StateCollector.latest();
-        return state != null ? state.skills().rowVisible() : HudSources.skills() != SkillSource.NONE;
+        return state != null ? state.skills().rowVisible() : HudSources.skills().alwaysRow();
     }
 
     /**

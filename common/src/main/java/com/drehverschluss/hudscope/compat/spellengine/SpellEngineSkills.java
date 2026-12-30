@@ -2,7 +2,6 @@ package com.drehverschluss.hudscope.compat.spellengine;
 
 import com.drehverschluss.hudscope.compat.SkillSource;
 import com.drehverschluss.hudscope.hud.KeyLabels;
-import com.drehverschluss.hudscope.hud.Layout;
 import com.drehverschluss.hudscope.state.HudState;
 import com.drehverschluss.hudscope.state.HudState.Skills.Origin;
 import java.util.ArrayList;
@@ -46,19 +45,26 @@ final class SpellEngineSkills implements SkillSource {
     private ClientPacketListener connection;
 
     @Override
-    public HudState.Skills read(Player camera) {
+    public String mod() {
+        return SpellEngineSource.MOD_ID;
+    }
+
+    @Override
+    public Spells read(Player camera) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         if (player == null) {
-            return HudState.Skills.EMPTY_ROW;
+            return Spells.EMPTY_ROW;
         }
         updateEntries(mc, player);
+        boolean bypassed = bypassed(mc);
         SpellCooldownManager cooldowns = ((SpellCaster.Player) player).getCooldownManager();
         List<HudState.Skills.Slot> slots = new ArrayList<>(entries.size());
         for (Entry e : entries) {
-            slots.add(new HudState.Skills.Slot(e.id, e.icon, e.key, e.origin, cooldown(cooldowns, e.spell, 0f), cooldowns.getCooldownDuration(e.spell)));
+            slots.add(new HudState.Skills.Slot(mod(), e.id, e.icon, e.key, e.origin, cooldown(cooldowns, e.spell, 0f), cooldowns.getCooldownDuration(e.spell),
+                    0, false, false, bypassed));
         }
-        return new HudState.Skills(true, List.copyOf(slots), cast(player), message(), target(player), bypassed(mc));
+        return new Spells(true, slots, cast(player), message(), target(player));
     }
 
     /** Same condition as in {@code SpellHotbar.handleSlotsInternal}. */
@@ -67,12 +73,16 @@ final class SpellEngineSkills implements SkillSource {
     }
 
     @Override
-    public float cooldown(HudState.Skills state, int slot, float partialTick) {
+    public float cooldown(ResourceLocation spell, float partialTick) {
         LocalPlayer player = Minecraft.getInstance().player;
-        if (player == null || slot >= entries.size()) {
-            return 0f;
+        if (player != null) {
+            for (Entry e : entries) {
+                if (e.id.equals(spell)) {
+                    return cooldown(((SpellCaster.Player) player).getCooldownManager(), e.spell, partialTick);
+                }
+            }
         }
-        return cooldown(((SpellCaster.Player) player).getCooldownManager(), entries.get(slot).spell, partialTick);
+        return 0f;
     }
 
     /** Remaining share 0-1. A cooldown of 0 ticks divides by zero in Spell Engine (NaN). */
@@ -97,11 +107,8 @@ final class SpellEngineSkills implements SkillSource {
             return;
         }
         seenSlots = slots;
-        List<Entry> next = new ArrayList<>(Layout.SKILLS);
+        List<Entry> next = new ArrayList<>(slots.size());
         for (SpellHotbar.Slot slot : slots) {
-            if (next.size() == Layout.SKILLS) {
-                break;
-            }
             Holder<Spell> spell = slot.spell();
             // the entry for using the held item (bow, shield) is no skill
             if (spell == null || slot.castMode() == SpellCast.Mode.ITEM_USE) {

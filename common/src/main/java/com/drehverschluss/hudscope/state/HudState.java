@@ -187,39 +187,55 @@ public record HudState(
     }
 
     /**
-     * @param rowVisible the belt has the skill row (Spell Engine installed)
-     * @param slots      filled skill slots in Spell Engine order, at most 9
-     * @param cast       the spell being cast or channelled, null if none
+     * @param rowVisible the belt has the skill row (Spell Engine installed, or there were spells of another mod)
+     * @param slots      the slots of the belt from the left, at most 9; free ones between filled ones are {@link Slot#FREE}, the ones after
+     *                   the last filled one may be missing
+     * @param cast       the spell being cast or channelled that started last, null if none
      * @param message    Spell Engine's current message (cooldown, missing mana ...), null if none
      * @param target     name of the target of the spell being cast, empty if it is not to be shown
-     * @param bypassed   the keys go to the hotbar right now instead of the spells (sneaking or the bypass key of Spell Engine)
      */
-    public record Skills(boolean rowVisible, List<Slot> slots, Cast cast, Message message, String target, boolean bypassed) {
-        public static final Skills ABSENT = new Skills(false, List.of());
-        public static final Skills EMPTY_ROW = new Skills(true, List.of());
+    public record Skills(boolean rowVisible, List<Slot> slots, Cast cast, Message message, String target) {
+        public static final Skills ABSENT = new Skills(false, List.of(), null, null, "");
 
-        /** Slots only. */
-        public Skills(boolean rowVisible, List<Slot> slots) {
-            this(rowVisible, slots, null, null, "", false);
+        /** There is a spell in this slot. */
+        public boolean filled(int slot) {
+            return slot < slots.size() && !slots.get(slot).free();
         }
 
-        /** The spell of this slot is being cast or channelled. */
-        public boolean casting(int slot) {
-            return cast != null && cast.spell().equals(slots.get(slot).spell());
+        /** A spell of this mod is in the belt. */
+        public boolean shows(String mod) {
+            for (Slot slot : slots) {
+                if (slot.mod().equals(mod)) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         /** Where a spell comes from (frame colour): spell book, held weapon, relic, armor or set bonus. */
         public enum Origin { CLASS, WEAPON, RELIC, ARMOR, UNKNOWN }
 
         /**
+         * @param mod           id of the spell mod
          * @param spell         spell id
          * @param icon          texture of the icon (full path), null: none
          * @param key           short key name for the pixel font, empty: none
          * @param origin        where the spell comes from
          * @param cooldown      remaining share of the cooldown 0-1 at this tick
          * @param cooldownTicks remaining ticks of the cooldown
+         * @param charges       how often the spell can be cast again before its cooldown starts, 0: not shown
+         * @param selected      the spell the mod casts with its key for the selected spell (Iron's Spells)
+         * @param casting       the spell is being cast or channelled
+         * @param bypassed      its key goes to the hotbar right now instead of the spell (sneaking or the bypass key of Spell Engine)
          */
-        public record Slot(ResourceLocation spell, ResourceLocation icon, String key, Origin origin, float cooldown, int cooldownTicks) {}
+        public record Slot(String mod, ResourceLocation spell, ResourceLocation icon, String key, Origin origin, float cooldown, int cooldownTicks,
+                           int charges, boolean selected, boolean casting, boolean bypassed) {
+            public static final Slot FREE = new Slot("", null, null, "", Origin.UNKNOWN, 0f, 0, 0, false, false, false);
+
+            public boolean free() {
+                return spell == null;
+            }
+        }
     }
 
     /**

@@ -6,14 +6,19 @@ import com.drehverschluss.hudscope.compat.artifacts.ArtifactsSource;
 import com.drehverschluss.hudscope.compat.coldsweat.ColdSweatSource;
 import com.drehverschluss.hudscope.compat.combatroll.CombatRollSource;
 import com.drehverschluss.hudscope.compat.icarus.IcarusSource;
+import com.drehverschluss.hudscope.compat.irons.IronsSource;
+import com.drehverschluss.hudscope.compat.irons.ManaBridge;
 import com.drehverschluss.hudscope.compat.journeymap.JourneyMapSource;
 import com.drehverschluss.hudscope.compat.paraglider.ParagliderSource;
 import com.drehverschluss.hudscope.compat.raritycore.RarityCoreSource;
 import com.drehverschluss.hudscope.compat.runelessrpg.RunelessSource;
 import com.drehverschluss.hudscope.compat.spellengine.SpellEngineSource;
 import com.drehverschluss.hudscope.hud.Hud;
+import com.drehverschluss.hudscope.layout.HudLayout;
+import com.drehverschluss.hudscope.layout.HudPart;
 import com.drehverschluss.hudscope.platform.Services;
 import com.drehverschluss.hudscope.state.HudState;
+import com.drehverschluss.hudscope.state.StateCollector;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -30,7 +35,6 @@ import net.minecraft.resources.ResourceLocation;
  * so a missing mod never loads its classes.
  */
 public final class HudSources {
-    public static final String SPELL_ENGINE = "spell_engine";
     public static final String PARAGLIDER = "paraglider";
     public static final String ICARUS = "icarus";
     public static final String APPLESKIN = "appleskin";
@@ -42,7 +46,7 @@ public final class HudSources {
     private static volatile ManaSource mana = ManaSource.NONE;
     private static volatile StaminaSource stamina = StaminaSource.NONE;
     private static volatile RollSource roll = RollSource.NONE;
-    private static volatile SkillSource skills = SkillSource.NONE;
+    private static volatile SkillBar skills = SkillBar.NONE;
     private static volatile FoodSource food = FoodSource.NONE;
     private static volatile ArtifactSource artifacts = ArtifactSource.NONE;
     private static volatile MinimapSource minimap = MinimapSource.NONE;
@@ -59,10 +63,12 @@ public final class HudSources {
     /** Client start: picks the sources for the installed mods. */
     public static void init() {
         List<String> found = new ArrayList<>();
-        if (loaded(SPELL_ENGINE, found)) {
+        // without places set by the player their spells follow each other in this order
+        List<SkillSource> spells = new ArrayList<>();
+        if (loaded(SpellEngineSource.MOD_ID, found)) {
             SpellEngineSource source = new SpellEngineSource();
-            skills = source;
-            replace(SPELL_ENGINE, source.link()::works, "spell_hud");
+            spells.add(source);
+            replace(SpellEngineSource.MOD_ID, source.link()::works, "spell_hud");
         }
         if (loaded(RunelessSource.MOD_ID, found)) {
             RunelessSource source = new RunelessSource();
@@ -73,6 +79,10 @@ public final class HudSources {
                 replace(RunelessSource.MOD_ID, source.link()::works, "mana_bar_behind", "mana_bar_front");
             }
         }
+        if (loaded(IronsSource.MOD_ID, found)) {
+            irons(new IronsSource(), spells, loaded(ManaBridge.MOD_ID, found) ? new ManaBridge() : null);
+        }
+        skills = spells.isEmpty() ? SkillBar.NONE : new SkillBar(spells);
         if (loaded(PARAGLIDER, found)) {
             ParagliderSource source = new ParagliderSource();
             stamina = source;
@@ -122,7 +132,38 @@ public final class HudSources {
                     + "Hudscope HUD is on. Remove one of the two mods, or set hud.enabled to false in config/hudscope/client.json.");
         }
         Constants.LOG.info("Hudscope integrations: {}; right orb: {}, belt: {}", found.isEmpty() ? "none" : String.join(", ", found),
-                mana == ManaSource.NONE ? "hunger" : "mana", skills == SkillSource.NONE ? "flat" : "with skill row");
+                mana == ManaSource.NONE ? "hunger" : "mana",
+                skills.isEmpty() ? "flat" : skills.alwaysRow() ? "with skill row" : "with skill row as soon as there are spells");
+    }
+
+    /**
+     * Iron's Spells behind Spell Engine and RunelessRPG. Its bars are only hidden while Hudscope shows the same: the spell bar while a spell of
+     * it is in the belt, the mana bar while its mana (or the one it shares with RunelessRPG) is in the right orb.
+     */
+    private static void irons(IronsSource source, List<SkillSource> spells, ManaBridge bridge) {
+        spells.add(source);
+        replace(IronsSource.MOD_ID, () -> source.spellsWork() && HudLayout.shown(HudPart.BELT) && skillsNow().shows(IronsSource.MOD_ID), "spell_bar");
+        replace(IronsSource.MOD_ID, () -> source.spellsWork() && HudLayout.shown(HudPart.CAST_BAR), "cast_bar");
+
+        ManaSource before = mana;
+        boolean[] own = new boolean[1];
+        mana = player -> {
+            HudState.Mana value = before.read(player);
+            own[0] = !value.present();
+            return own[0] ? source.mana(player) : value;
+        };
+        replace(IronsSource.MOD_ID, () -> manaOrbShown() && (own[0] || bridge != null && bridge.shared()), "mana_overlay");
+    }
+
+    private static HudState.Skills skillsNow() {
+        HudState state = StateCollector.latest();
+        return state != null ? state.skills() : HudState.Skills.ABSENT;
+    }
+
+    /** The right orb is there (not in creative mode) and shows mana. */
+    private static boolean manaOrbShown() {
+        HudState state = StateCollector.latest();
+        return state != null && !state.creativeLayout() && state.mana().present() && HudLayout.shown(HudPart.RIGHT_ORB);
     }
 
     private static boolean loaded(String mod, List<String> found) {
@@ -202,7 +243,7 @@ public final class HudSources {
         return roll;
     }
 
-    public static SkillSource skills() {
+    public static SkillBar skills() {
         return skills;
     }
 
@@ -234,8 +275,8 @@ public final class HudSources {
         roll = source != null ? source : RollSource.NONE;
     }
 
-    public static void setSkills(SkillSource source) {
-        skills = source != null ? source : SkillSource.NONE;
+    public static void setSkills(SkillBar bar) {
+        skills = bar != null ? bar : SkillBar.NONE;
     }
 
     public static void setFood(FoodSource source) {

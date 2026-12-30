@@ -23,6 +23,10 @@ public final class BeltStyle {
     public static final int COOLDOWN_TEXT = 0xFFFFFFFF;
     /** Share of white in the frame of the spell being cast. */
     public static final float CASTING_LIGHT = 0.5f;
+    /** Edge of the spell that is selected in Iron's Spells. */
+    public static final int SELECTED = 0xFFFFF0B4;
+    /** How often a spell can be cast again before its cooldown starts. */
+    public static final int CHARGES_TEXT = 0xFFFFD84A;
 
     // ---- cast bar: colour of the spell school, first row lighter by this share of white
     public static final float CASTBAR_LIGHT = 0.35f;

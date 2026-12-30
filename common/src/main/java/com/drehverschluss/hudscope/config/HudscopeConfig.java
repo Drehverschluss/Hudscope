@@ -72,7 +72,7 @@ public final class HudscopeConfig {
     public static final ConfigKey.PlacementKey LAYOUT_ROLL_CHARGES = new ConfigKey.PlacementKey(LAYOUT_SECTION, HudPart.ROLL_CHARGES.key(), true,
             "The roll charges of Combat Roll with the key for rolling. Attached to the lower right corner of the belt (above the flat belt).");
     public static final ConfigKey.PlacementKey LAYOUT_CAST_BAR = new ConfigKey.PlacementKey(LAYOUT_SECTION, HudPart.CAST_BAR.key(), false,
-            "The cast bar of Spell Engine with its messages above it. Attached to the middle of the upper edge of the belt.");
+            "The cast bar of Spell Engine and Iron's Spells, with the messages of Spell Engine above it. Attached to the middle of the upper edge of the belt.");
     public static final ConfigKey.PlacementKey LAYOUT_ARTIFACTS = new ConfigKey.PlacementKey(LAYOUT_SECTION, HudPart.ARTIFACTS.key(), true,
             "The artifacts on cooldown (and the attack indicator if it has to leave the belt). Attached to the lower left corner of the cast bar.");
     public static final ConfigKey.PlacementKey LAYOUT_CLASS_RESOURCES = new ConfigKey.PlacementKey(LAYOUT_SECTION, HudPart.CLASS_RESOURCES.key(), true,
@@ -187,7 +187,7 @@ public final class HudscopeConfig {
                             "there is room. \"overflow\": true shows it in the wanted size anyway, then it may stick out. {\"scale\": 1.5}: one and a half times.",
                             "Otherwise a part is always kept on the screen. The layout editor (/hudscope layout) writes this section for you."),
                     new ConfigSpec.Section(XP_SECTION, "The experience: progress to the next level."),
-                    new ConfigSpec.Section(SKILLS_SECTION, "The skill slots in the belt (only with Spell Engine)."),
+                    new ConfigSpec.Section(SKILLS_SECTION, "The skill slots in the belt (only with Spell Engine or Iron's Spells). Which spell is where: skills.json."),
                     new ConfigSpec.Section(EFFECTS_SECTION, "The status effects: good ones left, harmful ones right."),
                     new ConfigSpec.Section(TEMPERATURE_SECTION, "Body temperature (only with Cold Sweat)."),
                     new ConfigSpec.Section(CHAT_SECTION, "The chat."),
