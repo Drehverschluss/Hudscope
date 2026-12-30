@@ -75,6 +75,14 @@ public final class LayerListScreen extends Screen {
         setInitialFocus(search);
     }
 
+    /** The server sets these displays from now on. */
+    @Override
+    public void tick() {
+        if (HudscopeConfig.fixed(HudscopeConfig.LAYERS)) {
+            onClose();
+        }
+    }
+
     @Override
     public void onClose() {
         back = true;

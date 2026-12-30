@@ -13,8 +13,8 @@ logoBlur=false
 authors="${mod_authors}"
 credits="Optional support for Spell Engine, RunelessRPG, Combat Roll, Paraglider, Icarus, AppleSkin, Artifacts and others reads their data only; no code or textures of these mods are copied or bundled. The look is inspired by Diablo and not affiliated with it. See CREDITS.md in the source repository."
 description='''${mod_description}'''
-# Client-side only: servers do not need Hudscope, and it never marks a server as incompatible
-displayTest="IGNORE_ALL_VERSION"
+# For the client. A dedicated server does not need Hudscope, but with it it can set the HUD of its players. Its network messages are optional,
+# so players and servers can always connect, whoever has Hudscope and in whatever version.
 
 # Optional (required = false): lifts the chat above the left orb
 [[mixins]]

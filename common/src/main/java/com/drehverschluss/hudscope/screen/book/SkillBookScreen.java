@@ -20,6 +20,7 @@ import com.drehverschluss.hudscope.layout.SkillBars;
 import com.drehverschluss.hudscope.platform.ClientServices;
 import com.drehverschluss.hudscope.screen.ConfigScreen;
 import com.drehverschluss.hudscope.screen.LayoutEditorScreen;
+import com.drehverschluss.hudscope.server.ServerLink;
 import com.drehverschluss.hudscope.skill.Place;
 import com.drehverschluss.hudscope.skill.SkillAssignment;
 import com.drehverschluss.hudscope.skill.SkillPlaces;
@@ -43,6 +44,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.toasts.SystemToast;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
@@ -101,7 +103,7 @@ public final class SkillBookScreen extends Screen {
 
     private final Screen parent;
     private final ConfigValues skillsBefore = SkillsConfig.values();
-    private final ConfigValues configBefore = HudscopeConfig.values();
+    private final HudscopeConfig.Snapshot configBefore = HudscopeConfig.snapshot();
     private final BookKeys keys = new BookKeys();
     private boolean cancelled;
 
@@ -136,6 +138,7 @@ public final class SkillBookScreen extends Screen {
     private BookButton onceButton;
     private BookButton signButton;
     private BookButton nextBarButton;
+    private BookButton layoutButton;
     /** Where the mouse was in the last frame, book pixels. */
     private int mouseX;
     private int mouseY;
@@ -180,7 +183,10 @@ public final class SkillBookScreen extends Screen {
             add(button);
         }
         button(0, 0, "automatic", this::automatic);
-        button(1, 0, "layout", () -> minecraft.setScreen(new LayoutEditorScreen(parent)));
+        layoutButton = new BookButton(l.buttonX(1), l.buttonY(0), l.buttonWidth(), l.buttonHeight(), () -> text("button.layout"),
+                text("button.layout.tooltip"), () -> false, () -> minecraft.setScreen(new LayoutEditorScreen(parent)));
+        add(layoutButton);
+        refreshLayoutButton();
         button(0, 1, "cancel", this::cancel);
         button(1, 1, "done", this::onClose);
         keyButtons();
@@ -231,13 +237,23 @@ public final class SkillBookScreen extends Screen {
             onClose();
             return;
         }
+        refreshLayoutButton();
         refresh();
+    }
+
+    /** Grey while the server sets everything the editor changes. */
+    private void refreshLayoutButton() {
+        boolean open = ServerLink.editorOpen();
+        if (open != layoutButton.active) {
+            layoutButton.active = open;
+            layoutButton.setTooltip(Tooltip.create(open ? text("button.layout.tooltip") : ServerLink.editorLocked()));
+        }
     }
 
     private void cancel() {
         cancelled = true;
         SkillsConfig.preview(skillsBefore);
-        HudscopeConfig.preview(configBefore);
+        HudscopeConfig.restore(configBefore);
         keys.restore();
         onClose();
     }

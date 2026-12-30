@@ -3,6 +3,7 @@ package com.drehverschluss.hudscope.screen;
 import com.drehverschluss.hudscope.config.ConfigKey;
 import com.drehverschluss.hudscope.config.ConfigValues;
 import com.drehverschluss.hudscope.config.EffectPosition;
+import com.drehverschluss.hudscope.config.HudArea;
 import com.drehverschluss.hudscope.config.HudscopeConfig;
 import com.drehverschluss.hudscope.hud.Hud;
 import com.drehverschluss.hudscope.hud.HudRenderer;
@@ -23,6 +24,7 @@ import com.drehverschluss.hudscope.layout.Movable;
 import com.drehverschluss.hudscope.layout.Placement;
 import com.drehverschluss.hudscope.layout.SkillBars;
 import com.drehverschluss.hudscope.screen.book.SkillBookScreen;
+import com.drehverschluss.hudscope.server.ServerLink;
 import com.drehverschluss.hudscope.state.EditorSamples;
 import com.drehverschluss.hudscope.state.HudState;
 import com.drehverschluss.hudscope.state.StateCollector;
@@ -84,6 +86,9 @@ import org.lwjgl.glfw.GLFW;
  *     <li>While something is selected, the names of all others are gone and their frames pale and empty; the mouse shows the name of another one,
  *     but not during a drag. A click beside everything brings the names back.</li>
  * </ul>
+ * What a server sets ({@link ServerLink}) shows its frame but cannot be changed. An operator changes it in a draft that nobody else sees; the
+ * button "For All Players" gives it to everyone. Leaving with a changed draft asks what to do with it ({@link #leave}).
+ * <p>
  * Every change is in effect at once and is written when the screen closes, however that happens (Done, Esc); "Cancel" puts the layout back
  * first. Mouse positions are turned into HUD pixels, so the editor also works while the HUD is drawn a GUI step smaller ({@link HudScale}).
  */
@@ -111,6 +116,7 @@ public final class LayoutEditorScreen extends Screen {
     private static final int HINT_COLOR = 0xFFE0E0E0;
     private static final int KEYS_COLOR = 0xFFAAAAAA;
     private static final int WARNING_COLOR = 0xFFFFFF55;
+    private static final int DRAFT_COLOR = 0xFFFFAA00;
     private static final int GUIDE_COLOR = 0xD0FFFF55;
     private static final int HOME_COLOR = 0x90FFFF55;
     /** Frames of the parts of a missing mod. */
@@ -146,6 +152,8 @@ public final class LayoutEditorScreen extends Screen {
     private static final double LAST_LOOK_HIDDEN = 0.3;
     /** Ticks the buttons and hints stay away after a turn of the wheel. */
     private static final int WHEEL_TICKS = 20;
+    /** As long as the server waits for a layout. */
+    private static final int ADOPT_TICKS = 200;
     private static final int MENU_ROW = 12;
     private static final int MENU_PAD = 4;
     /** Where a skill bar goes when it is turned upright on the belt: to the right edge of the screen, the third one beside the second one. */
@@ -156,10 +164,17 @@ public final class LayoutEditorScreen extends Screen {
     private static int grid;
 
     private final Screen parent;
-    /** The values "Cancel" goes back to. */
-    private final ConfigValues before;
-    /** The values before each change, the last one first. */
-    private final Deque<ConfigValues> undo = new ArrayDeque<>();
+    /** What "Cancel" goes back to. */
+    private final HudscopeConfig.Snapshot before;
+    /** What was before each change, the last one first. */
+    private final Deque<HudscopeConfig.Snapshot> undo = new ArrayDeque<>();
+    /** What the server set in the last tick, and whether this player is an operator there. */
+    private Set<HudArea> locked = Set.of();
+    private boolean operator;
+    /** How to leave once the server has the draft; null: not leaving. */
+    private Runnable afterAdopting;
+    /** How long the editor still waits for the server to take the draft; 0: it is not on its way. */
+    private int adoptTicks;
     private Movable selected;
     private Movable dragged;
     /** From the top left corner of the dragged place to the mouse, in whole HUD pixels. */
@@ -193,12 +208,13 @@ public final class LayoutEditorScreen extends Screen {
     private Button undoButton;
     private Button resetPartButton;
     private Button resetAllButton;
+    private Button adoptButton;
     private int hintY;
 
     public LayoutEditorScreen(Screen parent) {
         super(Component.translatable("hudscope.editor.title"));
         this.parent = parent;
-        this.before = HudscopeConfig.values();
+        this.before = HudscopeConfig.snapshot();
     }
 
     /** The display of the game or another mod has a frame in the editor. */
@@ -213,12 +229,18 @@ public final class LayoutEditorScreen extends Screen {
         HudLayout.editor(true);
         HudRenderer.dimWorld(true);
         EditorSamples.set(samples);
+        locked = HudscopeConfig.rules().locked();
+        operator = ServerLink.operator();
+        if (operator) {
+            HudscopeConfig.startDraft();
+        }
         if (!inList) {
             LayerSpots.measureAgain();
         }
         inList = false;
         List<AbstractWidget> row = new ArrayList<>();
-        row.add(Button.builder(CommonComponents.GUI_DONE, button -> onClose()).width(SMALL_WIDTH).build());
+        row.add(Button.builder(CommonComponents.GUI_DONE, button -> onClose())
+                .tooltip(HudscopeConfig.drafting() ? Tooltip.create(Component.translatable("hudscope.editor.draft.done.tooltip")) : null).width(SMALL_WIDTH).build());
         row.add(Button.builder(CommonComponents.GUI_CANCEL, button -> cancel())
                 .tooltip(Tooltip.create(Component.translatable("hudscope.editor.cancel.tooltip"))).width(SMALL_WIDTH).build());
         undoButton = Button.builder(Component.translatable("hudscope.editor.undo"), button -> undo())
@@ -241,13 +263,21 @@ public final class LayoutEditorScreen extends Screen {
         row.add(CycleButton.<Integer>builder(size -> size == 0 ? CommonComponents.OPTION_OFF : Component.translatable("hudscope.editor.grid.px", size))
                 .withValues(GRIDS).withInitialValue(grid).withTooltip(size -> Tooltip.create(Component.translatable("hudscope.editor.grid.tooltip")))
                 .create(0, 0, WIDE_WIDTH, BUTTON_HEIGHT, Component.translatable("hudscope.editor.grid"), (button, size) -> grid = size));
-        row.add(Button.builder(Component.translatable("hudscope.editor.layers"), button -> {
+        boolean displays = !HudscopeConfig.fixed(HudscopeConfig.LAYERS);
+        Button layers = Button.builder(Component.translatable("hudscope.editor.layers"), button -> {
             inList = true;
             minecraft.setScreen(new LayerListScreen(this));
-        }).tooltip(Tooltip.create(Component.translatable("hudscope.editor.layers.tooltip"))).width(WIDE_WIDTH).build());
+        }).tooltip(Tooltip.create(displays ? Component.translatable("hudscope.editor.layers.tooltip") : ServerLink.locked(HudArea.DISPLAYS))).width(WIDE_WIDTH).build();
+        layers.active = displays;
+        row.add(layers);
         if (SkillBars.available()) {
-            row.add(Button.builder(Component.translatable("hudscope.book.title"), button -> minecraft.setScreen(new SkillBookScreen(parent)))
+            row.add(Button.builder(Component.translatable("hudscope.book.title"), button -> leave(() -> minecraft.setScreen(new SkillBookScreen(parent))))
                     .tooltip(Tooltip.create(Component.translatable("hudscope.editor.book.tooltip"))).width(SMALL_WIDTH).build());
+        }
+        if (operator) {
+            adoptButton = Button.builder(Component.translatable("hudscope.editor.adopt"), button -> askAdopt())
+                    .tooltip(Tooltip.create(Component.translatable("hudscope.editor.adopt.tooltip"))).width(SAMPLES_WIDTH).build();
+            row.add(adoptButton);
         }
         hintY = placeRows(row) + 6;
         refreshButtons();
@@ -284,8 +314,64 @@ public final class LayoutEditorScreen extends Screen {
         if (wheelTicks > 0) {
             wheelTicks--;
         }
+        if (!refreshServer()) {
+            return;
+        }
         refreshButtons();
         refreshBar();
+    }
+
+    /**
+     * The server sets something else now, or this player became an operator or is none any more. That ends the draft at once.
+     *
+     * @return false: there is nothing left to do here, the editor is closed
+     */
+    private boolean refreshServer() {
+        Set<HudArea> now = HudscopeConfig.rules().locked();
+        boolean operatorNow = ServerLink.operator();
+        if (!ServerLink.editorOpen()) {
+            ServerLink.say(ServerLink.editorLocked());
+            close();
+            return false;
+        }
+        if (adoptTicks > 0) {
+            if (!HudscopeConfig.draftChanged()) {
+                // everyone has it now
+                adoptTicks = 0;
+                if (afterAdopting != null) {
+                    afterAdopting.run();
+                    return false;
+                }
+            } else if (--adoptTicks == 0) {
+                // the server did not take it, the chat says why
+                afterAdopting = null;
+            }
+        }
+        if (now.equals(locked) && operatorNow == operator) {
+            return true;
+        }
+        undo.clear();
+        menu = null;
+        dragged = null;
+        resize = null;
+        dragging = false;
+        rebuildWidgets();
+        return true;
+    }
+
+    /** The server sets where this is, and the player is not trying it out. */
+    private static boolean fixed(Movable part) {
+        return HudscopeConfig.fixed(part instanceof HudPart own ? HudscopeConfig.placementKey(own) : HudscopeConfig.LAYERS);
+    }
+
+    private void adopt() {
+        adoptTicks = ADOPT_TICKS;
+        ServerLink.adopt(before);
+    }
+
+    private void askAdopt() {
+        menu = new Menu(adoptButton, Component.translatable("hudscope.editor.adopt.warning"),
+                List.of(new Menu.Entry(Component.translatable("hudscope.editor.adopt.yes"), this::adopt, true), new Menu.Entry(CommonComponents.GUI_CANCEL, () -> {}, true)));
     }
 
     /** The buttons and hints are there. */
@@ -320,27 +406,58 @@ public final class LayoutEditorScreen extends Screen {
             return;
         }
         undoButton.active = !undo.isEmpty();
-        resetPartButton.active = selected != null && !atDefault(selected);
-        resetAllButton.active = ownChanged() || changed(HudscopeConfig.LAYERS);
+        resetPartButton.active = selected != null && !fixed(selected) && !atDefault(selected);
+        resetAllButton.active = ownChanged() || layersChanged();
         if (!resetAllButton.active) {
             resetArmed = false;
         }
         resetAllButton.setMessage(Component.translatable(resetArmed ? "hudscope.editor.reset_all.confirm" : "hudscope.editor.reset_all"));
     }
 
+    private static boolean layersChanged() {
+        return !HudscopeConfig.fixed(HudscopeConfig.LAYERS) && changed(HudscopeConfig.LAYERS);
+    }
+
     private static boolean ownChanged() {
-        return HudscopeConfig.layoutKeys().stream().anyMatch(LayoutEditorScreen::changed);
+        return !HudscopeConfig.fixed(HudscopeConfig.LAYOUT_BELT) && HudscopeConfig.layoutKeys().stream().anyMatch(LayoutEditorScreen::changed);
     }
 
     private void cancel() {
-        cancelled = true;
-        HudscopeConfig.preview(before);
-        onClose();
+        leave(() -> {
+            cancelled = true;
+            HudscopeConfig.restore(before);
+            close();
+        });
     }
 
     @Override
     public void onClose() {
+        leave(this::close);
+    }
+
+    private void close() {
         minecraft.setScreen(parent);
+    }
+
+    /** Leaves at once, or if a changed draft would be lost, asks first: give it to everyone and leave, throw it away and leave, or stay. */
+    private void leave(Runnable how) {
+        if (!HudscopeConfig.draftChanged()) {
+            how.run();
+            return;
+        }
+        if (adoptTicks > 0) {
+            // on its way to the server already
+            afterAdopting = how;
+            return;
+        }
+        menu = new Menu(Component.translatable("hudscope.editor.draft.close"),
+                List.of(new Menu.Entry(Component.translatable("hudscope.editor.adopt"), () -> {
+                    // the server asks this editor for the draft, so it stays open until everyone has it
+                    afterAdopting = how;
+                    adopt();
+                }, true), new Menu.Entry(Component.literal("  ").append(Component.translatable("hudscope.editor.adopt.warning")), () -> {}, false),
+                        new Menu.Entry(Component.translatable("hudscope.editor.draft.discard"), how, true),
+                        new Menu.Entry(Component.translatable("hudscope.editor.draft.keep"), () -> {}, true)));
     }
 
     @Override
@@ -359,6 +476,7 @@ public final class LayoutEditorScreen extends Screen {
     /** Leaves the editor for good, also from the list of the other displays. */
     void finish() {
         inList = false;
+        HudscopeConfig.endDraft();
         LayerSpots.save();
         if (!HudscopeConfig.save()) {
             Minecraft mc = Minecraft.getInstance();
@@ -385,8 +503,12 @@ public final class LayoutEditorScreen extends Screen {
         // no tooltip of a button over the menu
         super.render(g, menu != null ? -1 : mouseX, menu != null ? -1 : mouseY, partialTick);
         if (barShown()) {
-            int y = lines(g, Component.translatable("hudscope.editor.hint"), hintY, HINT_COLOR);
+            int y = lines(g, Component.translatable(HudscopeConfig.drafting() ? "hudscope.editor.hint.draft" : "hudscope.editor.hint"), hintY, HINT_COLOR);
             y = lines(g, Component.translatable("hudscope.editor.hint.keys"), y, KEYS_COLOR);
+            Component server = serverHint();
+            if (server != null) {
+                y = lines(g, server, y + 2, HudscopeConfig.drafting() ? DRAFT_COLOR : WARNING_COLOR);
+            }
             if (v != null && layoutShrinks(v)) {
                 y = lines(g, Component.translatable("hudscope.editor.shrinks"), y + 2, WARNING_COLOR);
             }
@@ -399,9 +521,32 @@ public final class LayoutEditorScreen extends Screen {
             g.fill(0, y - LABEL_PAD, font.width(back) + 2 * LABEL_PAD, height, LABEL_BACKGROUND);
             g.drawString(font, back, LABEL_PAD, y, KEYS_COLOR);
         }
+        if (HudscopeConfig.drafting() && !barShown()) {
+            // the long hint is away, but this has to stay in sight
+            Component draft = Component.translatable("hudscope.editor.draft.short");
+            int x = (width - font.width(draft)) / 2;
+            g.fill(x - LABEL_PAD, TOP - LABEL_PAD, x + font.width(draft) + LABEL_PAD, TOP + font.lineHeight, LABEL_BACKGROUND);
+            g.drawString(font, draft, x, TOP, DRAFT_COLOR);
+        }
         if (menu != null) {
             menu.render(g, mouseX, mouseY);
         }
+    }
+
+    /** Whose layout this is, on a server that sets one; null: nothing to say. */
+    private static Component serverHint() {
+        MutableComponent areas = null;
+        for (HudArea area : List.of(HudArea.LAYOUT, HudArea.DISPLAYS)) {
+            if (HudscopeConfig.locked(area)) {
+                if (!HudscopeConfig.drafting()) {
+                    // both are never locked here without a draft
+                    return ServerLink.locked(area).append(" ").append(Component.translatable("hudscope.editor.locked.rest." + area.key()));
+                }
+                Component name = Component.translatable("message.hudscope.server.area." + area.key());
+                areas = areas == null ? Component.empty().append(name) : areas.append(", ").append(name);
+            }
+        }
+        return areas == null ? null : Component.translatable("hudscope.editor.draft", areas);
     }
 
     /** Centred, wrapped to the screen; returns the line below. */
@@ -437,7 +582,7 @@ public final class LayoutEditorScreen extends Screen {
         }
         resetArmed = false;
         View v = view();
-        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && v != null && selected != null) {
+        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && v != null && selected != null && !fixed(selected)) {
             double[] corner = v.handleAt(selected, mouseX, mouseY);
             if (corner != null) {
                 resize = selected instanceof LayerPart layer ? new LayerResize(v, layer, corner, v.hudX(mouseX), v.hudY(mouseY))
@@ -454,6 +599,9 @@ public final class LayoutEditorScreen extends Screen {
         stepped = null;
         if (part == null) {
             return false;
+        }
+        if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && fixed(part)) {
+            return true;
         }
         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
             HudLayout.Rect r = v.place(part);
@@ -538,6 +686,9 @@ public final class LayoutEditorScreen extends Screen {
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (menu != null && keyCode == GLFW.GLFW_KEY_ESCAPE) {
             menu = null;
+            return true;
+        }
+        if (menu != null && menu.question) {
             return true;
         }
         boolean shift = (modifiers & GLFW.GLFW_MOD_SHIFT) != 0;
@@ -1027,8 +1178,11 @@ public final class LayoutEditorScreen extends Screen {
      * whether those go back as well.
      */
     void resetAll() {
-        if (changed(HudscopeConfig.LAYERS)) {
-            menu = new Menu(resetAllButton.getX(), resetAllButton.getY() + BUTTON_HEIGHT + 2);
+        if (layersChanged()) {
+            menu = new Menu(resetAllButton, Component.translatable("hudscope.editor.reset_all.which"),
+                    List.of(new Menu.Entry(Component.translatable("hudscope.editor.reset_all.own"), () -> resetAll(false), ownChanged()),
+                            new Menu.Entry(Component.translatable("hudscope.editor.reset_all.layers"), () -> resetAll(true), true),
+                            new Menu.Entry(CommonComponents.GUI_CANCEL, () -> {}, true)));
             return;
         }
         if (!resetArmed) {
@@ -1053,21 +1207,22 @@ public final class LayoutEditorScreen extends Screen {
         resetArmed = false;
         nudged = null;
         stepped = null;
-        ConfigValues last = undo.pollFirst();
+        HudscopeConfig.Snapshot last = undo.pollFirst();
         if (last != null) {
-            HudscopeConfig.preview(last);
+            HudscopeConfig.restore(last);
         }
         refreshButtons();
     }
 
     /** Puts the values in effect; a new step remembers the values before it for {@link #undo}. Nothing happens if nothing changes. */
-    private void change(ConfigValues next, boolean newStep) {
+    private void change(ConfigValues wanted, boolean newStep) {
         ConfigValues now = HudscopeConfig.values();
+        ConfigValues next = HudscopeConfig.allowed(wanted);
         if (next.changesFrom(now).isEmpty()) {
             return;
         }
         if (newStep) {
-            undo.addFirst(now);
+            undo.addFirst(HudscopeConfig.snapshot());
             while (undo.size() > UNDO_STEPS) {
                 undo.removeLast();
             }
@@ -1382,7 +1537,7 @@ public final class LayoutEditorScreen extends Screen {
         }
 
         private void handles(GuiGraphics g) {
-            HudLayout.Rect r = selected != null && dragged == null ? places.get(selected) : null;
+            HudLayout.Rect r = selected != null && dragged == null && !fixed(selected) ? places.get(selected) : null;
             if (r == null) {
                 return;
             }
@@ -1512,6 +1667,7 @@ public final class LayoutEditorScreen extends Screen {
         /** What the name says about the part besides: its state, its size, and its layer if the player set one; null: nothing. */
         private Component note(Movable noted) {
             List<Component> notes = new ArrayList<>();
+            notes.add(fixed(noted) ? Component.translatable("hudscope.editor.locked") : null);
             if (noted instanceof LayerPart layer) {
                 notes.add(LayerRules.hidden(layer.id()) ? Component.translatable("hudscope.editor.hidden") : null);
                 notes.add(LayerEditing.seen(layer) ? null : Component.translatable("hudscope.editor.not_seen"));
@@ -1626,30 +1782,45 @@ public final class LayoutEditorScreen extends Screen {
         /** Width of the minus and of the plus at the right end of the size. */
         private static final int SIGN = 14;
 
-        /** null: the question what to reset. */
+        /** null: a question that belongs to a button. */
         final Movable part;
+        /** In the middle of the screen, over everything else. */
+        final boolean question;
         private final List<Entry> entries = new ArrayList<>();
         private final Component name;
         private final int x;
         private final int y;
         private final int w;
 
-        /** Reset all: only the own HUD, or the displays of other mods too. */
-        Menu(int left, int top) {
+        /** A question in the middle of the screen; nothing else can be done until it is answered. */
+        Menu(Component question, List<Entry> answers) {
             this.part = null;
-            this.name = Component.translatable("hudscope.editor.reset_all.which");
-            entries.add(new Entry(Component.translatable("hudscope.editor.reset_all.own"), () -> resetAll(false), ownChanged()));
-            entries.add(new Entry(Component.translatable("hudscope.editor.reset_all.layers"), () -> resetAll(true), true));
-            entries.add(new Entry(CommonComponents.GUI_CANCEL, () -> {}, true));
+            this.question = true;
+            this.name = question;
+            entries.addAll(answers);
             this.w = widest() + 2 * MENU_PAD;
-            this.x = Mth.clamp(left, 0, Math.max(0, width - w));
-            this.y = top;
+            this.x = Math.max(0, (width - w) / 2);
+            this.y = Math.max(0, (height - (entries.size() + 1) * MENU_ROW - 2) / 2);
+        }
+
+        /** A question below a button. */
+        Menu(Button below, Component question, List<Entry> answers) {
+            this.part = null;
+            this.question = false;
+            this.name = question;
+            entries.addAll(answers);
+            this.w = widest() + 2 * MENU_PAD;
+            this.x = Mth.clamp(below.getX(), 0, Math.max(0, width - w));
+            this.y = below.getY() + BUTTON_HEIGHT + 2;
         }
 
         Menu(Movable part, int mouseX, int mouseY) {
             this.part = part;
+            this.question = false;
             this.name = name(part);
-            if (part instanceof LayerPart layer) {
+            if (fixed(part)) {
+                entries.add(new Entry(ServerLink.locked(part instanceof HudPart ? HudArea.LAYOUT : HudArea.DISPLAYS), () -> {}, false));
+            } else if (part instanceof LayerPart layer) {
                 entries.add(new Entry(Component.translatable("hudscope.editor.menu.size", percent(LayerEditing.placement(layer).scale())), null, true));
                 entries.add(new Entry(Component.translatable("hudscope.editor.menu.reset"), () -> resetPart(layer), !atDefault(layer)));
                 entries.add(new Entry(Component.translatable(LayerRules.hidden(layer.id()) ? "hudscope.editor.menu.show" : "hudscope.editor.menu.hide"),
@@ -1677,7 +1848,9 @@ public final class LayoutEditorScreen extends Screen {
             entries.add(new Entry(Component.translatable("hudscope.editor.menu.backward"), () -> moveLayer(part, false),
                     v != null && layerStep(v, part, false) != null));
             entries.add(new Entry(Component.translatable("hudscope.editor.menu.reset"), () -> resetPart(part), !atDefault(part)));
-            if (part.skillBar()) {
+            if (part.skillBar() && HudscopeConfig.locked(HudArea.LAYOUT)) {
+                entries.add(new Entry(Component.translatable("hudscope.editor.menu.bar.player"), () -> {}, false));
+            } else if (part.skillBar()) {
                 entries.add(new Entry(Component.translatable("hudscope.editor.menu.bar", SkillBars.visibility(p)), () -> nextVisibility(part), true));
             } else if (part.hideable()) {
                 entries.add(new Entry(Component.translatable(p.hidden() ? "hudscope.editor.menu.show" : "hudscope.editor.menu.hide"),
@@ -1734,6 +1907,9 @@ public final class LayoutEditorScreen extends Screen {
             int h = (entries.size() + 1) * MENU_ROW + 2;
             g.pose().pushPose();
             g.pose().translate(0, 0, 400);
+            if (question) {
+                g.fill(0, 0, width, height, 0xA0000000);
+            }
             g.fill(x, y, x + w, y + h, LABEL_BACKGROUND);
             g.renderOutline(x, y, w, h, 0xFF000000 | menuColor());
             g.drawString(font, name, x + MENU_PAD, y + 3, 0xFF000000 | menuColor(), false);

@@ -89,7 +89,9 @@ public final class LayerWatch {
             return p;
         }
         LayerPlacement settled = p.settled(spot);
-        HudscopeConfig.preview(HudscopeConfig.withLayer(HudscopeConfig.values(), id, settled));
+        if (!HudscopeConfig.settle(id, settled)) {
+            return settled;
+        }
         // an open editor saves or puts back everything itself
         Minecraft mc = Minecraft.getInstance();
         mc.tell(() -> {
@@ -100,7 +102,8 @@ public final class LayerWatch {
         return settled;
     }
 
-    private static boolean ownScreen(Screen screen) {
+    /** It saves or puts back the settings itself when it closes. */
+    public static boolean ownScreen(Screen screen) {
         return screen instanceof LayoutEditorScreen || screen instanceof LayerListScreen || screen instanceof ConfigScreen;
     }
 }

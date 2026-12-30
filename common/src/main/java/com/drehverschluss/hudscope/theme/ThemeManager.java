@@ -2,6 +2,7 @@ package com.drehverschluss.hudscope.theme;
 
 import com.drehverschluss.hudscope.Constants;
 import com.drehverschluss.hudscope.config.ConfigValues;
+import com.drehverschluss.hudscope.config.HudArea;
 import com.drehverschluss.hudscope.config.HudscopeConfig;
 import com.drehverschluss.hudscope.layout.HudLayers;
 import com.drehverschluss.hudscope.layout.HudPart;
@@ -120,6 +121,8 @@ public final class ThemeManager {
     /** The config screen just changed {@code theme.default}: show it also in a dimension with a theme of its own. */
     private static boolean previewDefault;
     private static final Set<ResourceLocation> WARNED = new HashSet<>();
+    /** The same for themes a server sets: only the log, the player cannot change it. */
+    private static final Set<ResourceLocation> WARNED_SERVER = new HashSet<>();
     /** Warnings given once per load (fallbacks that go nowhere or round in a circle). */
     private static final Set<String> ONCE = new HashSet<>();
     private static final Queue<Component> CHAT = new ConcurrentLinkedQueue<>();
@@ -252,7 +255,11 @@ public final class ThemeManager {
         if (theme != null) {
             return theme;
         }
-        if (WARNED.add(wanted)) {
+        if (HudscopeConfig.locked(HudArea.THEME)) {
+            if (WARNED_SERVER.add(wanted)) {
+                Constants.LOG.warn("Hudscope: this server sets the theme {}, which is not loaded here (its resource pack is missing), showing Forge", wanted);
+            }
+        } else if (WARNED.add(wanted)) {
             Constants.LOG.warn("Hudscope config {}: the theme {} is not loaded (no folder assets/{}/{}/{}/ with a valid theme.json in the mod or a resource "
                     + "pack, see the warnings above), showing Forge", HudscopeConfig.SPEC.displayPath(), wanted, wanted.getNamespace(), FOLDER, wanted.getPath());
             CHAT.add(Component.translatable("message.hudscope.theme.unknown", wanted.toString()).withStyle(ChatFormatting.YELLOW));

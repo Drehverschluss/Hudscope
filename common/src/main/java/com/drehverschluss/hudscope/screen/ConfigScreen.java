@@ -2,12 +2,14 @@ package com.drehverschluss.hudscope.screen;
 
 import com.drehverschluss.hudscope.HudscopeClient;
 import com.drehverschluss.hudscope.config.ClassResourcesConfig;
-import com.drehverschluss.hudscope.config.ConfigKey;
 import com.drehverschluss.hudscope.config.ConfigValues;
+import com.drehverschluss.hudscope.config.HudArea;
 import com.drehverschluss.hudscope.config.HudscopeConfig;
+import com.drehverschluss.hudscope.config.ServerRules;
 import com.drehverschluss.hudscope.hud.Hud;
 import com.drehverschluss.hudscope.hud.HudScale;
 import com.drehverschluss.hudscope.hud.Layout;
+import com.drehverschluss.hudscope.server.ServerLink;
 import com.drehverschluss.hudscope.state.SampleEffects;
 import com.drehverschluss.hudscope.theme.ThemeManager;
 import java.util.List;
@@ -49,9 +51,11 @@ public final class ConfigScreen extends Screen {
     private static final int WANTED_BOTTOM = 220;
 
     private final Screen parent;
-    /** The values "Cancel" goes back to: those of the file when it was read last. */
-    private ConfigValues before;
+    /** What "Cancel" goes back to: the settings of the file when it was read last. */
+    private HudscopeConfig.Snapshot before;
     private int loads;
+    /** What the server set when the widgets were made. */
+    private ServerRules rules;
     private ConfigList list;
     private double scroll;
     private int left;
@@ -71,7 +75,7 @@ public final class ConfigScreen extends Screen {
     }
 
     private void onLoaded() {
-        before = HudscopeConfig.values();
+        before = HudscopeConfig.snapshot();
         loads = HudscopeConfig.loads();
     }
 
@@ -82,6 +86,8 @@ public final class ConfigScreen extends Screen {
     @Override
     protected void init() {
         boolean world = inWorld();
+        boolean editor = ServerLink.editorOpen();
+        rules = HudscopeConfig.rules();
         HudScale scale = HudScale.current();
         left = (width - PANEL_WIDTH) / 2;
         bottom = world ? Math.max(height - scale.toGui(FREE_UP), Math.min(height - scale.toGui(BELT_UP), WANTED_BOTTOM)) : height - TOP;
@@ -100,8 +106,8 @@ public final class ConfigScreen extends Screen {
         }
         int buttons = bottom - PAD - BUTTON_HEIGHT;
         Button layout = Button.builder(ConfigTexts.text("layout"), button -> minecraft.setScreen(new LayoutEditorScreen(this)))
-                .tooltip(Tooltip.create(ConfigTexts.text(world ? "layout.tooltip" : "layout.no_world"))).build();
-        layout.active = world && Hud.isActive();
+                .tooltip(Tooltip.create(!editor ? ServerLink.editorLocked() : ConfigTexts.text(world ? "layout.tooltip" : "layout.no_world"))).build();
+        layout.active = world && editor && Hud.isActive();
         list = new ConfigList(minecraft, left, y, PANEL_WIDTH, buttons - PAD - y, layout);
         list.addButtons(ConfigTexts.text("section.files"),
                 Button.builder(ConfigTexts.text("open"), button -> Util.getPlatform().openPath(ClassResourcesConfig.path()))
@@ -140,7 +146,7 @@ public final class ConfigScreen extends Screen {
     }
 
     private void cancel() {
-        HudscopeConfig.preview(before);
+        HudscopeConfig.restore(before);
         onClose();
     }
 
@@ -164,15 +170,8 @@ public final class ConfigScreen extends Screen {
 
     /** The layout editor or the skill book opened from here saved a layout: "Cancel" keeps it (it puts back only what was changed here). */
     public void keepLayout() {
-        ConfigValues now = HudscopeConfig.values();
-        for (ConfigKey<?> key : HudscopeConfig.layoutKeys()) {
-            before = copy(before, now, key);
-        }
-        before = copy(copy(before, now, HudscopeConfig.LAYERS), now, HudscopeConfig.HIDDEN_LAYERS);
-    }
-
-    private static <T> ConfigValues copy(ConfigValues to, ConfigValues from, ConfigKey<T> key) {
-        return to.with(key, from.get(key));
+        ConfigValues now = HudscopeConfig.own();
+        before = new HudscopeConfig.Snapshot(before.own().take(now, HudArea.LAYOUT.keys()).take(now, HudArea.DISPLAYS.keys()), null);
     }
 
     // ------------------------------------------------------------------------------------------------ screen
@@ -182,6 +181,9 @@ public final class ConfigScreen extends Screen {
         // something else read the files, for example F3+T
         if (loads != HudscopeConfig.loads()) {
             onLoaded();
+            rebuild();
+        } else if (!rules.equals(HudscopeConfig.rules())) {
+            // the server sets something else now
             rebuild();
         }
     }

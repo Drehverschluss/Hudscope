@@ -231,9 +231,16 @@ public final class HudscopeConfig {
     private static final JsonConfigFile FILE = new JsonConfigFile(SPEC);
     private static final List<Runnable> CHANGE_LISTENERS = new ArrayList<>();
     private static final List<Runnable> FILE_LISTENERS = new ArrayList<>();
-    private static volatile ConfigValues values = ConfigValues.defaults(SPEC);
-    /** What the file contains. Differs from the values in effect only while the config screen is open. */
-    private static ConfigValues inFile = values;
+    /** The settings of the player. Only these are ever written, whatever a server sets. */
+    private static ConfigValues own = ConfigValues.defaults(SPEC);
+    /** What the server the player is on sets; {@link ServerRules#NONE}: nothing. */
+    private static ServerRules rules = new ServerRules(java.util.Set.of(), own);
+    /** What an operator tries out in the layout editor in place of what the server sets; null: nothing. */
+    private static ConfigValues draft;
+    /** The values in effect: {@link #own}, over it what the server sets, and in place of that the {@link #draft}. */
+    private static volatile ConfigValues values = own;
+    /** What the file contains. Differs from the settings of the player only while the config screen is open. */
+    private static ConfigValues inFile = own;
     private static int loads;
 
     private HudscopeConfig() {}
@@ -443,26 +450,198 @@ public final class HudscopeConfig {
         FILE_LISTENERS.add(listener);
     }
 
-    /** Config screen: uses these values at once, without writing the file. */
-    public static synchronized void preview(ConfigValues next) {
-        values = next;
-        CHANGE_LISTENERS.forEach(Runnable::run);
+    /** Places of the skill bars that can be hidden. */
+    static List<ConfigKey.PlacementKey> skillBarKeys() {
+        return List.of(LAYOUT_SKILL_BAR_2, LAYOUT_SKILL_BAR_3);
     }
 
     /**
-     * Config screen: writes the values in effect, if they differ from the file.
+     * Config screen: uses these values at once, without writing the file. What the server sets does not change; in the draft of an operator it
+     * does, and only there.
+     */
+    public static synchronized void preview(ConfigValues next) {
+        ConfigValues mine = next;
+        for (HudArea area : rules.locked()) {
+            mine = mine.take(own, area.keys());
+        }
+        if (rules.locks(HudArea.LAYOUT) && draft == null) {
+            // whether a skill bar is shown stays with the player
+            for (ConfigKey.PlacementKey bar : skillBarKeys()) {
+                mine = mine.with(bar, own.get(bar).visibleLike(next.get(bar)));
+            }
+        }
+        own = mine;
+        if (draft != null) {
+            draft = next;
+        }
+        refresh();
+    }
+
+    // ------------------------------------------------------------------------------------------------ what a server sets
+
+    /** The settings of the player, also those a server covers right now. */
+    public static ConfigValues own() {
+        return own;
+    }
+
+    /** What the server sets right now. */
+    public static ServerRules rules() {
+        return rules;
+    }
+
+    /** The server sets this area. Also true for an operator who has a draft. */
+    public static boolean locked(HudArea area) {
+        return rules.locks(area);
+    }
+
+    /** The player cannot change this setting here, the server sets it. */
+    public static boolean fixed(ConfigKey<?> key) {
+        return draft == null && rules.locks(HudArea.of(key));
+    }
+
+    /** These values without the changes to what the player cannot change here. */
+    public static ConfigValues allowed(ConfigValues next) {
+        ConfigValues result = next;
+        if (draft == null) {
+            for (HudArea area : rules.locked()) {
+                result = result.take(values, area.keys());
+            }
+        }
+        return result;
+    }
+
+    /** From now on this server sets that; {@link ServerRules#NONE} on the way out. */
+    public static synchronized void rules(ServerRules next) {
+        if (next.locked().isEmpty() && rules.locked().isEmpty()) {
+            return;
+        }
+        if (next.locked().isEmpty()) {
+            draft = null;
+        } else if (draft != null) {
+            // a changed draft goes on; one that is not follows the server, and so does what the server sets only from now on
+            boolean changed = draftChanged();
+            for (HudArea area : next.locked()) {
+                if (!changed || !rules.locks(area)) {
+                    draft = draft.take(next.values(), area.keys());
+                }
+            }
+        }
+        rules = next;
+        refresh();
+    }
+
+    /** An operator tries something out: from now on {@link #preview} changes only what this player sees. It starts with what the server sets. */
+    public static synchronized void startDraft() {
+        if (draft == null && !rules.locked().isEmpty()) {
+            draft = values;
+            refresh();
+        }
+    }
+
+    /** The draft is gone, what the server sets is in effect again. */
+    public static synchronized void endDraft() {
+        if (draft != null) {
+            draft = null;
+            refresh();
+        }
+    }
+
+    /** There is something in the draft that the server does not set like that, so it would be lost without giving it to the server. */
+    public static synchronized boolean draftChanged() {
+        if (draft == null) {
+            return false;
+        }
+        // the way the server would have it: numbers rounded, and without what stays with the player
+        ServerRules sent = ServerRules.fromBytes(rules.adopt(rules.locked(), draft).toBytes(), ServerRules.MOST_FROM_SERVER, new ArrayList<>());
+        return sent == null || rules.locked().stream().flatMap(area -> area.keys().stream())
+                .anyMatch(key -> !sent.values().get(key).equals(rules.values().get(key)));
+    }
+
+    public static boolean drafting() {
+        return draft != null;
+    }
+
+    /** What an operator gives the server: the draft, or without one the own settings. */
+    public static synchronized ConfigValues forServer() {
+        return draft != null ? values : own;
+    }
+
+    /** The settings of the player and the draft at one moment, to go back to. */
+    public record Snapshot(ConfigValues own, ConfigValues draft) {}
+
+    public static synchronized Snapshot snapshot() {
+        return new Snapshot(own, draft);
+    }
+
+    /** Back to that moment. What the server set in the meantime stays. */
+    public static synchronized void restore(Snapshot then) {
+        own = then.own;
+        if (draft != null && then.draft != null) {
+            draft = then.draft;
+        }
+        refresh();
+    }
+
+    /** These settings of the player as they were at that moment, the others as they are. */
+    public static synchronized void restoreOwn(Snapshot then, List<ConfigKey<?>> keys) {
+        own = own.take(then.own, keys);
+        refresh();
+    }
+
+    /**
+     * Hudscope found out where a layer comes from that was moved before anybody saw it. That belongs to the one who moved it: the player, the
+     * server or the draft.
+     *
+     * @return the settings of the player changed and have to be saved
+     */
+    public static synchronized boolean settle(ResourceLocation id, LayerPlacement placement) {
+        boolean server = rules.locks(HudArea.DISPLAYS);
+        if (!server) {
+            own = withLayer(own, id, placement);
+        } else {
+            rules = new ServerRules(rules.locked(), withLayer(rules.values(), id, placement));
+        }
+        if (draft != null) {
+            draft = withLayer(draft, id, placement);
+        }
+        refresh();
+        return !server;
+    }
+
+    private static void refresh() {
+        values = overlay();
+        CHANGE_LISTENERS.forEach(Runnable::run);
+    }
+
+    private static ConfigValues overlay() {
+        ConfigValues result = own;
+        for (HudArea area : rules.locked()) {
+            result = result.take(draft != null ? draft : rules.values(), area.keys());
+        }
+        if (rules.locks(HudArea.LAYOUT)) {
+            for (ConfigKey.PlacementKey bar : skillBarKeys()) {
+                result = result.with(bar, result.get(bar).visibleLike(own.get(bar)));
+            }
+        }
+        return result;
+    }
+
+    // ------------------------------------------------------------------------------------------------ the file
+
+    /**
+     * Config screen: writes the settings of the player, if they differ from the file.
      *
      * @return false: the file could not be written, the values stay in effect until the game is closed
      */
     public static synchronized boolean save() {
-        List<String> changes = values.changesFrom(inFile);
+        List<String> changes = own.changesFrom(inFile);
         if (changes.isEmpty()) {
             return true;
         }
-        if (!FILE.save(values)) {
+        if (!FILE.save(own)) {
             return false;
         }
-        inFile = values;
+        inFile = own;
         Constants.LOG.info("Hudscope config {}: saved, changed: {}", SPEC.displayPath(), String.join(", ", changes));
         FILE_LISTENERS.forEach(Runnable::run);
         return true;
@@ -474,12 +653,13 @@ public final class HudscopeConfig {
      * @return what happened, for the message of the command
      */
     public static synchronized JsonConfigFile.Result load() {
-        ConfigValues before = values;
+        ConfigValues before = own;
         JsonConfigFile.Result result = FILE.load();
-        values = result.values();
-        inFile = values;
+        own = result.values();
+        inFile = own;
+        values = overlay();
         if (loads > 0) {
-            List<String> changes = values.changesFrom(before);
+            List<String> changes = own.changesFrom(before);
             if (!changes.isEmpty()) {
                 Constants.LOG.info("Hudscope config {}: reloaded, changed: {}", SPEC.displayPath(), String.join(", ", changes));
             }

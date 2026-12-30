@@ -7,6 +7,7 @@ import java.util.Set;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffectInstance;
 
@@ -55,6 +56,9 @@ public interface IHudPlatform {
 
     /** How the keys of two mappings go together in the game; {@code mine} is one of Hudscope, which only works while no screen is open. */
     KeyOverlaps.Kind overlap(KeyMapping mine, KeyMapping other);
+
+    /** Only when the server just asked for it, so it knows the message. */
+    void sendToServer(CustomPacketPayload payload);
 
     /** Registers a class with static event listeners of another mod on the game event bus, or unregisters it. */
     void setEventListener(Class<?> listeners, boolean registered);

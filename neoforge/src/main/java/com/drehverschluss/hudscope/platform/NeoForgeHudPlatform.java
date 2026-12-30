@@ -14,6 +14,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.neoforged.bus.api.IEventBus;
@@ -23,6 +24,7 @@ import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import net.neoforged.neoforge.client.settings.KeyModifier;
 import net.neoforged.neoforge.client.extensions.common.IClientMobEffectExtensions;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * NeoForge side of {@link IHudPlatform}: registers the orb core shader on every shader (re)load. A shader that fails to
@@ -119,6 +121,11 @@ public class NeoForgeHudPlatform implements IHudPlatform {
         boolean held = other.getKeyModifier() == KeyModifier.NONE && mine.getKeyModifier().matches(other.getKey())
                 || mine.getKeyModifier() == KeyModifier.NONE && other.getKeyModifier().matches(mine.getKey());
         return held ? KeyOverlaps.Kind.MODIFIER : KeyOverlaps.Kind.NONE;
+    }
+
+    @Override
+    public void sendToServer(CustomPacketPayload payload) {
+        PacketDistributor.sendToServer(payload);
     }
 
     @Override

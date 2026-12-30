@@ -5,10 +5,12 @@ import com.drehverschluss.hudscope.platform.Services;
 import com.drehverschluss.hudscope.config.ConfigKey;
 import com.drehverschluss.hudscope.config.ConfigSpec;
 import com.drehverschluss.hudscope.config.ConfigValues;
+import com.drehverschluss.hudscope.config.HudArea;
 import com.drehverschluss.hudscope.config.HudscopeConfig;
 import com.drehverschluss.hudscope.config.OrbEffects;
 import com.drehverschluss.hudscope.config.XpStyle;
 import com.drehverschluss.hudscope.hud.Hud;
+import com.drehverschluss.hudscope.server.ServerLink;
 import com.drehverschluss.hudscope.theme.ThemeManager;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -91,6 +93,12 @@ final class ConfigTexts {
     static Component inactive(ConfigKey<?> key, ConfigValues values) {
         if (key == HudscopeConfig.ENABLED) {
             return null;
+        }
+        if (HudscopeConfig.fixed(key)) {
+            HudArea area = HudArea.of(key);
+            // the places of the effects are in the layout editor, the theme is not
+            return ServerLink.operator() && area == HudArea.THEME ? ServerLink.locked(area).append(" ").append(Component.translatable("hudscope.locked.theme.operator"))
+                    : ServerLink.locked(area);
         }
         if (!values.get(HudscopeConfig.ENABLED)) {
             return text("inactive.hud");

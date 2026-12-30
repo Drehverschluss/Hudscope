@@ -2,6 +2,7 @@ package com.drehverschluss.hudscope.client;
 
 import com.drehverschluss.hudscope.Constants;
 import com.drehverschluss.hudscope.compat.HudSources;
+import com.drehverschluss.hudscope.config.HudArea;
 import com.drehverschluss.hudscope.config.HudscopeConfig;
 import com.drehverschluss.hudscope.hud.Hud;
 import com.drehverschluss.hudscope.hud.HudRenderer;
@@ -15,6 +16,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.TreeSet;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.resources.ResourceLocation;
@@ -59,6 +61,8 @@ public final class LayerControl {
     private static boolean firstFrameDone;
     private static final Set<ResourceLocation> WARNED = new HashSet<>();
 
+    private static Set<ResourceLocation> missingFromServer = Set.of();
+
     private LayerControl() {}
 
     public static void register(IEventBus modBus) {
@@ -69,7 +73,10 @@ public final class LayerControl {
         // after all others
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, true, RenderGuiLayerEvent.Post.class, LayerControl::onLayerPost);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, true, RenderGuiEvent.Post.class, LayerControl::onGuiPost);
-        HudscopeConfig.onChange(() -> hidden = Set.copyOf(HudscopeConfig.hiddenLayers()));
+        HudscopeConfig.onChange(() -> {
+            hidden = Set.copyOf(HudscopeConfig.hiddenLayers());
+            checkServerLayers();
+        });
         HudscopeConfig.onLoad(LayerControl::checkUnknownLayers);
     }
 
@@ -177,6 +184,21 @@ public final class LayerControl {
         Constants.LOG.info("Hudscope: HUD layers in drawing order ({}): {}", SEEN.size(),
                 String.join(", ", SEEN.stream().map(ResourceLocation::toString).toList()));
         checkUnknownLayers();
+        checkServerLayers();
+    }
+
+    /** Layers a server sets that no mod here has: one line in the log for all of them, again only if others are missing. */
+    private static void checkServerLayers() {
+        if (!firstFrameDone || !HudscopeConfig.locked(HudArea.DISPLAYS)) {
+            return;
+        }
+        Set<ResourceLocation> missing = new TreeSet<>(HudscopeConfig.rules().values().get(HudscopeConfig.LAYERS).keySet());
+        missing.addAll(HudscopeConfig.rules().values().get(HudscopeConfig.HIDDEN_LAYERS));
+        missing.removeAll(SEEN);
+        if (!missing.isEmpty() && !missing.equals(missingFromServer)) {
+            Constants.LOG.info("Hudscope: this server sets displays that no mod here has, skipped: {}", missing);
+        }
+        missingFromServer = missing;
     }
 
     /** Ids in {@code hiddenLayers} that no installed mod registers: one warning per id per game session. */
@@ -184,7 +206,7 @@ public final class LayerControl {
         if (!firstFrameDone) {
             return;
         }
-        for (ResourceLocation id : hidden) {
+        for (ResourceLocation id : HudscopeConfig.own().get(HudscopeConfig.HIDDEN_LAYERS)) {
             if (!SEEN.contains(id) && WARNED.add(id)) {
                 Constants.LOG.warn("Hudscope config {}: layers.hiddenLayers contains {}, but no installed mod registers a HUD layer with this id",
                         HudscopeConfig.SPEC.displayPath(), id);

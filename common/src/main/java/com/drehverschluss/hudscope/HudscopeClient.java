@@ -12,6 +12,7 @@ import com.drehverschluss.hudscope.layer.LayerWatch;
 import com.drehverschluss.hudscope.screen.ConfigScreen;
 import com.drehverschluss.hudscope.screen.LayoutEditorScreen;
 import com.drehverschluss.hudscope.screen.book.SkillBookScreen;
+import com.drehverschluss.hudscope.server.ServerLink;
 import com.drehverschluss.hudscope.state.StateCollector;
 import com.drehverschluss.hudscope.theme.ThemeManager;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -62,13 +63,16 @@ public final class HudscopeClient {
 
     /** End of a client tick. */
     public static void tick() {
+        ServerLink.tick();
         StateCollector.tick();
         LayerWatch.tick();
         while (CONFIG_KEY.consumeClick()) {
             openConfig();
         }
         while (LAYOUT_KEY.consumeClick()) {
-            openLayoutEditor();
+            if (!openLayoutEditor()) {
+                ServerLink.say(ServerLink.editorLocked());
+            }
         }
         while (BOOK_KEY.consumeClick()) {
             openSkillBook();
@@ -85,14 +89,22 @@ public final class HudscopeClient {
         });
     }
 
-    /** In a world with the HUD shown, like {@link #openConfig}: the layout editor needs the real HUD. */
-    public static void openLayoutEditor() {
+    /**
+     * In a world with the HUD shown, like {@link #openConfig}: the layout editor needs the real HUD.
+     *
+     * @return false: the server sets everything the editor changes ({@link ServerLink#editorLocked})
+     */
+    public static boolean openLayoutEditor() {
+        if (!ServerLink.editorOpen()) {
+            return false;
+        }
         Minecraft mc = Minecraft.getInstance();
         mc.tell(() -> {
             if (mc.screen == null && mc.level != null && mc.player != null) {
                 mc.setScreen(new LayoutEditorScreen(null));
             }
         });
+        return true;
     }
 
     /** In a world, like {@link #openConfig}. @return false: the option Skill Book is off, there is none */

@@ -33,6 +33,15 @@ public final class ConfigValues {
         return new ConfigValues(spec, changed);
     }
 
+    /** A copy with these settings from another one (which may belong to another file that has them too). */
+    public ConfigValues take(ConfigValues from, List<ConfigKey<?>> keys) {
+        Map<ConfigKey<?>, Object> changed = new IdentityHashMap<>(values);
+        for (ConfigKey<?> key : keys) {
+            changed.put(key, from.get(key));
+        }
+        return new ConfigValues(spec, changed);
+    }
+
     public ConfigSpec spec() {
         return spec;
     }

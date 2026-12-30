@@ -112,6 +112,21 @@ public final class ConfigReader {
         return root;
     }
 
+    /** Only these settings, without comments; what is missing is at its default. */
+    static JsonObject plain(ConfigValues values, List<ConfigKey<?>> keys) {
+        JsonObject root = new JsonObject();
+        for (ConfigKey<?> key : keys) {
+            if (key.sparse() && java.util.Objects.equals(values.get(key), key.defaultValue())) {
+                continue;
+            }
+            if (!root.has(key.section())) {
+                root.add(key.section(), new JsonObject());
+            }
+            root.getAsJsonObject(key.section()).add(key.name(), json(key, values));
+        }
+        return root;
+    }
+
     /** Longest comment line that gets default and range appended (else they get a line of their own). */
     private static final int MAX_LINE = 120;
 

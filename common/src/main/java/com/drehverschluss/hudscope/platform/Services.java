@@ -1,6 +1,7 @@
 package com.drehverschluss.hudscope.platform;
 
 import com.drehverschluss.hudscope.Constants;
+import com.drehverschluss.hudscope.platform.services.INetworkHelper;
 import com.drehverschluss.hudscope.platform.services.IPlatformHelper;
 import java.util.ServiceLoader;
 
@@ -11,6 +12,7 @@ import java.util.ServiceLoader;
  */
 public final class Services {
     public static final IPlatformHelper PLATFORM = load(IPlatformHelper.class);
+    public static final INetworkHelper NETWORK = load(INetworkHelper.class);
 
     private Services() {}
 

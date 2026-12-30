@@ -26,6 +26,18 @@
 - Displays of mods that draw outside of the HUD layers cannot be moved. For JourneyMap and Jade the list says so; both have settings for their place.
 - The list `hiddenLayers` in `client.json` now also hides the boss bars of Enhanced Boss Bars. What you change in the editor is in the new entry `layout` of the section `layers`, so modpacks can ship it. Entries of missing mods stay.
 
+**Servers can set the HUD**
+
+- If Hudscope is also installed on a dedicated server, the server can set the HUD for all its players. **If an operator changes it there, it changes for everyone on that server.** Installed alone it changes nothing: everything is up to the players until an operator locks something. Servers still do not need Hudscope, and nobody is kept from joining, with or without it or with an older version.
+- A server can set three things, each on its own: the layout with all sizes, the displays of other mods, and the theme. What it does not set stays with the player. Keys, the skill book and whether the skill bars 2 and 3 are shown always belong to the player.
+- Your own settings are never touched. They are back as soon as you leave the server, also after a kick or a crash, and only they are saved.
+- For operators (permission level 3): `/hudscope server adopt` takes your layout for all players and asks before it does, `lock` and `unlock` with `layout`, `displays`, `theme` or `all`, `reload` and `status`. Every change reaches all players at once, and you see how many got it. The console can do all of it except `adopt`.
+- In the layout editor an operator has the new button "For All Players". While the server sets the layout, operators work on a draft that only they see. If they close the editor with a changed draft, it asks whether to give it to everyone, discard it or keep editing.
+- What a server sets is grey in the config screen and the skill book, with the reason in the tooltip, and the layout editor says so. If only a part is set, the rest can still be changed.
+- If a player does not have the theme of the server, the HUD shows Forge. Displays of mods a player does not have are skipped.
+- The settings of the server are in `config/hudscope/server.json` on the server. If the file is broken, nothing is locked, and the log says so.
+- This makes the HUD the same for everyone, it is no protection against changed clients. Single player worlds and LAN are not affected.
+
 **Names and buttons in the layout editor**
 
 - While a part is selected, only its name is shown and the frames of the others are pale, so you can see where you put it. The name of another part appears under the mouse. A click beside everything brings all names back.
